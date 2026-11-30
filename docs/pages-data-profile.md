@@ -20,6 +20,22 @@
 
 ## 공개 산출물 준비
 
+### 서울·성남 개업 임장 자료
+
+심평원 의료기관·약국 분기 자료, 행안부 행정동·법정동 인구, 소진공 상권 자료는 원천별 이용조건을 확인한 공개 필드만 담는다. 기관은 이름·종별·진료과목·공식 주소·대표 위치, 업소는 좌표·업종 분류로 내보낸다. 임장 메모와 후보 점포의 임대료·계약 조건은 브라우저에 저장한다. 출처·기준일·이용조건은 산출물의 `DATA-LICENSES.md`와 자료별 메타데이터에서 확인할 수 있다. [심평원](https://www.data.go.kr/data/15051059/fileData.do) · [법정동 주민등록인구](https://www.data.go.kr/data/15099158/fileData.do) · [행정동 주민등록인구](https://www.data.go.kr/data/15097972/fileData.do) · [상가·상권](https://www.data.go.kr/data/15083033/fileData.do)
+
+자료 갱신 후 `node scripts/clinic-pages.mjs --source`를 실행한다. 이 명령은 로컬 교통·유동 통계에서 공개를 검토한 원천만 골라 `public/data/clinic/context-public.json`을 만들고, 현재 core/index.json이 참조하는 버전과 파일 이름으로 core/.gitignore를 갱신한다. Git은 원본·개인 기록을 담는 work, 로컬 context.json, 후보 백업, 이전·미참조 자료를 제외한다. 감사 시 `git status --short --untracked-files=all -- public/data/clinic`으로 이번 버전을 확인한다.
+
+공개 빌드는 같은 선별 규칙을 다시 적용한다. 버스·도시철도는 위치를, 서울·경기 시간대별 인구는 제공기관의 시간 구간별 통계를 제공한다. [전국 버스정류장](https://www.data.go.kr/data/15067528/fileData.do) · [도시철도 역사](https://www.data.go.kr/data/15013205/standard.do) · [서울 길단위인구](https://data.seoul.go.kr/dataList/OA-22178/S/1/datasetView.do) · [경기 유동인구](https://www.data.go.kr/data/15151641/fileData.do)
+
+`licensing.json`은 서울 25개 구와 성남 3개 구의 의원·치과의원·한의원 개설 인허가 및 폐업 건수를 담는다. 2024~2026년을 구·연도·종별로 묶었으며, 2026년은 각 원천의 기준일까지만 포함한다. 공개판은 두 공식 자료의 출처와 이용 조건을 표시한다. 지역별 건수만 허용하는 빌드 검사를 통과해야 게시할 수 있다. [서울특별시 의원 인허가](https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do) · [경기도 의원 현황](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1)
+
+주차장은 공개판과 로컬판의 원천이 다르다. 로컬판의 전국 통합 파일은 기관별 재배포 조건을 확인 중이다. 공개판은 서울시 공영주차장과 경기데이터드림이 제공한 성남시 주차장 중 공식 구분이 공영인 곳을 사용한다. 서울은 이용허락범위 제한 없음, 경기는 상업적 이용과 콘텐츠 변경 허용 조건이다. 지점의 주차 면수·요금·운영시간은 각 원천에 수록된 범위에서 제공한다. 방문 시점의 빈자리 수까지 알 수는 없다. [서울시 공영주차장 안내](https://data.seoul.go.kr/dataList/OA-13122/S/1/datasetView.do) · [경기 주차장 정보 현황](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=JHB0Z0DW2XWE342WQLR312739290&infSeq=1)
+
+`--source`는 `work/clinic-context-input/parking-public.json`에서 이 두 원천의 주차장만 검증해 공개 스냅샷에 넣는다. 서울과 경기의 지점 ID를 구분하고, 두 이용 조건과 출처를 기록한다. 로컬 수집 파일이 없는 공개 소스 체크아웃은 저장소의 `context-public.json`을 사용한다.
+
+### 빌드 절차
+
 1. 공개용 UI 설정과 경계·GTX 출처 검토를 마친 뒤 정적 빌드를 실행한다.
 2. `node scripts/prepare-pages.mjs`는 `dist/`의 명시적 허용 목록만 `work/pages-dist/`로 복사한다. 실거래 두 파일은 빈 `status: withheld` 메타데이터로 새로 만들며, 원본 값·기간·표본·차트·점수는 복사하지 않는다. 다른 허용 JSON에서 실거래 지표가 발견되면 중단한다.
 3. `release-profile.json`에 공개 프로필과 제외 사유를 기록하고 `DATA-LICENSES.md`, ODbL 직접 링크, OSM 처리 스크립트 및 `.nojekyll`을 추가한다. 기존 산출물은 확인된 프로필만 `work/pages-previous-*/pages-dist/`로 보존한 뒤 새 후보로 교체한다. Windows에서 디렉터리 이름 변경이 잠겨 있으면 완성된 `work/pages-candidate-*`를 그대로 최종 산출물로 사용하며, 기존 폴더에 덮어 섞지 않는다. 임의 경로의 재귀 삭제는 하지 않는다.

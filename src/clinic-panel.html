@@ -1,0 +1,77 @@
+<section class="clinic-panel" aria-label="개업 임장 패널">
+  <header class="clinic-head"><div><small>서울 · 성남</small><h2>개업 임장</h2></div>
+    <label>관심 업종 <select aria-label="임장 관심 업종" x-model="clinicKind" @change="clinicChangeFilter()"><template x-for="(name,id) in clinicKinds" :key="id"><option :value="id" x-text="name"></option></template></select></label>
+  </header>
+  <div class="clinic-pages" aria-label="임장 도구"><template x-for="name in ['동네','비교','현장']" :key="name"><button type="button" :aria-pressed="clinicPanel===name" @click="clinicOpenPanel(name)" x-text="({동네:'동네 요약',비교:'후보 비교',현장:'현장 기록'})[name]"></button></template></div>
+  <p class="clinic-notice" x-show="clinicNotice" x-text="clinicNotice" role="status"></p>
+  <p class="clinic-muted" x-show="clinicState==='loading'" role="status">공식 자료를 불러오는 중입니다.</p>
+  <p class="clinic-notice" x-show="clinicFailed.length"><span x-text="clinicFailed.join(', ')+' 자료 조회 실패'"></span> <button type="button" @click="clinicLoad()">다시 조회</button></p>
+  <div x-show="clinicPanel==='동네'" class="clinic-tab-body">
+    <template x-if="!clinicDong"><div class="clinic-empty"><b>어느 동네에서 개업을 준비하시나요?</b><p>서울 또는 성남의 동을 선택하면 등록 기관, 주민 연령, 주요 업종을 함께 볼 수 있어요.</p><div><button type="button" @click="clinicJump('11')">서울 동네 찾기</button> <button type="button" @click="clinicJump('41')">성남 동네 찾기</button></div></div></template>
+    <template x-if="clinicDong"><div>
+      <div class="clinic-subhead"><h3 x-text="clinicDong.name+' 동네 요약'"></h3><small x-text="clinicDong.kind==='legal'?'법정동 전체':'행정동 전체'"></small></div>
+      <div class="clinic-metrics">
+        <div><span x-text="'등록 '+clinicKinds[clinicKind]"></span><strong x-text="clinicGroupCounts.find(g=>g.kind===clinicKind)?.value"></strong><small x-text="clinicSources.facilities?.asOf"></small></div>
+        <div><span>주민등록인구</span><strong x-text="clinicStats?.population ? clinicStats.population.total.toLocaleString()+'명' : '자료 없음'"></strong><small x-text="(clinicDong.kind==='legal'?clinicSources.populationLegal:clinicSources.populationAdmin)?.asOf"></small></div>
+        <div><span>65세 이상</span><strong x-text="clinicStats?.population ? clinicStats.population.age65Plus.toLocaleString()+'명' : '자료 없음'"></strong><small x-text="clinicStats?.population?.total ? '주민의 '+(100*clinicStats.population.age65Plus/clinicStats.population.total).toFixed(1)+'%' : ''"></small></div>
+      </div>
+      <details><summary>기관별 등록 현황</summary><p class="clinic-muted" x-show="clinicDong.kind==='dong'">이 행정동 경계에 좌표가 연결된 기관 수입니다.</p><div class="clinic-counts"><template x-for="g in clinicGroupCounts" :key="g.kind"><p><span x-text="g.label"></span><b x-text="g.value"></b></p></template></div>
+        <p class="clinic-muted" x-show="clinicAddressRows.length" x-text="'주소로 연결된 '+clinicKinds[clinicKind]+' '+clinicAddressRows.length+'곳 · 좌표 미확인'"></p>
+        <template x-for="x in clinicAddressRows" :key="x.id"><p x-text="x.name+' · '+x.address"></p></template>
+      </details>
+      <p x-show="clinicShopGroups.length" class="clinic-muted"><b>주요 업종</b> <span x-text="clinicShopGroups.slice(0,3).map(([name,n])=>name+' '+n.toLocaleString()+'곳').join(' · ')"></span></p>
+      <details><summary>동 전체 업종 구성</summary><p x-show="!clinicShopGroups.length">집계 자료 없음</p><div class="clinic-counts"><template x-for="[name,n] in clinicShopGroups" :key="name"><p><span x-text="name"></span><b x-text="n.toLocaleString()+'곳'"></b></p></template></div><small x-text="clinicDong.businesses?.asOf"></small></details>
+      <details><summary>시간대별 유동인구</summary>
+        <template x-if="clinicFlow"><div><p x-text="clinicFlow.period+' · 행정동 전체 · '+(clinicFlow.unit || '명')"></p><div class="clinic-counts"><template x-for="band in clinicFlow.bands" :key="band.label"><p><span x-text="band.label"></span><b x-text="band.value.toLocaleString()"></b></p></template></div></div></template>
+        <p x-show="!clinicFlow" x-text="clinicDong.kind==='legal'?'행정동을 선택하면 해당 동 기준 자료를 확인할 수 있어요.':'이 행정동에 연결된 시간대별 자료가 없습니다.'"></p>
+      </details>
+    </div></template>
+    <div data-clinic-licensing></div>
+    <div class="clinic-actions"><label class="clinic-filter">지도 진료과목 <select aria-label="지도 진료과목 필터" x-model="clinicFilter" @change="clinicChangeFilter()"><option value="">모든 진료과목</option><option>정형외과</option><option>재활의학과</option></select></label>
+      <label class="clinic-filter" x-show="!clinicFilter"><input type="checkbox" x-model="clinicOnlyKind" @change="clinicChangeFilter()"> 지도에 관심 업종만</label></div>
+  </div>
+  <div x-show="clinicPanel==='비교' || clinicPanel==='현장'" class="clinic-tab-body">
+    <div class="clinic-slots"><template x-for="c in clinicCandidates" :key="c.id"><button type="button" :aria-pressed="clinicSelectedId===c.id" @click="clinicChooseTabCandidate(c.id)" x-text="c.id+' · '+c.name"></button></template><button type="button" x-show="clinicCandidates.length<3" @click="clinicBeginPick()">+ 후보 추가</button></div>
+    <p class="clinic-muted" x-show="!clinicCurrent">지도에서 위치를 지정하면 주변 등록 기관과 상권을 비교하고 이곳에 답사 기록을 남길 수 있어요.</p>
+  </div>
+  <template x-if="clinicPanel==='비교' && clinicCurrent"><div class="clinic-tab-body">
+    <div class="clinic-subhead"><h3>후보지 반경 비교</h3><small>직선거리 기준</small></div>
+    <div class="clinic-radii"><template x-for="r in clinicRadii" :key="r"><button type="button" :aria-pressed="clinicRadius===r" @click="clinicSetRadius(r)" x-text="r===1000?'1km':r+'m'"></button></template></div>
+    <p class="clinic-muted" x-show="clinicCompareBusy" role="status">같은 반경으로 집계 중입니다.</p>
+    <p class="clinic-notice" x-show="Object.values(clinicComparisons).some(r=>r.medicalFailure || r.shopFailure)">일부 자료가 빠져 집계가 불완전합니다. <button type="button" @click="clinicCompare()">다시 조회</button></p>
+    <div class="clinic-table-wrap"><table class="clinic-table"><thead><tr><th>확인 항목</th><template x-for="c in clinicCandidates" :key="c.id"><th x-text="c.id+' · '+c.name"></th></template></tr></thead><tbody>
+      <template x-for="row in clinicComparisonRows" :key="row.label"><tr><th x-text="row.label"></th><template x-for="(text,i) in row.cells" :key="clinicCandidates[i]?.id"><td x-text="text"></td></template></tr></template>
+    </tbody></table></div>
+    <div class="clinic-subhead"><h3 x-text="'후보 '+clinicCurrent.id+' 주변'"></h3><button type="button" @click="clinicFocusCandidate(clinicCurrent)">지도로 이동</button></div>
+    <p class="clinic-muted">등록 좌표가 있는 곳만 반경에 포함됩니다. 기관 위치와 건물 출입구는 다를 수 있어요.</p>
+    <details><summary>가까운 기관·약국 <span x-text="'('+clinicNearbyList.length+')'"></span></summary>
+      <p class="clinic-muted" x-show="!clinicCompareBusy && !clinicNearbyList.length" x-text="clinicCurrentResult?.medicalFailure || clinicSources.facilities?.status!=='available' && clinicSources.facilities?.status!=='ready' ? '기관 위치 자료를 모두 확인하지 못했습니다.' : '이 반경에서 선택한 조건에 해당하는 기관·약국 좌표가 없습니다.'"></p>
+      <template x-for="p in clinicNearbyList.slice(0,clinicListLimit)" :key="p.id"><div class="clinic-result"><div><b x-text="p.name"></b><small x-text="[clinicKinds[p.kind],clinicMeters(p.meters),p.address].filter(Boolean).join(' · ')"></small></div><button type="button" x-show="clinicWalkAvailable(p)" @click="clinicWalkTo(p)">보행 경로</button></div></template>
+      <button type="button" x-show="clinicNearbyList.length>clinicListLimit" @click="clinicListLimit+=20">더 보기</button>
+    </details>
+    <details><summary>주변 업종별 점포</summary><p x-show="!clinicCurrentResult?.shops.length" x-text="clinicShopCount(clinicCurrent)"></p><div class="clinic-counts"><template x-for="[name,n] in (clinicCurrentResult?.shops || [])" :key="name"><p><span x-text="name"></span><b x-text="n+'곳'"></b></p></template></div></details>
+    <details><summary>교통·주차 상세</summary><p x-show="!clinicCurrentResult?.access.length">이 반경에서 확인된 교통·주차 위치가 없습니다.</p>
+      <template x-for="p in (clinicCurrentResult?.access || []).slice(0,clinicAccessLimit)" :key="p.id"><div class="clinic-result"><div><b x-text="p.name"></b><small x-text="[({bus:'정류장',metro:'철도역 대표점',parking:'주차장'})[p.kind],clinicMeters(p.meters),p.spaces!=null?p.spaces+'면':'',p.hours,p.fee!=null?String(p.fee):''].filter(Boolean).join(' · ')"></small></div><button type="button" x-show="clinicWalkAvailable(p)" @click="clinicWalkTo(p)">보행 경로</button></div></template>
+      <button type="button" x-show="clinicCurrentResult?.access.length>clinicAccessLimit" @click="clinicAccessLimit+=20">더 보기</button>
+    </details>
+    <div class="clinic-actions"><button type="button" @click="clinicOpenPanel('현장')">이 후보 현장 기록</button><button type="button" @click="clinicBeginPick(true)">출입구로 핀 이동</button><button type="button" @click="clinicRemove(clinicSelectedId)" x-text="clinicDelete===clinicSelectedId?'삭제 확인':'후보 삭제'"></button><button type="button" x-show="clinicDelete" @click="clinicDelete=''">취소</button></div>
+  </div></template>
+  <template x-if="clinicPanel==='현장' && clinicCurrent"><div class="clinic-tab-body clinic-field">
+    <div class="clinic-subhead"><h3 x-text="'후보 '+clinicCurrent.id+' 현장 기록'"></h3><small>이 기기에 저장</small></div>
+    <label>점포 이름 <input maxlength="70" :value="clinicCurrent.name" @input="clinicUpdate('name',$event.target.value)" @blur="clinicUpdate('name',$event.target.value.trim()||'후보 '+clinicSelectedId)"></label>
+    <label>방문 일시 <input type="datetime-local" :value="clinicCurrent.visited" @input="clinicUpdate('visited',$event.target.value)"></label>
+    <label>개설 종별 <select :value="clinicCurrent.department" @change="clinicUpdate('department',$event.target.value)"><template x-for="(name,id) in clinicKinds" :key="id"><option :value="id" :selected="clinicCurrent.department===id" x-text="name"></option></template></select></label>
+    <p class="clinic-muted" x-text="clinicPermitText"></p>
+    <label class="clinic-check"><input type="checkbox" :checked="clinicCurrent.herbs" @change="clinicUpdate('herbs',$event.target.checked)"> 뜸·원내 탕전 설비 확인</label>
+    <details><summary>임대조건 입력 <small>만원 단위</small></summary><div class="clinic-costs"><template x-for="[key,label] in clinicCosts" :key="key"><label><span x-text="label"></span><input type="number" min="0" step="any" placeholder="미확인" :value="clinicCurrent.costs[key] ?? ''" @input="clinicSetCost(key,$event.target.value)"></label></template></div></details>
+    <template x-for="[group,title,items] in clinicVisibleChecks(clinicCurrent)" :key="group"><details><summary x-text="title"></summary>
+      <template x-for="[key,label] in items" :key="key"><div class="clinic-check-row"><label><span x-text="label"></span><select :aria-label="label+' 확인 상태'" :value="clinicCurrent.checks[key]?.status||'미확인'" @change="clinicSetCheck(key,'status',$event.target.value)"><template x-for="s in clinicStatuses" :key="s"><option :value="s" :selected="s===(clinicCurrent.checks[key]?.status||'미확인')" x-text="s"></option></template></select></label><input :aria-label="label+' 메모'" maxlength="500" placeholder="확인 날짜·근거 메모" :value="clinicCurrent.checks[key]?.memo||''" @input="clinicSetCheck(key,'memo',$event.target.value)"></div></template>
+    </details></template>
+    <label>답사 메모 <textarea rows="3" maxlength="3000" :value="clinicCurrent.notes" @input="clinicUpdate('notes',$event.target.value)"></textarea></label>
+  </div></template>
+  <details class="clinic-files"><summary>기록 내보내기·가져오기</summary><p>개인 기록은 이 브라우저에 저장됩니다. 다른 기기로 옮길 때 파일을 사용하세요.</p><div class="clinic-actions"><button type="button" @click="clinicExport()">JSON 내보내기</button><label class="clinic-file">JSON 가져오기 <input type="file" accept=".json,application/json" @change="clinicReadImport($event.target)"></label></div><div x-show="clinicImport"><p x-text="'기존 기록을 파일의 후보 '+(clinicImport?.candidates.length||0)+'곳으로 교체합니다.'"></p><button type="button" @click="clinicConfirmImport()">가져온 기록으로 교체</button> <button type="button" @click="clinicImport=null">취소</button></div></details>
+  <details class="clinic-sources"><summary>자료 출처와 기준일</summary>
+    <template x-for="[id,s] in Object.entries(clinicSources)" :key="id"><p><a :href="s.url" target="_blank" rel="noopener noreferrer" x-text="s.label || id"></a> <span x-text="[s.asOf,s.status==='partial'?'일부 자료':s.status==='unavailable'?'자료 없음':'',s.note||s.notice].filter(Boolean).join(' · ')"></span></p></template>
+    <p>등록 현황과 기준기간의 통계입니다. 현 시점의 영업 여부는 확인이 필요합니다. 서울·경기 유동인구는 지역별 원천 기준을 따릅니다.</p><a href="https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1032850617" target="_blank" rel="noopener noreferrer">의료법 제33조 · 개설 절차</a>
+  </details>
+</section>

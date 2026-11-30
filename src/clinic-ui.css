@@ -1,0 +1,38 @@
+.clinic-toggle,.clinic-strip button,.clinic-panel button,.clinic-panel select,.clinic-file,.clinic-use-building{font:inherit;cursor:pointer}
+.clinic-toggle{min-height:42px;border:1px solid #83b4a7;border-radius:8px;background:white;color:#185447;padding:4px 12px;font-size:12px;font-weight:700}
+.clinic-toggle[aria-pressed=true],.clinic-panel button[aria-pressed=true]{background:#18574e;color:white;border-color:#18574e}
+.clinic-strip{padding:8px 11px;background:#eef8f3;border:1px solid #bcd9ce;border-radius:8px;color:#285346;margin:5px 0}
+.clinic-strip>div:first-child,.clinic-strip-tools,.clinic-actions,.clinic-slots,.clinic-radii,.clinic-map-legend{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.clinic-strip>div:first-child b{font-size:13px}.clinic-strip>div:first-child span,.clinic-strip small{font-size:11px}
+.clinic-strip button,.clinic-panel button,.clinic-file,.clinic-use-building{background:white;border:1px solid #c5d7cf;border-radius:7px;color:#255c4d;padding:6px 9px;font-size:12px;min-height:40px;font-weight:600}
+.clinic-strip-tools{margin:4px 0}.clinic-map-legend{gap:12px;font-size:10px;margin:3px 0}
+.clinic-map-legend i{display:inline-grid;place-items:center;min-width:16px;height:16px;background:#147b75;color:white;border-radius:6px;font:700 10px sans-serif}
+.clinic-map-legend span:nth-child(2) i{background:#73528e}.clinic-map-legend span:nth-child(3) i{background:#357349}.clinic-map-legend span:nth-child(4) i{background:#9c570f}
+.clinic-panel{margin:6px 0;border:1px solid #b8d4c8;border-radius:13px;background:#fff;color:#193e36;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.clinic-head,.clinic-subhead,.clinic-result,.clinic-point-card>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.clinic-head{padding:13px 13px 9px;background:#f1f8f4;border-radius:13px 13px 0 0}.clinic-head small,.clinic-muted,.clinic-panel small,.clinic-point-card small{color:#536b61;font-size:11px}
+.clinic-head h2{font-size:18px;font-weight:750;line-height:1.25}.clinic-head label,.clinic-filter{font-size:11px;color:#415f54}
+.clinic-panel select,.clinic-panel input:not([type=checkbox]),.clinic-panel textarea{max-width:100%;min-width:0;border:1px solid #b6cabf;border-radius:6px;padding:6px;background:#fff;color:#223c34;font-size:12px}
+.clinic-panel select{min-height:40px}.clinic-head label{display:flex;align-items:center;gap:5px}.clinic-pages{display:flex;padding:0 9px;background:#f1f8f4;border-bottom:1px solid #b8d4c8}
+.clinic-pages button{flex:1;background:transparent;border:0;border-radius:0;min-height:42px;color:#567269}
+.clinic-pages button[aria-pressed=true]{background:transparent;border-bottom:3px solid #237364;color:#174f41}
+.clinic-tab-body,.clinic-files,.clinic-sources{padding:7px 12px}.clinic-tab-body:empty{display:none}.clinic-subhead{margin:6px 0}.clinic-subhead h3{font-size:14px;font-weight:700}.clinic-muted,.clinic-notice{margin:5px 0}
+.clinic-notice{background:#fff4dd;border-left:3px solid #b67523;color:#6b481d;padding:6px 10px}
+.clinic-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.clinic-metrics>div{background:#f2f7f3;border-radius:7px;padding:6px}
+.clinic-metrics span,.clinic-metrics strong,.clinic-metrics small,.clinic-result small,.clinic-point-card section span,.clinic-point-card section small{display:block}
+.clinic-metrics span{font-size:11px}.clinic-metrics strong{font-size:15px;line-height:1.4}
+.clinic-panel details{border-top:1px solid #dee8e0}.clinic-panel summary{cursor:pointer;padding:10px 0;color:#315a49;font-weight:650;min-height:42px}.clinic-panel details>p{margin:4px 0 8px}
+.clinic-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px;margin-bottom:6px}.clinic-counts p{display:flex;justify-content:space-between;font-size:12px}.clinic-filter,.clinic-empty p{margin:8px 0}.clinic-radii,.clinic-slots{margin:6px 0}
+.clinic-table-wrap{overflow-x:auto}.clinic-table{font-size:12px;border-collapse:collapse;width:100%;text-align:left}
+.clinic-table :is(td,th){border-bottom:1px solid #d9e6df;padding:6px;min-width:65px;vertical-align:top}.clinic-table th{background:#f1f6f2;font-weight:600}
+.clinic-table tbody tr:first-child td{color:#914a26}.clinic-result{border-bottom:1px solid #e4ece7;padding:6px 0}.clinic-result b{font-size:13px}
+.clinic-field>label,.clinic-check-row,.clinic-costs label{display:grid;gap:4px;font-size:12px;margin:6px 0}
+.clinic-check-row label{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.clinic-field .clinic-check{display:flex;align-items:center;gap:6px}.clinic-check input{width:18px;height:18px}.clinic-costs{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}
+.clinic-file{position:relative;display:inline-flex;align-items:center}.clinic-file input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.clinic-file:focus-within{outline:2px solid #257767}
+.clinic-files,.clinic-sources{padding-top:0;padding-bottom:0}.clinic-sources a{text-decoration:underline}.clinic-sources p{font-size:11px}
+.clinic-point-card{position:absolute;z-index:13;top:8px;left:8px;max-height:50%;overflow:auto;width:min(270px,calc(100% - 75px));border:1px solid #99bdad;border-radius:10px;background:#fffffff7;box-shadow:0 5px 18px #16382b2b;padding:6px 10px;color:#1a4e3c}
+.clinic-point-card.is-hover{pointer-events:none}.clinic-point-card strong{font-size:14px}.clinic-point-card section{padding:4px 0;border-bottom:1px solid #dfebe4}.clinic-point-card section span{font-size:12px}.clinic-point-card button{border:0;background:white;min-width:36px;min-height:36px}
+.dong-building-card>.clinic-use-building{grid-column:1/-1;font-size:12px}.map-expanded #clinic-panel-root{max-height:33dvh;overflow-y:auto;overscroll-behavior:contain}.map-expanded .clinic-strip{flex:none;margin:2px 0;padding:4px 8px}.map-expanded .clinic-strip-tools{display:inline-flex;margin:0 4px}.map-expanded .clinic-strip>div:first-child{display:inline-flex}
+@media(max-height:650px){.map-expanded .clinic-strip small{display:none}.map-expanded #clinic-panel-root{max-height:23dvh}}
+

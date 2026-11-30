@@ -21,6 +21,23 @@ const text = {
   peak: {kind:'peak', lo:'−5% 넘게 하락', hi:'최고가 근처', note:'최고가 대비 · 데이터 확보 시 표시'},
 };
 const finite = v => v != null && Number.isFinite(Number(v));
+// Each uninterrupted run is a separate SVG subpath. An isolated observation
+// uses a zero-length stroke with round caps so it remains visible as a dot.
+export function priceSeriesPath(series = []) {
+  const values = (series || []).filter(finite).map(Number);
+  if (!values.length) return '';
+  const min = Math.min(...values), span = Math.max(...values) - min;
+  const step = 276 / Math.max(series.length - 1, 1);
+  let path = '', start = true;
+  series.forEach((value, i) => {
+    if (!finite(value)) { start = true; return; }
+    const x = 12 + i * step, y = span ? 92 - (Number(value) - min) / span * 70 : 57;
+    path += (start ? 'M' : 'L') + x + ',' + y;
+    if (start && !finite(series[i + 1])) path += 'h0';
+    start = false;
+  });
+  return path;
+}
 const scoreKey = r => {
   const i = r?.scoreInfo;
   return i ? JSON.stringify([i.source, i.asOf, i.period, i.comparisonScope || 'sido']) : '';

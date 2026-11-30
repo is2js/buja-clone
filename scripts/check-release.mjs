@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clinicPages } from './clinic-pages.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=async file=>JSON.parse(await readFile(file,'utf8'));
@@ -30,8 +31,10 @@ try {
   const manifest=await read(path.join(output,'data/buildings/manifest.json'));
   if (!manifest.tiles?.length || manifest.source?.licenseTextUrl!=='https://opendatacommons.org/licenses/odbl/1-0/') throw new Error('OSM 건물 자료·라이선스가 없습니다.');
   const credits=await readFile(path.join(output,'DATA-LICENSES.md'),'utf8');
+  const clinic=await clinicPages(output,output,{audit:true});
+  for(const source of clinic.sourceFiles) if(!credits.includes(source.url)) throw new Error('개업 임장 자료의 출처 표기가 없습니다.');
   if (!credits.includes('SGIS') && !(await readFile(path.join(output,'data/SOURCES.md'),'utf8')).includes('SGIS')) throw new Error('행정 경계 출처 표기가 없습니다.');
-  console.log(`공개 프로필 검사 통과: ${profile.profile}; 실거래 제외, 독립 경계, OSM 건물·출처 확인`);
+  console.log(`공개 프로필 검사 통과: ${profile.profile}; 실거래 제외, 독립 경계, OSM 건물, 개업 임장 자료 ${clinic.version} 확인`);
 } catch(error) {
   console.error(`배포 점검 실패: ${error.message}`);
   process.exitCode=1;

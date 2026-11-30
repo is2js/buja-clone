@@ -1,0 +1,17 @@
+<details x-data="clinicLicensing" x-show="isLicensingDistrict(selectedGu)" @toggle="if ($el.open) loadLicensing()">
+  <summary><span x-text="(data?.regions?.[selectedGu]?.name || '선택한 구')+' 전체 인허가·폐업 기록'"></span></summary>
+  <p class="clinic-muted" x-show="licensingState==='loading'" role="status">지자체 인허가 기록을 불러오는 중입니다.</p>
+  <p x-show="licensingState==='error'" role="status">인허가 기록을 불러오지 못했습니다. <button type="button" @click="loadLicensing()">다시 조회</button></p>
+  <template x-if="licensingState==='ready'"><div>
+    <template x-if="licensingYears(selectedGu,clinicKind).length"><div>
+      <p class="clinic-muted" x-text="clinicKinds[clinicKind]+' · 구 전체 기록'"></p>
+      <div class="clinic-counts"><template x-for="item in licensingYears(selectedGu,clinicKind)" :key="item.year"><p>
+        <span x-text="item.period"></span><b x-text="'인허가 '+item.licensed.toLocaleString()+'건 · 폐업 '+item.closed.toLocaleString()+'건'"></b>
+      </p></template></div>
+      <p class="clinic-muted">주소가 해당 구로 확인된 신고 기록입니다. 한 기관의 인허가와 폐업이 각각 집계될 수 있습니다.</p>
+    </div></template>
+    <p x-show="!licensingYears(selectedGu,clinicKind).length">선택한 업종의 구 단위 자료가 없습니다. 의원·한의원·치과의원 기록을 제공합니다.</p>
+    <template x-if="licensingSource(selectedGu)"><small><a :href="licensingSource(selectedGu).url" target="_blank" rel="noopener noreferrer" x-text="licensingSource(selectedGu).label"></a>
+      <span x-text="' · '+licensingSource(selectedGu).asOf+' 기준'"></span></small></template>
+  </div></template>
+</details>

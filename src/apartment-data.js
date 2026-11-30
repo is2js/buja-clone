@@ -1,5 +1,5 @@
 // Apartment files are loaded on demand; official records never acquire guessed coordinates.
-const base = import.meta.env.BASE_URL;
+const base = import.meta.env?.BASE_URL || '/';
 let indexPromise, seoulPromise, hanamPromise;
 const localSnapshots = new Map();
 const regions = new Map();

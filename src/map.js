@@ -1,4 +1,5 @@
 import { createMetricScale } from './map-metrics.js';
+import { clinicSvg, clinicEventPoint } from './clinic-map.js';
 const RATIO = 1.3;
 const PK = Math.cos(36.5 * Math.PI / 180), SCALE = 1200, MX = 100.1684389, MY = -38.6136915;
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -86,7 +87,7 @@ export function tileMarkup(view, provider = 'osm') {
   }
   return out;
 }
-function routeMarkup(data, geo, view) {
+function routeMarkup(data, view, detailedView) {
   const inView = p => p[0] >= view.x && p[0] <= view.x + view.w && p[1] >= view.y && p[1] <= view.y + view.w * viewRatio(view);
   const routes = data.routes || [], lines = [], markers = [], labels = [];
   for (const route of routes) {
@@ -102,7 +103,9 @@ function routeMarkup(data, geo, view) {
       const point = xy(st); if (!point || !inView(point)) continue;
       const radius = view.w / viewPixelWidth(view) * 4.5;
       const title = `${route.name} ${st.name} · ${st.status} · 역 위치는 상세 출처 확인`;
-      markers.push(`<g class="map-station-hit" data-gtx-route="${esc(route.id)}" data-gtx-station="${esc(st.id)}" tabindex="0" role="button" aria-label="${esc(title)}"><circle class="map-station" cx="${point[0]}" cy="${point[1]}" r="${radius}" stroke="${color}"/><circle cx="${point[0]}" cy="${point[1]}" r="${radius * 2.5}" fill="transparent"/><title>${esc(title)}</title></g>`);
+      const symbol = `<circle class="map-station" cx="${point[0]}" cy="${point[1]}" r="${radius}" stroke="${color}"/>`;
+      const hitArea = detailedView ? `<circle cx="${point[0]}" cy="${point[1]}" r="${radius * 2.5}" fill="transparent"/>` : '';
+      markers.push(`<g class="map-station-hit" data-gtx-route="${esc(route.id)}" data-gtx-station="${esc(st.id)}" tabindex="0" role="button" aria-label="${esc(title)}">${symbol}${hitArea}<title>${esc(title)}</title></g>`);
       if (scaleWidth(view) <= 800) labels.push(`<text class="map-station-label" x="${point[0]}" y="${point[1] - radius * 1.9}" font-size="${view.w / viewPixelWidth(view) * 10}" fill="${color}">${esc(st.name)}</text>`);
     }
   }
@@ -153,35 +156,95 @@ function sampleTerrainMarkup(data, area, view) {
   }).join('');
   return {markup, count:hills.length};
 }
-function labelsMarkup(geo, data, area, view, legal) {
-  const inView = c => c && c[0] >= view.x && c[0] <= view.x + view.w && c[1] >= view.y && c[1] <= view.y + view.w * viewRatio(view);
-  const font = view.w / viewPixelWidth(view) * (440 / 34), out = [];
-  if (scaleWidth(view) <= 230) {
-    const entries = legal ? (data.legalRegions || []).filter(r => r.area === area && r.bbox).map(r => ({ n:r.name, c:[r.bbox[0]+r.bbox[2]/2, r.bbox[1]+r.bbox[3]/2], score:r.score })) : Object.entries(geo.dong).filter(([,d]) => geo.gu[d.g]?.s === area).map(([code,d]) => ({...d, score:data.regions?.[code]?.score}));
-    const f = font * .75, used = new Set();
-    for (const d of entries.filter(d => inView(d.c)).sort((a,b) => (b.score ?? 0) - (a.score ?? 0))) {
-      const col = Math.floor((d.c[0]-view.x)/(f*4)), row = Math.floor((d.c[1]-view.y)/(f*1.6));
-      if ([col-1,col,col+1].some(x => used.has(`${x}:${row}`))) continue;
-      used.add(`${col}:${row}`);
-      out.push(`<text class="map-label" x="${d.c[0]}" y="${d.c[1]}" font-size="${f}">${esc(d.n)}</text>`);
-    }
-  } else if (scaleWidth(view) <= 800) {
-    for (const [code,g] of Object.entries(geo.gu)) if (g.s === area && inView(g.c)) {
-      const name = (data.regions?.[code]?.name || g.n).replace(/^(.+?시)\s*/, '').replace(/(시|군|구)$/, '');
-      out.push(`<text class="map-label" x="${g.c[0]}" y="${g.c[1]}" font-size="${font}">${esc(name || g.n)}</text>`);
-    }
-  } else {
-    const cities = new Map();
-    for (const [code,g] of Object.entries(geo.gu)) if (g.s === area && g.c) {
-      const name = (data.regions?.[code]?.name || g.n).split(' ')[0].replace(/(시|군)$/, '');
-      if (!cities.has(name)) cities.set(name, []); cities.get(name).push(g.c);
-    }
-    for (const [name,points] of cities) {
-      const x = points.reduce((sum,p) => sum+p[0],0)/points.length, y = points.reduce((sum,p) => sum+p[1],0)/points.length;
-      if (inView([x,y])) out.push(`<text class="map-label" x="${x}" y="${y}" font-size="${font*.9}">${esc(name)}</text>`);
-    }
+function boxInView(box, view) {
+  return !box || (box[0] <= view.x + view.w && box[0] + box[2] >= view.x &&
+    box[1] <= view.y + view.w * viewRatio(view) && box[1] + box[3] >= view.y);
+}
+
+function labelMarkup(labels, view) {
+  const unit = view.w / viewPixelWidth(view), boxes = [], out = [];
+  for (const {name, center, priority, code, city} of labels.sort((a,b) => b.priority - a.priority)) {
+    if (!name || !center || !boxInView([center[0],center[1],0,0], view)) continue;
+    const [x,y] = center, font = unit * (priority >= 2 ? 11 : 12);
+    const width = [...name].length * font, height = font * 1.4;
+    const bounds = {left:x-width/2-unit*2, right:x+width/2+unit*2, top:y-height/2, bottom:y+height/2};
+    if (boxes.some(other => bounds.left < other.right && bounds.right > other.left && bounds.top < other.bottom && bounds.bottom > other.top)) continue;
+    boxes.push(bounds);
+    // Give the name its own target: geometric centres can fall in a neighbouring polygon.
+    const target = city ? `data-city="${esc(city)}"` : `data-code="${esc(code)}"`;
+    out.push(`<g class="map-region-label" ${target}><rect x="${bounds.left}" y="${bounds.top}" width="${bounds.right-bounds.left}" height="${height}" fill="transparent"/><text class="map-label${priority === 3 ? ' is-selected' : ''}" x="${x}" y="${y}" font-size="${font}">${esc(name)}</text></g>`);
   }
   return out.join('');
+}
+
+function boundaryMarkup(data, area, view, areaRegions, legal, scale, {selectedCity,selectedGu,selectedDong}) {
+  const {geo} = data, districts = [], cities = new Map(), labels = [];
+  const context = [], passive = [], parents = [], children = [], outlines = [];
+  for (const [code, district] of Object.entries(geo.gu)) {
+    if (!boxInView(district.b, view)) continue;
+    if (district.s !== area) {
+      context.push(`<path class="map-context" data-sido="${esc(district.s)}" fill-rule="evenodd" d="${district.d}"/>`);
+      continue;
+    }
+    districts.push([code,district]);
+    const name = data.regions?.[code]?.name || district.n;
+    const cityCode = code.slice(0,4);
+    // In Gyeonggi the city is the first map target, just as in the category row.
+    if (area === '41' && cityCode !== selectedCity && code !== selectedGu) {
+      if (!cities.has(cityCode)) cities.set(cityCode, {name:name.replace(/^(.+?시)\s*.+구$/, '$1'), paths:[], centers:[]});
+      const city = cities.get(cityCode);
+      city.paths.push(district.d);
+      if (district.c) city.centers.push(district.c);
+      continue;
+    }
+    const title = `${name} 선택`;
+    parents.push(`<path class="map-gu map-district-hit" data-code="${esc(code)}" role="button" tabindex="0" aria-label="${esc(title)}" fill-rule="evenodd" d="${district.d}"><title>${esc(title)}</title></path>`);
+    if (code === selectedGu) {
+      outlines.push(`<path class="map-gu is-focus" d="${district.d}"/>`);
+    } else {
+      const shortName = area === '41' ? name.replace(/^.+?시\s*(.+구)$/, '$1') : name;
+      labels.push({name:shortName, center:district.c, priority:0, code});
+    }
+  }
+  for (const [code,city] of cities) {
+    const title = `${city.name} 선택`;
+    parents.push(`<path class="map-gu map-city-hit" data-city="${code}" role="button" tabindex="0" aria-label="${esc(title)}" fill-rule="evenodd" d="${city.paths.join(' ')}"><title>${esc(title)}</title></path>`);
+    if (city.centers.length) {
+      const center = [0,1].map(axis => city.centers.reduce((sum,p) => sum+p[axis],0) / city.centers.length);
+      labels.push({name:city.name,center,priority:0,city:code});
+    }
+  }
+
+  const addDong = (code, parent, name, path, center, region) => {
+    const selected = code === selectedDong, selectable = parent === selectedGu;
+    const title = `${name} · ${legal ? '법정동' : '행정동'} 선택`;
+    const hit = selectable ? `data-code="${esc(code)}" role="button" tabindex="0" aria-label="${esc(title)}"` : 'aria-hidden="true"';
+    const classes = `map-dong${selectable ? ' in-focus' : ' map-paint-only'}${selected ? ' is-selected' : ''}`;
+    const markup = `<path class="${classes}" ${hit} fill="${scale.color(region)}" fill-rule="evenodd" d="${path}">${selectable ? `<title>${esc(title)}</title>` : ''}</path>`;
+    if (selectable) {
+      children.push(markup);
+      labels.push({name,center,priority:selected ? 3 : 2,code});
+      if (selected) outlines.push(`<path class="map-selected-outline" d="${path}"/>`);
+    } else {
+      passive.push(markup);
+    }
+  };
+  if (legal) {
+    for (const region of areaRegions) {
+      if (!region.path || !boxInView(region.bbox,view)) continue;
+      const box = region.bbox;
+      addDong(region.code,region.guCode,region.name,region.path,box && [box[0]+box[2]/2,box[1]+box[3]/2],region);
+    }
+  } else {
+    const visibleDistricts = new Set(districts.map(([code]) => code));
+    for (const region of areaRegions) {
+      const dong = geo.dong[region.code];
+      if (dong && visibleDistricts.has(dong.g)) addDong(region.code,dong.g,dong.n,dong.d,dong.c,region);
+    }
+  }
+  // Parent targets sit below selectable children, including in gaps in the older legal geometry.
+  const regions = context.join('') + passive.join('') + parents.join('') + children.join('') + `<g aria-hidden="true" pointer-events="none">${outlines.join('')}</g>`;
+  return {regions, labels:labelMarkup(labels,view)};
 }
 
 // Spread into an Alpine component. data.geo is the shared boundary JSON.
@@ -189,6 +252,7 @@ export function createMapController() {
   return {
     mapMarkup: '', mapLegend: {lo:'',hi:'',swatches:[],note:''}, mapView: null, mapRenderedArea: null, mapGtx: true, mapTileVisible: false,
     mapBaseProvider: 'osm', mapBaseError: '',
+    clinicMarkerGroups:[],
     mapDrag: null, mapPointers: {}, mapDidDrag: false, selectedGtx: null,
     mapApartments: true, mapSampleApartments: false, mapApartmentGroups: {}, selectedApartment: null, selectedApartmentGroup: null,
     mapTerrain: false, mapTerrainAvailable: 0,
@@ -205,23 +269,28 @@ export function createMapController() {
       const view = this.mapView, area = this.area;
       const regions = data.regions || data.byCode || {};
       this.mapTileVisible = scaleWidth(view) <= 160;
-      const context = Object.entries(geo.gu).filter(([, g]) => g.s !== area).map(([, g]) => `<path class="map-context" data-sido="${esc(g.s)}" d="${g.d}"/>`).join('');
       const legal = this.boundaryMode === 'legal';
-      const scale = createMetricScale({ metric:this.metric, regions:legal ? data.legalRegions : regions, area, kind:legal ? 'legal' : 'dong' });
+      const areaRegions = legal
+        ? this.areaLegalDongs || (data.legalRegions || []).filter(region => region.area === area)
+        : this.areaDongs || Object.values(regions).filter(region => region.kind === 'dong' && region.area === area);
+      const scale = createMetricScale({ metric:this.metric, regions:areaRegions, area, kind:legal ? 'legal' : 'dong' });
       this.mapLegend = {lo:scale.lo, hi:scale.hi, swatches:scale.swatches, note:scale.note};
-      const active = legal
-        ? (data.legalRegions || []).filter(d => d.area === area && d.path).map(d => `<path class="map-dong${this.selectedGu && d.guCode === this.selectedGu ? ' in-focus' : ''}" data-code="${esc(d.code)}" fill="${scale.color(d)}" fill-rule="evenodd" d="${d.path}"><title>${esc(d.name)} (법정동)</title></path>`).join('')
-        : Object.entries(geo.dong).filter(([, d]) => geo.gu[d.g]?.s === area).map(([code, d]) => `<path class="map-dong${this.selectedGu && d.g === this.selectedGu ? ' in-focus' : ''}" data-code="${esc(code)}" fill="${scale.color(regions[code])}" d="${d.d}"><title>${esc(d.n)}</title></path>`).join('');
-      const gu = Object.entries(geo.gu).filter(([, g]) => g.s === area).map(([code, g]) => `<path class="map-gu${this.selectedGu === code ? ' is-focus' : ''}" d="${g.d}"/>`).join('');
+      const boundaries = boundaryMarkup(data, area, view, areaRegions, legal, scale, this);
       const tiles = tileMarkup(view, this.mapBaseProvider);
-      const routes = this.mapGtx ? routeMarkup(data, geo, view) : '';
-      const labels = labelsMarkup(geo, data, area, view, legal);
-      const apartments = apartmentsMarkup([...(this.mapApartments && this.mapDataMode !== 'sample' ? (data.actualApartments || []) : []), ...(this.mapSampleApartments && this.mapDataMode === 'sample' ? (data.apartments || []) : [])], area, view);
+      const detailedView = this.mapTileVisible || Boolean(this.selectedGu);
+      const routes = this.mapGtx ? routeMarkup(data, view, detailedView) : '';
+      const locations = this.mapDataMode === 'sample' ? (this.mapSampleApartments && data.apartments) : (this.mapApartments && data.actualApartments);
+      const apartments = apartmentsMarkup(locations || [], area, view);
       const terrain = this.mapTerrain && this.mapDataMode === 'sample' ? sampleTerrainMarkup(data, area, view) : {markup:'', count:0};
       this.mapTerrainAvailable = terrain.count;
       this.mapApartmentGroups = apartments.groups;
       const attribution = this.mapBaseProvider === 'vworld' ? '© 국토교통부 브이월드 · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap 기여자</a>' : '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap 기여자</a>';
-      this.mapMarkup = `<svg class="region-map${tiles ? ' has-tiles' : ''}" viewBox="${view.x} ${view.y} ${view.w} ${view.w * viewRatio(view)}" role="group" aria-label="${esc(geo.sido[area].n)} ${legal ? '법정동' : '행정동'} 지도"><rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.w * viewRatio(view)}" fill="#edf1f5"/><g class="map-tiles" aria-hidden="true">${tiles}</g><g aria-hidden="true">${context}</g><g aria-hidden="true">${active}</g><g aria-hidden="true">${gu}</g><g>${terrain.markup}</g><g aria-hidden="true">${labels}</g><g>${routes}</g><g>${apartments.markup}</g></svg>${tiles ? `<div class="map-attribution">${attribution}</div>` : ''}`;
+      const footprints = this.selectedDong && this.mapDisplay === '2d' && this.mapDataMode === 'real' && this.dongBuildingsEnabled
+        ? this.dongBuildingMarkup || '' : '';
+      const clinic = this.mapDataMode !== 'sample' && this.mapDisplay !== '3d' && this.clinicActive
+        ? clinicSvg(this.clinicMapState, view, mapProjection) : {markup:'', groups:[]};
+      this.clinicMarkerGroups = Object.freeze(clinic.groups);
+      this.mapMarkup = `<svg class="region-map${tiles ? ' has-tiles' : ''}" viewBox="${view.x} ${view.y} ${view.w} ${view.w * viewRatio(view)}" role="group" aria-label="${esc(geo.sido[area].n)} ${legal ? '법정동' : '행정동'} 지도"><rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.w * viewRatio(view)}" fill="#edf1f5"/><g class="map-tiles" aria-hidden="true">${tiles}</g><g>${boundaries.regions}</g><g>${terrain.markup}</g><g class="dong-building-layer">${footprints}</g><g>${routes}</g><g>${apartments.markup}</g><g aria-hidden="true">${boundaries.labels}</g>${clinic.markup}</svg>${tiles ? `<div class="map-attribution">${attribution}</div>` : ''}`;
     },
     onMapImageError(event) {
       const image = event?.target;
@@ -306,8 +375,50 @@ export function createMapController() {
     toggleApartments() { this.mapApartments = !this.mapApartments; if (!this.mapApartments) { this.selectedApartment = null; this.selectedApartmentGroup = null; } this.renderMap(); },
     toggleSampleApartments() { this.mapSampleApartments = !this.mapSampleApartments; if (!this.mapSampleApartments) { this.selectedApartment = null; this.selectedApartmentGroup = null; } this.renderMap(); },
     toggleGtx() { this.mapGtx = !this.mapGtx; if (!this.mapGtx) this.selectedGtx = null; this.renderMap(); },
+    onClinicMapHover(event) {
+      if (!this.clinicActive || this.clinicPicking || this.walkPicking || (this.mapDidDrag && this.mapDrag)) return;
+      if (event.pointerType && event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+      const marker = event.target.closest?.('[data-clinic-group]');
+      if (!marker || marker === event.relatedTarget?.closest?.('[data-clinic-group]')) return;
+      if (event.type === 'pointerout' || event.type === 'focusout') { this.clinicViewFacilities?.([],false); return; }
+      const group = this.clinicMarkerGroups[marker.dataset.clinicGroup];
+      if (group && !group.zoomable) this.clinicViewFacilities?.(group.rows,false);
+    },
     onMapClick(event) {
       if (this.mapDidDrag) { this.mapDidDrag = false; return; }
+      if (this.clinicActive && this.mapDataMode !== 'sample' && !this.walkPicking) {
+        const marker = event.target.closest('[data-clinic-group]');
+        const group = marker && this.clinicMarkerGroups[marker.dataset.clinicGroup];
+        const pin = event.target.closest('[data-clinic-candidate]');
+        if (this.clinicPicking) {
+          if (event.target.closest('a')) return;
+          const point = clinicEventPoint(event,this.mapView,mapProjection) ||
+            (group && !group.zoomable && group.rows.length===1 ? group.rows[0].coordinate : null);
+          if (point) this.clinicPickPoint?.(point);
+          return;
+        }
+        if (pin) { this.clinicSelectCandidate?.(pin.dataset.clinicCandidate); return; }
+        if (group) {
+          this.selectedApartment = null; this.selectedApartmentGroup = null; this.selectedGtx = null;
+          if (this.dongBuildingInfo) this.closeDongBuilding();
+          if (group.zoomable) {
+            const [x,y] = toXY(...group.coordinate), next = zoomMapView(this.mapView,.38);
+            this.mapView = {...next,x:x-next.w/2,y:y-next.w*viewRatio(next)/2};
+            this.clinicViewFacilities?.([],false); this.renderMap();
+          } else this.clinicViewFacilities?.(group.rows,true);
+          return;
+        }
+        this.clinicViewFacilities?.([],true);
+      }
+      const building = event.target.closest('[data-dong-building]');
+      if (building) {
+        this.selectedApartmentGroup = null;
+        this.selectedApartment = null;
+        this.selectedGtx = null;
+        this.pickDongBuilding(building.dataset.dongBuilding);
+        return;
+      }
+      if (this.dongBuildingInfo) this.closeDongBuilding();
       const apartment = event.target.closest('[data-apartment-group]');
       if (apartment) {
         const items = this.mapApartmentGroups[apartment.dataset.apartmentGroup] || [];
@@ -331,6 +442,15 @@ export function createMapController() {
         const route = this.data.routes.find(r => r.id === station.dataset.gtxRoute);
         const item = route?.stations.find(s => s.id === station.dataset.gtxStation);
         if (route && item) this.selectedGtx = {route, station:item};
+        return;
+      }
+      const cityCode = event.target.closest('[data-city]')?.dataset.city;
+      if (cityCode) {
+        const city = this.gyeonggiCities?.find(item => item.code === cityCode);
+        if (city && this.selectedCity !== city.code) {
+          this.selectedGtx = null;
+          this.selectCity(city);
+        }
         return;
       }
       const el = event.target.closest('[data-code], [data-sido]');

@@ -2,6 +2,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clinicPages } from './clinic-pages.mjs';
 
 export const PUBLIC_PROFILE = 'github-pages-public-v1';
 export const WITHHELD_TRANSACTIONS = ['data/real/transactions.json','data/real/transactions-other.json'];
@@ -85,6 +86,7 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
     if ((await fs.lstat(outputDir)).isSymbolicLink()) throw new Error('출력 경로가 심볼릭 링크입니다.');
   }
   const stage=await fs.mkdtemp(path.join(work,'pages-candidate-'));
+  const clinic=await clinicPages(inputDir,stage);
   for (const entry of [...FILES,...DIRECTORIES]) await copyPublicTree(path.join(inputDir,entry),path.join(stage,entry),entry);
   for (const entry of WITHHELD_TRANSACTIONS) {
     await fs.mkdir(path.dirname(path.join(stage,entry)),{recursive:true});
@@ -99,7 +101,8 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
   for (const name of ['build-osm-buildings.py','build-walking-graph.py','building_publish.py']) await fs.copyFile(path.join(projectRoot,'scripts',name),path.join(stage,'data/processing',name));
   const profile={profile:PUBLIC_PROFILE,generatedBy:'scripts/prepare-pages.mjs',generatedAt:new Date().toISOString(),publicProfile:true,transactionsWithheld:true,withheldFiles:WITHHELD_TRANSACTIONS,reason:transactionPlaceholder().notice,localDataChanged:false,vworldCredentialsIncluded:false};
   await fs.writeFile(path.join(stage,'release-profile.json'),JSON.stringify(profile,null,2)+'\n');
-  await fs.writeFile(path.join(stage,'DATA-LICENSES.md'),LICENSE_NOTICE);
+  const clinicCredits=clinic.sourceFiles.map(s=>`- [${s.label}](${s.url}) · ${s.license} · 자료 기준 ${s.asOf || '미상'}`).join('\n');
+  await fs.writeFile(path.join(stage,'DATA-LICENSES.md'),LICENSE_NOTICE+'\n## 서울·성남 개업 임장\n\n기관 기본정보·인구·업종 좌표·교통·시간대별 통계를 지도 비교용으로 가공했습니다. 각 자료의 기준일 및 적용 지역은 데이터 출처 카드에 표시합니다. 후보지와 현장 기록은 사용자의 기기에 저장됩니다.\n\n'+clinicCredits+'\n');
   await fs.writeFile(path.join(stage,'.nojekyll'),'');
   // Preserve an old verified artifact as a reversible sibling before replacing it.
   // Windows may keep a complete directory locked; use the complete unique

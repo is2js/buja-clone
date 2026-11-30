@@ -22,3 +22,11 @@ public/data/real/transactions.json
 public/data/real/transactions-other.json
 public/data/gtx.json
 public/data/demo.json
+
+# Private candidate exports and local-only access data. The core allowlist is
+# generated from the reviewed version by node scripts/clinic-pages.mjs --source.
+개업임장-후보지*.json
+/public/data/clinic/*
+!/public/data/clinic/context-public.json
+!/public/data/clinic/licensing.json
+!/public/data/clinic/core/

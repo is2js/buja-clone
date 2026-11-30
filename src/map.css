@@ -11,7 +11,8 @@
 .map-route { fill:none; stroke-width:3; vector-effect:non-scaling-stroke; pointer-events:none; }
 .map-route.is-planned { stroke-dasharray:6 5; }
 .map-station { fill:white; stroke-width:3; vector-effect:non-scaling-stroke; cursor:pointer; }
-.map-label { fill:#283c53; font-weight:700; text-anchor:middle; paint-order:stroke; stroke:white; stroke-width:2.5; stroke-linejoin:round; pointer-events:none; }
+.map-region-label { cursor:pointer; }
+.map-label { fill:#283c53; font-weight:700; text-anchor:middle; dominant-baseline:central; paint-order:stroke; stroke:white; stroke-width:2.5; stroke-linejoin:round; vector-effect:non-scaling-stroke; pointer-events:visiblePainted; }
 .map-attribution { position:absolute; left:2px; bottom:1px; padding:1px 4px; background:#ffffffd9; color:#4d6578; font-size:9px; }
 .map-attribution a { color:inherit; text-decoration:underline; }
 .map-loading { display:grid; place-items:center; height:100%; color:#6d7885; font-size:14px; }
@@ -23,6 +24,16 @@
 .map-gu { stroke:#fff; stroke-opacity:1; stroke-width:1.8; }
 .map-gu.is-focus { stroke:#1c304f; stroke-width:2.6; }
 
+.map-paint-only { pointer-events:none; }
+.map-gu.map-city-hit, .map-gu.map-district-hit { fill:transparent; pointer-events:fill; cursor:pointer; }
+.map-city-hit:focus-visible, .map-district-hit:focus-visible, .map-dong:focus-visible {
+  outline:none; fill:#6593cb; fill-opacity:.38; stroke:#17497e; stroke-width:2;
+}
+@media (hover:hover) and (pointer:fine) {
+  .map-gu.map-city-hit:hover, .map-gu.map-district-hit:hover { fill:#5484b6; fill-opacity:.25; stroke:#477299; }
+}
+.map-selected-outline { fill:none; stroke:#173f70; stroke-width:2.8; stroke-linejoin:round; vector-effect:non-scaling-stroke; pointer-events:none; }
+.map-label.is-selected { fill:#153f71; font-weight:800; }
 
 .map-route { stroke-linecap:round; stroke-linejoin:round; }
 .map-station-label { text-anchor:middle; font-weight:700; paint-order:stroke; stroke:#fff; stroke-width:3; stroke-linejoin:round; vector-effect:non-scaling-stroke; pointer-events:none; }

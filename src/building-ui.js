@@ -49,7 +49,7 @@ function ringContains([x,y], ring) {
   }
   return result;
 }
-function footprintAnchor(geometry) {
+export function footprintAnchor(geometry) {
   const polygons = geometry?.type === 'Polygon' ? [geometry.coordinates] : geometry?.type === 'MultiPolygon' ? geometry.coordinates : [];
   let chosen = null;
   for (const polygon of polygons || []) {

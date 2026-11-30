@@ -1,0 +1,16 @@
+.clinic-herbal { --clinic-ink:#05645c; }
+.clinic-medical { --clinic-ink:#694496; }
+.clinic-pharmacy { --clinic-ink:#36622b; }
+.clinic-cluster { --clinic-ink:#455265; }
+.clinic-candidate { --clinic-ink:#a55608; }
+.clinic-radius { fill:#e9a044; fill-opacity:.12; stroke:#ad650f; stroke-width:1.6px; stroke-dasharray:5 4; vector-effect:non-scaling-stroke; }
+.clinic-map-symbol { cursor:pointer; }
+.clinic-hit-area { fill:transparent; pointer-events:all; }
+.clinic-map-symbol .clinic-glyph { fill:var(--clinic-ink); stroke:white; stroke-width:1.6px; }
+.clinic-map-symbol text { fill:white; font:700 10px system-ui,sans-serif; dominant-baseline:central; text-anchor:middle; pointer-events:none; }
+.clinic-map-symbol:hover .clinic-glyph, .clinic-map-symbol:focus-visible .clinic-glyph, .clinic-map-symbol.is-selected .clinic-glyph { stroke:#3e260c; stroke-width:2.5px; }
+.clinic-scene-symbol { --size:24px; width:var(--size); height:var(--size); padding:0; display:grid; place-items:center; border:1.5px solid white; border-radius:50%; background:var(--clinic-ink); color:white; font:700 10px/1 system-ui,sans-serif; box-shadow:0 1px 4px #152d3f66; cursor:pointer; z-index:5; }
+.clinic-scene-symbol.clinic-pharmacy { border-radius:5px; }
+.clinic-scene-symbol.clinic-candidate { --size:28px; margin-bottom:4px; border-radius:9px 9px 9px 2px; z-index:6; }
+.clinic-scene-symbol:focus-visible,.clinic-scene-symbol:hover,.clinic-scene-symbol.is-selected { outline:2px solid #362724; outline-offset:1px; }
+.clinic-pin-building { margin:6px 0 2px; min-height:40px; border:1px solid #bd823f; border-radius:6px; padding:5px 9px; color:#754007; background:#fff8e9; font:600 12px/1.4 system-ui,sans-serif; cursor:pointer; }

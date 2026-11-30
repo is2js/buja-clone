@@ -1,0 +1,108 @@
+// Both renderers use the same point grid and geographic radius. The grid only
+// reduces the number of drawn symbols. Analytics always use the original rows.
+const radians = Math.PI / 180;
+const earth = 6371008.8;
+const validPoint = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 85;
+const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+const indexCache = new WeakMap();
+const tile = n => Math.floor(n * 40);
+const tileKey = (x,y) => x + ':' + y;
+const kinds = {
+  koreanClinic:['한의원','한','herbal'], koreanHospital:['한방병원','병','medical'],
+  clinic:['의원','＋','medical'], dentalClinic:['치과의원','치','medical'],
+  hospital:['병원','병','medical'], pharmacy:['약국','약','pharmacy'], other:['의료기관','＋','medical'],
+};
+
+export function clinicRadiusRing(point, radius) {
+  if (!validPoint(point) || !Number.isFinite(radius) || radius <= 0) return [];
+  const [lng,lat] = point.map(n => n * radians), angle = radius / earth;
+  const ring = Array.from({length:64}, (_,i) => {
+    const bearing = i * 2 * Math.PI / 64;
+    const y = Math.asin(Math.sin(lat)*Math.cos(angle) + Math.cos(lat)*Math.sin(angle)*Math.cos(bearing));
+    const x = lng + Math.atan2(Math.sin(bearing)*Math.sin(angle)*Math.cos(lat), Math.cos(angle)-Math.sin(lat)*Math.sin(y));
+    return [x/radians, y/radians];
+  });
+  return [...ring, ring[0]];
+}
+
+// Location snapshots are replaced as whole arrays when their filter or shard changes.
+function viewportRecords(points, [west,south,east,north]) {
+  if (!points?.length || ![west,south,east,north].every(Number.isFinite)) return [];
+  if ((tile(east)-tile(west)+1)*(tile(north)-tile(south)+1) > 1500) return points;
+  let buckets = indexCache.get(points);
+  if (!buckets) {
+    buckets = new Map();
+    for (const row of points) {
+      if (!validPoint(row.coordinate)) continue;
+      const key = tileKey(tile(row.coordinate[0]),tile(row.coordinate[1]));
+      if (!buckets.has(key)) buckets.set(key,[]);
+      buckets.get(key).push(row);
+    }
+    indexCache.set(points,buckets);
+  }
+  const rows = [];
+  for (let x=tile(west); x<=tile(east); x++) for (let y=tile(south); y<=tile(north); y++) {
+    const bucket = buckets.get(tileKey(x,y));
+    if (bucket) rows.push(...bucket);
+  }
+  return rows;
+}
+
+export function clinicGroups(points, {width,height,bounds,project,near=false}) {
+  const cells = new Map(), size = near ? 27 : 54;
+  for (const row of viewportRecords(points,bounds)) {
+    if (!validPoint(row.coordinate)) continue;
+    const p = project(row.coordinate);
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 0 || p.y < 0 || p.x > width || p.y > height) continue;
+    const key = tileKey(Math.floor(p.x/size),Math.floor(p.y/size));
+    if (!cells.has(key)) cells.set(key,{rows:[], sum:[0,0], same:true});
+    const cell = cells.get(key);
+    if (cell.rows.length) cell.same &&= cell.rows[0].coordinate.every((v,i)=>v === row.coordinate[i]);
+    cell.rows.push(row); cell.sum[0] += row.coordinate[0]; cell.sum[1] += row.coordinate[1];
+  }
+  return [...cells.values()].map(({rows,sum,same})=>{
+    const count = rows.length, [kind,symbol,style] = kinds[rows[0].kind] || kinds.other;
+    const mixed = count > 1 && rows.some(row=>row.kind !== rows[0].kind);
+    const zoomable = count > 1 && !same && !near;
+    const label = count === 1 ? rows[0].name + ' · ' + kind :
+      (same ? '같은 좌표 ' : '주변 ') + (mixed ? '의료기관·약국 ' : kind + ' ') + count + '곳' + (zoomable ? ' · 확대' : ' · 목록 보기');
+    return {rows,coordinate:same ? rows[0].coordinate : sum.map(n=>n/count),zoomable,label,
+      style:mixed ? 'cluster' : style, symbol:count === 1 ? symbol : count > 99 ? '99+' : String(count)};
+  });
+}
+
+function svgSymbol(coordinate, {attribute,style,symbol,label,selected=false}, view, project) {
+  const [x,y] = project(...coordinate), scale = view.w / view.pixelWidth;
+  const candidate = style === 'candidate';
+  const shape = candidate ? '<path class="clinic-glyph" d="M0 0Q-12 -13 -12 -20a12 12 0 1 1 24 0Q12 -13 0 0Z"/>' :
+    style === 'pharmacy' ? '<rect class="clinic-glyph" x="-10" y="-10" width="20" height="20" rx="4"/>' :
+    '<circle class="clinic-glyph" r="11"/>';
+  return '<g class="clinic-map-symbol clinic-'+style+(selected?' is-selected':'')+'" '+attribute+' role="button" tabindex="0" aria-label="'+escape(label)+'" transform="translate('+x+' '+y+') scale('+scale+')">' +
+    '<title>'+escape(label)+'</title><circle class="clinic-hit-area" cy="'+(candidate ? -18 : 0)+'" r="14"/>'+shape+
+    '<text aria-hidden="true" y="'+(candidate ? -19 : 0)+'">'+escape(symbol)+'</text></g>';
+}
+
+export function clinicSvg(state, view, projection) {
+  if (!state?.active || !view?.w) return {markup:'',groups:[]};
+  const width = view.pixelWidth, height = width * view.ratio, scale = width / view.w;
+  const [west,north] = projection.toLL(view.x,view.y), [east,south] = projection.toLL(view.x+view.w,view.y+view.w*view.ratio);
+  const groups = clinicGroups(state.points,{width,height,bounds:[west,south,east,north],near:scale>42,project:p=>{
+    const [x,y] = projection.toXY(...p); return {x:(x-view.x)*scale,y:(y-view.y)*scale};
+  }});
+  const pins = (state.candidates || []).filter(c => validPoint(c.coordinate));
+  const selected = pins.find(c=>c.id===state.activeCandidateId);
+  const ring = selected ? clinicRadiusRing(selected.coordinate,state.radius) : [];
+  const markup = ring.length ? '<polygon class="clinic-radius" pointer-events="none" points="'+ring.map(p=>projection.toXY(...p).join(',')).join(' ')+'"/>' : '';
+  const facilities = groups.map((g,i)=>svgSymbol(g.coordinate,{...g,attribute:'data-clinic-group="'+i+'"'},view,projection.toXY));
+  const candidates = pins.map(c=>svgSymbol(c.coordinate,{style:'candidate',symbol:c.id,label:'후보 '+c.id+' · '+c.name,selected:c.id===state.activeCandidateId,attribute:'data-clinic-candidate="'+escape(c.id)+'"'},view,projection.toXY));
+  return {markup:markup + facilities.join('') + candidates.join(''),groups};
+}
+
+export function clinicEventPoint(event, view, projection) {
+  if (!view || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return null;
+  const rect = event.currentTarget.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const x = view.x + (event.clientX-rect.left)*view.w/rect.width;
+  const y = view.y + (event.clientY-rect.top)*view.w*view.ratio/rect.height;
+  return projection.toLL(x,y);
+}

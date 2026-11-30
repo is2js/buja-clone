@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMetricScale,SEQUENTIAL,DIVERGING,MISSING} from '../src/map-metrics.js';
+import { priceSeriesPath,createMetricScale,SEQUENTIAL,DIVERGING,MISSING} from '../src/map-metrics.js';
+
+test('region chart leaves missing months open and shows isolated observations', () => {
+  assert.equal(priceSeriesPath([null, null]), '');
+  assert.equal(priceSeriesPath([100, null, 200]), 'M12,92h0M288,22h0');
+  assert.equal(priceSeriesPath([120, 120]), 'M12,57L288,57');
+});
 const make = (metric, value, extra={}) => ({area:'41', kind:'legal', [metric]:value, ...extra});
 
 test('quintiles are relative to the active area and geography; nulls are not zero', () => {

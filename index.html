@@ -19,8 +19,8 @@
     <div class="loading" x-show="loading">지도를 준비하고 있어요.</div>
     <div class="loading error" x-show="error" x-text="error"></div>
     <section x-show="!loading && !error && tab === 'map'" class="page-stack map-page" :class="{'map-expanded':mapExpanded}" x-ref="mapPage" :role="mapExpanded ? 'dialog' : null" :aria-modal="mapExpanded ? 'true' : null" aria-label="지도">
-      <details class="map-region-picker" :open="!mapExpanded">
-        <summary><span><b x-text="areaName"></b><span x-show="selectedGu" x-text="' · ' + (data.regions[selectedGu]?.name || '')"></span><span x-show="selectedDong" x-text="' · ' + (data.legalByCode?.[selectedDong]?.name || data.regions[selectedDong]?.name || '')"></span></span><span>지역 선택⌄</span></summary>
+      <details class="map-region-picker" :open="!mapExpanded" x-effect="regionNavigation = describeMapNavigation()">
+        <summary><b x-text="regionNavigation.trail"></b><span>지역 선택⌄</span></summary>
         <div class="map-region-options">
       <div class="region-criteria"><label for="boundary-mode">지역 기준</label><select id="boundary-mode" aria-label="지역 기준" :value="boundaryMode" @change="setBoundaryMode($event.target.value)"><option value="legal">법정동</option><option value="admin">행정동</option></select></div>
       <div class="area-tabs" role="tablist" aria-label="시도 선택">
@@ -42,7 +42,7 @@
         <button type="button" role="tab" :aria-selected="!selectedGu" :class="{on: !selectedGu}" @click="backToDistrictList()" x-text="`${currentCity?.name || ''} 전체`"></button>
         <template x-for="region in (currentCity?.districts || [])" :key="region.code"><button type="button" role="tab" :aria-selected="selectedGu === region.code" :class="{on: selectedGu === region.code}" @click="selectRegionTab(region)" x-text="region.name.replace(/^.+?시\s*/, '')"></button></template>
       </div>
-      <p class="boundary-notice" x-show="boundaryMode === 'legal'" x-text="legalWarning || legalBasis"></p>
+      <p class="boundary-notice" x-show="boundaryMode === 'legal' && !legalLoadError" x-text="legalBasis"></p>
       <div class="area-tabs dong-tabs" x-ref="dongTabs" x-show="selectedGu" role="tablist" :aria-label="boundaryMode === 'legal' ? '법정동 선택' : '행정동 선택'">
         <button type="button" role="tab" :aria-selected="!selectedDong" :class="{on: !selectedDong}" @click="clearCategoryDetails(); focusGu(selectedGu)" x-text="`${data.regions[selectedGu]?.name || ''} 전체`"></button>
         <template x-for="region in focusDongs" :key="region.code"><button type="button" role="tab" :aria-selected="selectedDong === region.code" :class="{on: selectedDong === region.code}" @click="selectRegionTab(region)" x-text="region.name"></button></template>
@@ -64,27 +64,98 @@
         <div class="map-layer-panel" id="map-layers-panel" x-show="layersOpen" x-cloak>
           <div class="map-layer-controls" aria-label="표시 레이어">
             <button type="button" class="map-layer-button" :class="{active:mapDataMode === 'sample' ? mapSampleApartments : mapApartments}" :aria-pressed="mapDataMode === 'sample' ? mapSampleApartments : mapApartments" @click="toggleCurrentApartments()" x-text="mapDataMode === 'sample' ? '예시 단지' : '공동주택'"></button>
-            <button type="button" class="map-layer-button" x-show="mapDataMode === 'real'" :class="{active:mapBuildings}" :aria-pressed="mapBuildings" @click="mapBuildings = !mapBuildings">3D 건물</button>
+            <button type="button" class="map-layer-button" x-show="mapDataMode === 'real' && mapDisplay === '3d'" :class="{active:mapBuildings}" :aria-pressed="mapBuildings" @click="mapBuildings = !mapBuildings">3D 건물</button>
+            <button type="button" class="map-layer-button" x-show="mapDataMode === 'real' && mapDisplay === '2d'" :disabled="!selectedDong" :class="{active:selectedDong && dongBuildingsEnabled}" :aria-pressed="Boolean(selectedDong && dongBuildingsEnabled)" @click="dongBuildingsEnabled = !dongBuildingsEnabled">건물 외곽</button>
             <button type="button" class="map-layer-button" :class="{active:mapTerrain}" :aria-pressed="mapTerrain" @click="toggleTerrain()">지형</button>
             <button type="button" class="map-layer-button" :class="{active:mapGtx}" :aria-pressed="mapGtx" @click="toggleGtx()">GTX 노선</button>
           </div>
-          <p class="map-layer-hint" x-show="mapDisplay === '2d' && mapDataMode === 'real'">건물 입체 표시는 3D에서 볼 수 있어요.</p>
+          <p class="map-layer-hint" x-show="mapDisplay === '2d' && mapDataMode === 'real' && !selectedDong">읍·면·동을 선택하면 그 안의 건물 외곽을 볼 수 있어요.</p>
           <details class="map-extra-settings"><summary>추가 설정 · 지역 바로가기</summary><div><label>지도 자료 <select class="map-data-mode" aria-label="지도 자료 선택" x-model="mapDataMode" @change="changeMapDataMode()"><option value="real">실제 자료</option><option value="sample">가상 예시</option></select></label><div class="map-city-shortcuts" x-show="mapDataMode === 'real'"><button type="button" class="sample-focus-button" @click="showRealBuildingArea('seoul')">서울 3D 건물 보기</button><button type="button" class="sample-focus-button" @click="showRealBuildingArea('seongnam')">성남 3D 건물 보기</button><button type="button" class="sample-focus-button" @click="showRealBuildingArea('busan')">부산 3D 건물 보기</button></div><button type="button" class="sample-focus-button" x-show="mapDataMode === 'sample' && (data.apartments || []).some(item => item.sample && item.area === area)" @click="showSampleArea()">예시 단지 보기</button></div></details>
         </div>
-        <div class="map-action-row"><button type="button" class="map-walk-button" :class="{active:walkActive}" :aria-pressed="walkActive" @click="toggleWalk()">보행 경사</button><span x-show="mapDisplay === '3d'">드래그 이동 · 오른쪽 드래그 회전</span><span x-show="mapDisplay === '2d'">드래그 이동 · 두 손가락 확대</span></div>
-        <div class="focus-bar map-selection-bar" x-show="mapSelectedRegion">
-          <div class="map-selection-heading"><span><b x-text="mapSelectedRegion?.name"></b><small x-text="selectedDong ? (boundaryMode === 'legal' ? '법정동 선택됨' : '행정동 선택됨') : `${focusDongs.length}개 읍·면·동`"></small></span><button type="button" class="map-selection-details" @click="openRegion(mapSelectedRegion?.code)" x-text="mapSelectionActionLabel"></button><button type="button" class="focus-close" aria-label="지역 선택 해제" @click="clearFocus()">×</button></div>
-          <details class="map-selection-score-help" x-show="mapSelectionHasScore"><summary>무엇에 대한 점수인가요?</summary><p>아파트 가격 수준·거래량·전세가율의 상대 순위입니다. 가격·거래량이 높고 전세가율이 낮을수록 높게 계산합니다.</p><p x-text="mapSelectionWeights"></p><p>1년 가격 흐름과 GTX를 제외한 부분 점수입니다. 63~100점은 비교군 안의 상대 순위이며 투자 가치나 절대 평가가 아닙니다.</p><p x-text="`${mapSelectedRegion?.scoreInfo?.comparisonLabel || '같은 자료·지역 유형'} 비교 · 다른 시도의 점수와 절대 비교하지 마세요.`"></p></details>
-          <small class="map-selection-missing" x-show="!mapSelectionHasScore" x-text="isPublicPreview ? '공개판의 시세·부분 점수는 자료 준비 중입니다.' : '이 지역의 점수 데이터가 없습니다. 지역 정보는 버튼으로 확인하세요.'"></small>
+        <div class="map-action-row"><button type="button" class="clinic-toggle" :aria-pressed="clinicActive" @click="toggleClinic()">개업 임장</button><button type="button" class="map-walk-button" :class="{active:walkActive}" :aria-pressed="walkActive" @click="toggleWalk()">보행 경사</button><span x-show="mapDisplay === '3d'">드래그 이동 · 오른쪽 드래그 회전</span><span x-show="mapDisplay === '2d'">드래그 이동 · 두 손가락 확대</span></div>
+        <div class="focus-bar map-selection-bar" aria-label="선택 지역 탐색">
+          <div class="map-selection-heading">
+            <button type="button" class="map-parent-button" x-show="regionNavigation.parentName" @click="goToMapParent($event.currentTarget)" :aria-label="`${regionNavigation.parentName} 전체로 돌아가기`" :title="`${regionNavigation.parentName} 전체로 돌아가기`"><span aria-hidden="true">‹</span></button>
+            <div class="map-selection-location" role="status"><b x-text="regionNavigation.trail"></b><small x-text="selectedDong && mapDisplay === '2d' && mapDataMode === 'real' ? dongMetricSummary : regionNavigation.hint"></small></div>
+            <select class="map-choice-list" x-ref="mapChoiceList" x-show="regionNavigation.choices.length" :aria-label="regionNavigation.pickerLabel" @change="chooseMapRegionChoice($event.target)">
+              <option value="">목록</option>
+              <template x-for="choice in regionNavigation.choices" :key="choice.code"><option :value="choice.code" x-text="choice.name"></option></template>
+            </select>
+            <button type="button" class="map-selection-details" x-show="mapSelectedRegion" @click="openRegion(mapSelectedRegion?.code)" :aria-label="mapSelectionActionLabel" x-text="mapSelectionHasScore ? '점수·지역 정보' : '지역 정보'"></button>
+          </div>
+          <div class="map-selection-notice" x-show="regionNavigation.notice"><span x-text="regionNavigation.notice"></span><button type="button" x-show="boundaryMode === 'legal' && legalLoadError" @click="setBoundaryMode('admin')">행정동으로 보기</button></div>
+          <details class="map-selection-score-help" x-show="mapSelectionHasScore && !(selectedDong && mapDisplay === '2d' && mapDataMode === 'real')"><summary>무엇에 대한 점수인가요?</summary><p>아파트 가격 수준·거래량·전세가율의 상대 순위입니다. 가격·거래량이 높고 전세가율이 낮을수록 높게 계산합니다.</p><p x-text="mapSelectionWeights"></p><p>1년 가격 흐름과 GTX를 제외한 부분 점수입니다. 63~100점은 비교군 안의 상대 순위이며 투자 가치나 절대 평가가 아닙니다.</p><p x-text="`${mapSelectedRegion?.scoreInfo?.comparisonLabel || '같은 자료·지역 유형'} 비교 · 다른 시도의 점수와 절대 비교하지 마세요.`"></p></details>
+          <template x-if="!clinicActive && selectedDong && mapDisplay === '2d' && mapDataMode === 'real'">
+            <div class="dong-leaf-tools" x-data="{listOpen:false, limit:20}" x-init="$watch('selectedDong', () => {listOpen = false; limit = 20})" @keydown.escape="if (listOpen) { $event.preventDefault(); $event.stopPropagation(); listOpen = false; $refs.dongListTrigger.focus() }">
+              <div class="dong-leaf-actions">
+                <button type="button" class="dong-list-trigger" x-ref="dongListTrigger" :aria-expanded="listOpen" aria-controls="dong-apartment-list" @click="listOpen = !listOpen">
+                  <span x-text="dongApartments.status === 'loading' ? '공동주택 조회 중' : dongApartments.status === 'error' ? '공동주택 조회 오류' : dongApartments.status === 'partial' ? `공동주택 일부 ${dongApartments.items.length}건` : dongApartments.items.length ? `공동주택 ${dongApartments.items.length}건` : '공동주택 자료'"></span>
+                  <span aria-hidden="true" x-text="listOpen ? '▴' : '▾'"></span>
+                </button>
+                <template x-if="dongApartments.code === selectedDong && dongApartments.items.length">
+                  <button type="button" class="dong-first-apartment" @click="openDongApartment(dongApartments.items[0])" :aria-label="`${dongApartments.items[0]?.name || ''} 단지 정보`"><span x-text="dongApartments.items[0]?.name"></span><small x-text="dongApartments.items[0]?.locationVerified ? '경계 안 대표 좌표' : '주소 일치 · 지도 위치 미확인'"></small></button>
+                </template>
+                <small class="dong-no-match" x-show="dongApartments.status === 'ready' && dongApartments.code === selectedDong && !dongApartments.items.length">연결 자료 없음</small>
+                <button type="button" class="dong-open-3d" x-show="canShowSelectedDong3D" @click="showSelectedDong3D()" :aria-label="`${mapSelectedRegion?.name || ''} 3D 건물 보기`">3D 건물 보기</button>
+              </div>
+              <section class="dong-apartment-list" id="dong-apartment-list" x-show="listOpen" @click.outside="if (!$event.target.closest('.dong-list-trigger')) listOpen = false" :aria-label="`${mapSelectedRegion?.name || ''} 공동주택 자료`">
+                <header><b x-text="`${mapSelectedRegion?.name || ''} 공동주택 자료`"></b><button type="button" @click="listOpen = false; $refs.dongListTrigger.focus()" aria-label="공동주택 목록 닫기">닫기</button></header>
+                <p x-show="dongApartments.items.length" x-text="`확인한 자료 ${dongApartments.items.length}건 · 경계 안 대표 좌표 ${dongApartments.locatedCount}건`"></p>
+                <p x-show="dongApartments.notice" role="status" x-text="dongApartments.notice"></p>
+                <button type="button" class="dong-retry" x-show="boundaryMode === 'admin' && dongApartments.status === 'ready' && !dongApartments.items.length && regionChoices.legalByDistrict[selectedGu]?.length" @click="const list = $refs.mapChoiceList; setBoundaryMode('legal'); $nextTick(() => list?.focus())" x-text="(data.regions[selectedGu]?.name || '') + ' 법정동 목록 보기'"></button>
+                <button type="button" class="dong-retry" x-show="['error','partial'].includes(dongApartments.status)" @click="refreshDongApartments()">공동주택 다시 조회</button>
+                <div class="dong-apartment-rows">
+                  <template x-for="item in dongApartments.items.slice(0,limit)" :key="item.id">
+                    <button type="button" @click="openDongApartment(item); listOpen = false"><b x-text="item.name"></b><small x-text="item.matchLabel"></small><span x-text="item.address"></span></button>
+                  </template>
+                </div>
+                <button type="button" class="dong-load-more" x-show="dongApartments.items.length > limit" @click="limit += 20">단지 더 보기</button>
+              </section>
+              <div class="dong-footprint-status" role="status">
+                <span x-text="dongBuildingStatus.state === 'off' ? '2D 건물 외곽이 꺼져 있어요.' : dongBuildingStatus.message"></span>
+                <button type="button" x-show="['zoom','outside'].includes(dongBuildingStatus.state) || dongBuildingStatus.limited" @click="zoomToDongBuildings()">건물로 확대</button>
+                <button type="button" x-show="dongBuildingStatus.state === 'off'" @click="dongBuildingsEnabled = true">건물 외곽 켜기</button>
+                <button type="button" x-show="dongBuildingStatus.canRetry" @click="retryDongBuildings()">건물 다시 조회</button>
+              </div>
+            </div>
+          </template>
         </div>
-        <div class="map-wrap" id="mapWrap"><div class="building-zoom-prompt" x-show="mapDisplay === '3d' && mapDataMode === 'real' && (buildingStatus?.status === 'zoom' || !mapBuildings)" x-cloak><div><b x-text="mapBuildings ? '건물은 가까이 확대하면 보여요' : '3D 건물 레이어가 꺼져 있어요'"></b><span x-text="mapBuildings ? '현재 지도 중심을 유지한 채 건물을 볼 수 있는 크기로 확대합니다.' : '건물 레이어를 켜고 현재 위치의 건물을 살펴보세요.'"></span></div><button type="button" @click="showCurrentBuildings()" x-text="mapBuildings ? '이 위치 건물 보기' : '3D 건물 켜기'"></button></div><div class="map-surface" x-show="mapDisplay === '2d'" x-ref="mapSurface" x-html="mapMarkup" @error.capture="onMapImageError($event)" @click.capture="onWalkMapClick($event)" @click="onMapClick($event)" @keydown.enter.prevent="onMapClick($event)" @keydown.space.prevent="onMapClick($event)" @pointerdown="onMapPointerDown($event)" @pointermove="onMapPointerMove($event)" @pointerup="onMapPointerUp($event)" @pointercancel="onMapPointerCancel($event)" @lostpointercapture="onMapPointerCancel($event)" @wheel.prevent="onMapWheel($event)"></div><canvas class="terrain-overlay" x-ref="terrainCanvas" x-show="mapDisplay === '2d' && mapTerrain && mapDataMode === 'real'" aria-hidden="true"></canvas><svg class="walk-overlay" x-show="mapDisplay === '2d' && walkActive && mapView" :viewBox="walkViewBox()" aria-hidden="true"><polyline x-show="walkResult?.coordinates?.length" :points="walkLinePoints()" class="walk-line"/><circle x-show="walkStart" :cx="walkStartXY()[0]" :cy="walkStartXY()[1]" :r="walkMarkerRadius()" class="walk-start"/><circle x-show="walkEnd" :cx="walkEndXY()[0]" :cy="walkEndXY()[1]" :r="walkMarkerRadius()" class="walk-end"/></svg><div class="scene-3d" x-show="mapDisplay === '3d'" x-ref="scene3d" :aria-label="mapDataMode === 'real' ? '실제 지형 3D 지도' : '가상 예시 3D 지도'"></div><div class="zoom-controls" aria-label="지도 조작"><button type="button" @click.stop="mapDisplay === '3d' ? sceneZoomIn() : zoomIn()" aria-label="확대">+</button><button type="button" @click.stop="mapDisplay === '3d' ? sceneZoomOut() : zoomOut()" aria-label="축소">−</button><button type="button" @click.stop="focusSelectedMap()" aria-label="선택 지역으로 이동" title="선택 지역으로 이동">⌖</button><button type="button" x-show="mapDisplay === '3d'" @click.stop="resetSceneView('north')" aria-label="북쪽으로 보기" title="북쪽으로 보기">N</button><button type="button" x-show="mapDisplay === '3d'" @click.stop="resetSceneView()" aria-label="3D 시점 초기화" title="3D 시점 초기화">⟲</button></div></div>
+        <div class="clinic-strip" x-show="clinicActive" x-cloak>
+          <div><b>개업 임장</b><span x-text="clinicPicking ? '후보지를 지도에서 선택하세요' : (clinicPilot ? regionNavigation.trail : '서울 · 성남 시범 지역')"></span></div>
+          <small class="clinic-strip-summary" x-show="clinicDong && clinicStats" x-text="[clinicStats?.facilities ? '등록 '+clinicKinds[clinicKind]+' '+(clinicStats.facilities[clinicKind]||0)+'곳' : '',clinicStats?.population ? '동 전체 주민 '+clinicStats.population.total.toLocaleString()+'명' : ''].filter(Boolean).join(' · ')"></small>
+          <div class="clinic-strip-tools"><button type="button" @click="clinicBeginPick()" x-show="!clinicPicking">+ 후보지 찍기</button><button type="button" @click="clinicPickCenter()" x-show="clinicPicking">지도 중심에 지정</button><button type="button" @click="clinicCancelPick()" x-show="clinicPicking">취소</button><button type="button" @click="clinicOpenPanel(clinicCurrent?'비교':'동네')" x-text="clinicCurrent?'후보 비교 ↓':'동네 요약 ↓'"></button></div>
+          <small x-show="clinicPicking || clinicViewNotice" x-text="clinicPicking ? '건물 외곽 또는 원하는 출입구 위치를 누르세요.' : clinicViewNotice"></small>
+          <p class="clinic-map-legend"><span><i>한</i> 한의원</span><span><i>✚</i> 병·의원</span><span><i>약</i> 약국</span><span><i>A</i> 후보지</span></p>
+        </div>
+        <div class="map-wrap" id="mapWrap">
+          <template x-if="clinicActive && clinicCard?.length">
+            <aside class="clinic-point-card" :class="{'is-hover':!clinicPinned}" aria-label="의료기관 정보">
+              <div><small x-text="clinicCard.length>1 ? '같은 위치·묶음 '+clinicCard.length+'곳' : '의료기관 · 약국'"></small><button type="button" x-show="clinicPinned" @click="clinicDismiss()" aria-label="의료기관 카드 닫기">×</button></div>
+              <template x-for="item in clinicCard" :key="item.id"><section><strong x-text="item.name"></strong><span x-text="[clinicKinds[item.kind],clinicDistance(item)].filter(Boolean).join(' · ')"></span><small x-text="item.address"></small></section></template>
+              <small x-text="'심평원 등록 기준 '+(clinicSources.facilities?.asOf || '확인 중')"></small>
+            </aside>
+          </template>
+          <template x-if="selectedDong && mapDisplay === '2d' && mapDataMode === 'real' && dongBuildingInfo">
+            <aside class="dong-building-card" aria-label="선택한 건물" @keydown.escape.window="if (!mapExpanded && !selectedRegion && !selectedApartment) closeDongBuilding()">
+              <div><strong role="status" x-text="dongBuildingInfo?.title"></strong><small x-text="dongBuildingInfo?.meta"></small></div>
+              <button type="button" @click="closeDongBuilding()" aria-label="선택한 건물 닫기">×</button>
+              <details><summary>건물 자료 정보</summary><p x-text="dongBuildingInfo?.source"></p><p x-show="dongBuildingInfo?.rawName" x-text="`원천 이름 표기 · ${dongBuildingInfo?.rawName || ''}`"></p><p x-show="dongBuildingInfo?.alternative" x-text="dongBuildingInfo?.alternative"></p></details>
+              <button type="button" class="clinic-use-building" x-show="clinicActive" @click="clinicPickPoint(dongBuildingCoordinate(),dongBuildingInfo?.title)">이 건물을 후보지로</button>
+            </aside>
+          </template>
+          <div class="building-zoom-prompt" x-show="mapDisplay === '3d' && mapDataMode === 'real' && (buildingStatus?.status === 'zoom' || !mapBuildings)" x-cloak><div><b x-text="mapBuildings ? '건물은 가까이 확대하면 보여요' : '3D 건물 레이어가 꺼져 있어요'"></b><span x-text="mapBuildings ? '현재 지도 중심을 유지한 채 건물을 볼 수 있는 크기로 확대합니다.' : '건물 레이어를 켜고 현재 위치의 건물을 살펴보세요.'"></span></div><button type="button" @click="showCurrentBuildings()" x-text="mapBuildings ? '이 위치 건물 보기' : '3D 건물 켜기'"></button></div><div class="map-surface" x-show="mapDisplay === '2d'" x-ref="mapSurface" x-html="mapMarkup" @error.capture="onMapImageError($event)" @click.capture="onWalkMapClick($event)" @click="onMapClick($event)" @pointerover="onClinicMapHover($event)" @pointerout="onClinicMapHover($event)" @focusin="onClinicMapHover($event)" @focusout="onClinicMapHover($event)" @keydown.enter.prevent="onMapClick($event)" @keydown.space.prevent="onMapClick($event)" @pointerdown="onMapPointerDown($event)" @pointermove="onMapPointerMove($event)" @pointerup="onMapPointerUp($event)" @pointercancel="onMapPointerCancel($event)" @lostpointercapture="onMapPointerCancel($event)" @wheel.prevent="onMapWheel($event)"></div><canvas class="terrain-overlay" x-ref="terrainCanvas" x-show="mapDisplay === '2d' && mapTerrain && mapDataMode === 'real'" aria-hidden="true"></canvas><svg class="walk-overlay" x-show="mapDisplay === '2d' && walkActive && mapView" :viewBox="walkViewBox()" aria-hidden="true"><polyline x-show="walkResult?.coordinates?.length" :points="walkLinePoints()" class="walk-line"/><circle x-show="walkStart" :cx="walkStartXY()[0]" :cy="walkStartXY()[1]" :r="walkMarkerRadius()" class="walk-start"/><circle x-show="walkEnd" :cx="walkEndXY()[0]" :cy="walkEndXY()[1]" :r="walkMarkerRadius()" class="walk-end"/></svg><div class="scene-3d" x-show="mapDisplay === '3d'" x-ref="scene3d" :aria-label="mapDataMode === 'real' ? '실제 지형 3D 지도' : '가상 예시 3D 지도'"></div><div class="zoom-controls" aria-label="지도 조작"><button type="button" @click.stop="mapDisplay === '3d' ? sceneZoomIn() : zoomIn()" aria-label="확대">+</button><button type="button" @click.stop="mapDisplay === '3d' ? sceneZoomOut() : zoomOut()" aria-label="축소">−</button><button type="button" @click.stop="focusSelectedMap()" aria-label="선택 지역으로 이동" title="선택 지역으로 이동">⌖</button><button type="button" x-show="mapDisplay === '3d'" @click.stop="resetSceneView('north')" aria-label="북쪽으로 보기" title="북쪽으로 보기">N</button><button type="button" x-show="mapDisplay === '3d'" @click.stop="resetSceneView()" aria-label="3D 시점 초기화" title="3D 시점 초기화">⟲</button></div></div>
+        <div id="clinic-panel-root" x-show="clinicActive" x-cloak></div>
+        <div class="dong-building-examples" x-show="mapDisplay === '2d' && mapDataMode === 'real' && selectedDong && dongBuildingsEnabled && dongBuildingPreview.length">
+          <span>화면 속 건물</span>
+          <div><template x-for="item in dongBuildingPreview" :key="item.id"><button type="button" @click="pickDongBuilding(item.id)" :aria-pressed="dongBuildingInfo?.id === item.id" x-text="item.title"></button></template></div>
+        </div>
         <p class="map-sample-notice" x-show="mapDataMode === 'sample' && (mapDisplay === '3d' || mapSampleApartments || mapTerrain)">가상의 단지·건물·지형 예시입니다. 실제 위치나 경사가 아닙니다.</p>
         <p class="map-status-line" x-show="mapDisplay === '3d' && mapDataMode === 'real' && mapBuildings" :class="{'map-status-error':buildingStatus?.status === 'error'}" x-text="buildingStatus?.message || '건물 자료 확인 중'" role="status"></p>
         <div class="map-legend-stack">
           <div class="legend map-score-legend"><span x-text="mapLegend.lo"></span><span class="swatches"><template x-for="(color, i) in mapLegend.swatches" :key="i"><i :style="`background:${color}`"></i></template></span><span x-text="mapLegend.hi"></span><span x-text="metric === 'price' ? '· 회색: 결측·표본 부족' : '· 회색: 데이터 없음'"></span></div>
           <div class="gtx-map-legend" x-show="mapGtx" aria-label="GTX 노선 색상 범례"><b class="gtx-legend-title">GTX</b><div class="gtx-legend-routes"><template x-for="route in data.routes" :key="route.id"><span class="gtx-legend-route"><i :style="`background:${route.color}`" aria-hidden="true"></i><span x-text="route.name.replace('GTX-', '')"></span><small x-show="!route.stations.some(station => Array.isArray(station.coordinate))" title="역 좌표 자료 없음">미표시</small></span></template></div></div>
         </div>
-        <p class="map-source-credit" x-show="mapDisplay === '3d' && mapDataMode === 'real' && mapBuildings"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap 기여자 · ODbL</a><span x-show="buildingStatus?.vworldCount"> · 건물: 국토교통부 브이월드</span></p>
+        <p class="map-source-credit" x-show="mapDataMode === 'real' && ((mapDisplay === '3d' && mapBuildings) || (mapDisplay === '2d' && selectedDong && dongBuildingsEnabled && dongBuildingStatus.count > 0))"><span x-show="mapDisplay === '3d' || dongBuildingStatus.osmCount > 0"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap 기여자 · ODbL</a></span> <span x-show="(mapDisplay === '3d' ? buildingStatus?.vworldCount : dongBuildingStatus.vworldCount) > 0">건물 외곽 · 국토교통부 브이월드</span></p>
         <p class="map-source-credit" x-show="mapDataMode === 'real' && mapTerrain">고도: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Terrain Tiles · USGS SRTM/GMTED2010</a></p>
         <details class="map-data-details"><summary>자료·범례 자세히</summary><div class="map-data-detail-body">
         <p class="terrain-notice" x-show="mapDataMode === 'real' && mapApartments">공동주택 대표 좌표: 서울시·하남시·대구 달서구·광주 광산구 공개자료. 원천 행의 단위와 위치 정확도·실제 출입구는 확인되지 않은 경우가 있습니다.</p>
@@ -102,13 +173,13 @@
       <details class="map-search-panel" :open="!mapExpanded"><summary>지역·건물 검색 <span>⌕</span></summary><div class="map-search-content">
       <div class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4 4"></path></svg><input type="search" x-model.debounce.150ms="query" placeholder="지역·건물 이름·GTX 역으로 찾기" aria-label="지역 검색"></div>
       <div class="region-results" x-show="selectedGu && !query">
-        <div class="section-heading"><div><b>지역 상세 보기</b><small>버튼이나 지도에서 구역을 선택하면 상세 정보가 열려요</small></div></div>
+        <div class="section-heading"><div><b>지역 상세 보기</b><small>아래에서 이름을 누르면 해당 지역의 정보를 볼 수 있어요.</small></div></div>
         <div class="region-chips"><button type="button" @click="openRegion(selectedGu)"><span x-text="`${data.regions[selectedGu]?.name || ''} 전체 정보`"></span></button><template x-for="region in focusDongs" :key="region.code"><button type="button" @click="focusDong(region.code); openRegion(region.code)"><span x-text="region.name"></span><b x-show="region.score != null" x-text="`부분 ${region.score}점`"></b></button></template></div>
       </div>
       <div x-show="query" class="region-results"><div class="section-heading"><div><b x-text="query ? '검색 결과' : selectedGu ? '동 선택' : '시·구 선택'"></b><small x-text="query ? '지역·건물·역 검색 결과' : selectedGu ? '동을 선택하면 자세히 볼 수 있어요' : '지역을 선택하면 지도에서 확대돼요'"></small></div><span x-text="`${visibleRegions.length + searchExtras.length}개`"></span></div>
       <div class="region-chips"><template x-for="region in visibleRegions" :key="region.code"><button type="button" @click="selectRegion(region)"><span x-text="query ? region.full : region.name"></span><b x-show="region.kind === 'legal'" x-text="'법정동'"></b><b x-show="region.score != null" x-text="`부분 ${region.score}점`"></b></button></template><template x-for="item in searchExtras" :key="item.key"><button type="button" @click="openSearchExtra(item)"><span x-text="item.label"></span><b x-text="item.type"></b></button></template><p class="empty" x-show="apartmentSearchLoading">공식 단지 검색 중입니다.</p><p class="empty" x-show="apartmentSearchError" x-text="apartmentSearchError"></p><p class="empty" x-show="!visibleRegions.length &amp;&amp; !searchExtras.length &amp;&amp; !apartmentSearchLoading">맞는 결과가 없어요.</p></div></div>
       </div></details>
-      <p class="foot-note">지도에서 지역을 누르면 먼저 확대됩니다. 선택한 지역의 정보 버튼을 눌러 자세히 볼 수 있어요. <span x-text="isPublicPreview ? '공개판의 시세·부분 점수는 자료 준비 중입니다.' : '시세는 확보된 공개 계약 자료 기준입니다. 기준 시점과 표본 수를 확인하세요.'"></span> 행정동 경계 출처: 통계청 SGIS, vuski/admdongkor (CC BY 4.0).</p>
+      <p class="foot-note"><span x-text="isPublicPreview ? '공개판은 지역 경계와 건물을 제공합니다. 실거래 시세와 부분 점수는 로컬판에서 확인할 수 있습니다.' : '시세는 확보된 공개 계약 자료 기준입니다. 기준 시점과 표본 수를 확인하세요.'"></span> 행정동 경계는 통계청 SGIS와 vuski/admdongkor 자료를 사용합니다(CC BY 4.0).</p>
     </section>
     <div id="secondary-root"></div>
   </main>

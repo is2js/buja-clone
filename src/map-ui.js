@@ -6,15 +6,35 @@ export function createMapUIController() {
   let keyHandler;
   return {
     mapExpanded:false, layersOpen:false, mapDimensions:{width:440,height:572},
+    async enter3d(buildingCenter) {
+      // This action can originate in a 2D-only x-if. Its $refs lose their
+      // ancestors when that branch is removed, while the map host stays mounted.
+      const container = this.$refs.scene3d;
+      this.mapViewError = '';
+      if (!this.hasSeen3d) {
+        if (this.mapDataMode === 'sample') this.mapSampleApartments = true;
+        else this.mapApartments = true;
+        this.mapTerrain = true;
+        this.hasSeen3d = true;
+        this.renderMap();
+      }
+      this.mapDisplay = '3d';
+      this.scheduleTerrain();
+      await this.mount3d(buildingCenter, container);
+    },
     setupMapUI() {
       const surface=this.$refs.mapPage?.querySelector('#mapWrap');
       if (!surface) return;
       const update=()=>{ cancelAnimationFrame(resizeFrame); resizeFrame=requestAnimationFrame(()=>this.resizeMapViewport()); };
       observer=new ResizeObserver(update); observer.observe(surface);
       keyHandler=event=>{
+        if (event.key==='Escape' && !event.defaultPrevented && this.clinicActive && this.tab==='map' && (this.clinicCard || this.clinicPicking)) {
+          this.clinicDismiss(); if(this.clinicPicking)this.clinicCancelPick(); event.preventDefault(); return;
+        }
         if (!this.mapExpanded || event.defaultPrevented) return;
         if (event.key==='Escape') {
           if (this.selectedRegion || this.selectedApartment || this.selectedGtx) { this.closeDetail(); event.preventDefault(); return; }
+          if (this.dongBuildingInfo) { this.closeDongBuilding(); event.preventDefault(); return; }
           // The building popup handles Escape before it reaches window.
           if (this.$refs.mapPage.querySelector('.scene-building-pinned')) return;
           if (this.layersOpen) this.layersOpen=false;

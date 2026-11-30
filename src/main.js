@@ -1,33 +1,50 @@
 import Alpine from 'alpinejs';
 import { loadData } from './data.js';
 import { loadLegalData } from './legal.js';
+import { indexRegionChoices } from './region-index.js';
 import { applyPartialScores } from './scoring.js';
 import { createMapController, mapProjection, selectedMapRegion as resolveSelectedMapRegion, hasMapSelectionScore, mapRegionActionLabel } from './map.js';
-import { hasComparablePrice } from './map-metrics.js';
+import { hasComparablePrice, priceSeriesPath } from './map-metrics.js';
 import { getApartmentIndex, findApartment } from './apartment-data.js';
 import { createHillshadeController } from './terrain-data.js';
 import { createWalkController } from './walk-ui.js';
 import { createMapUIController } from './map-ui.js';
+import { createMapRegionNavigation, summarizeDongMetrics } from './map-region-navigation.js';
+import { createDongBoundary } from './dong-boundary.js';
+import { createDongBuildingLayer } from './dong-buildings.js';
+import { createDongApartments } from './dong-apartments.js';
 import { buildingFocusCamera } from './building-focus.js';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './imjang.css';
 import './building-ui.css';
 import secondary from './secondary.html?raw';
+import clinicPanel from './clinic-panel.html?raw';
+import { installClinicLicensing } from './clinic-licensing.js';
+import { createClinicController } from './clinic-ui.js';
+import './clinic-ui.css';
+import './clinic-map.css';
 import './style.css';
 import './map.css';
 import './secondary.css';
 
 document.getElementById('secondary-root').innerHTML = secondary;
+document.getElementById('clinic-panel-root').innerHTML = clinicPanel;
+installClinicLicensing(Alpine);
 
 // Keep the WebGL instance outside Alpine's reactive proxies.
 let scene3d = null, sceneModule = null, sceneRevision = 0, hillshade = null, terrainTimer = null;
 
-Alpine.data('bujaApp', () => ({
+Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), Object.getOwnPropertyDescriptors({
   ...createMapController(),
   ...createWalkController(),
   ...createMapUIController(),
+  ...createMapRegionNavigation(),
+  ...createDongBuildingLayer(),
+  ...createDongApartments(),
   hasComparablePrice,
+  priceSeriesPath,
   tab: 'map', area: '11', metric: 'score', boundaryMode: 'legal', legalWarning: '', selectedCity: '', selectedGu: '', selectedDong: '', query: '', selectedRegion: null,
+  regionChoices: indexRegionChoices([], []), legalLoadError: '',
   mapDisplay: '2d', mapDataMode: 'real', mapViewError: '', terrainError: '', sceneTerrainNotice: '', sceneAreaNotice: '', hasSeen3d: false, vworldAvailable: false, mapBuildings: true, buildingStatus: {status:'zoom', message:'건물을 보려면 지도를 확대하세요.'},
   loading: true, error: '', vworldExpiryNotice: '', officialApartmentResults: [], apartmentSearchError: '', apartmentSearchLoading: false,
   sceneCamera:{bearing:0,pitch:60},
@@ -53,7 +70,7 @@ Alpine.data('bujaApp', () => ({
       } catch (error) {
         console.error('법정동 자료:', error);
         this.data.legalRegions = []; this.data.legalByCode = {};
-        this.legalWarning = '법정동 목록을 불러오지 못했습니다.';
+        this.legalLoadError = '법정동 목록을 불러오지 못했습니다. 행정동 기준으로도 탐색할 수 있어요.';
       }
       // 경계 데이터에는 수원시장안구처럼 공백이 없으므로 표시 이름만 정리합니다.
       for (const region of this.data.regionList) {
@@ -67,12 +84,25 @@ Alpine.data('bujaApp', () => ({
         }
       }
       this.data.scoreDiagnostics = applyPartialScores([...this.data.regionList, ...(this.data.legalRegions || [])]);
+      this.regionChoices = indexRegionChoices(this.data.regionList, this.data.legalRegions);
       if (!this.data.geo.sido[this.area]) this.area = this.data.areas[0]?.code || '';
       this.renderMap();
       this.detectVWorld();
+      this.clinicSetup();
       this.$watch('area', () => { this.clearWalk(); this.clearCategoryDetails(); this.sceneAreaNotice = ''; this.mapViewError = ''; this.selectedGtx = null; this.selectedCity = ''; this.selectedGu = ''; this.selectedDong = ''; this.query = ''; this.mapView = null; this.renderMap(); if (this.mapDisplay === '3d') this.mount3d(); });
       this.$watch('query', value => this.searchApartments(value));
-      this.$watch('mapView', () => { this.sync3dCamera(); this.scheduleTerrain(); });
+      this.$watch('mapView', () => { this.sync3dCamera(); this.scheduleTerrain(); this.scheduleDongBuildings(); if(this.clinicActive) this.scheduleClinicView(); });
+      this.$watch('[tab, area, boundaryMode, selectedDong, mapDisplay, mapDataMode].join("|")', () => {
+        this.scheduleDongBuildings();
+        this.refreshDongApartments();
+        if(this.clinicActive) {
+          if(this.tab!=='map' || this.mapDataMode!=='real') {this.clinicPicking='';}
+          if(this.mapDataMode!=='real') this.clinicActive=false;
+          this.scheduleClinicView();
+        }
+      });
+      this.$watch('[tab, area, boundaryMode, selectedDong, mapDataMode].join("|")',()=>{if(this.clinicActive)this.clinicDismiss();});
+      this.$watch('[vworldAvailable, dongBuildingsEnabled].join("|")', () => this.scheduleDongBuildings());
       this.$watch('metric', () => this.refresh3dLayers());
       this.$watch('boundaryMode', () => this.refresh3dLayers());
       this.$watch('mapGtx', () => this.refresh3dLayers());
@@ -90,7 +120,7 @@ Alpine.data('bujaApp', () => ({
       this.error = '데이터를 불러오지 못했어요. 개발 서버 또는 정적 서버에서 다시 실행해 주세요.';
     } finally { this.loading = false; await this.$nextTick(); this.setupMapUI(); }
   },
-  destroy() { this.destroyMapUI(); sceneRevision++; scene3d?.destroy(); scene3d=null; hillshade?.clear(); clearTimeout(terrainTimer); },
+  destroy() { this.clinicDestroy(); this.destroyDongBuildings(); this.destroyMapUI(); sceneRevision++; scene3d?.destroy(); scene3d=null; hillshade?.clear(); clearTimeout(terrainTimer); },
   async detectVWorld() {
     if (!import.meta.env.DEV) return;
     try {
@@ -108,7 +138,7 @@ Alpine.data('bujaApp', () => ({
       }
     } catch { /* Static hosting and failed local configuration continue with OSM. */ }
   },
-  async setMapDisplay(mode) {
+  async setMapDisplay(mode, buildingCenter = null) {
     if (mode === '2d') {
       if (scene3d && sceneModule) {
         const view=scene3d.getView(), {width,height}=this.mapDimensions;
@@ -117,13 +147,9 @@ Alpine.data('bujaApp', () => ({
       }
       sceneRevision++; scene3d?.destroy(); scene3d = null; this.mapDisplay = '2d'; this.mapViewError = ''; this.renderMap(); this.scheduleTerrain(); return;
     }
-    if (mode !== '3d' || this.mapDisplay === '3d') return;
-    this.mapViewError = '';
-    if (!this.hasSeen3d) { if (this.mapDataMode === 'sample') this.mapSampleApartments = true; else this.mapApartments = true; this.mapTerrain = true; this.hasSeen3d = true; this.renderMap(); }
-    this.mapDisplay = '3d'; this.scheduleTerrain();
-    await this.mount3d();
+    if (mode === '3d' && this.mapDisplay !== '3d') await this.enter3d(buildingCenter);
   },
-  async mount3d() {
+  async mount3d(buildingCenter = null, container = this.$refs.scene3d) {
     const revision = ++sceneRevision;
     this.buildingStatus={status:'loading',message:'3D 지도를 준비하고 있어요.'};
     this.sceneTerrainNotice = '';
@@ -134,14 +160,21 @@ Alpine.data('bujaApp', () => ({
       sceneModule ||= await import('./scene3d.js');
       if (revision !== sceneRevision || this.mapDisplay !== '3d') return;
       const {width,height}=this.mapDimensions;
+      if (buildingCenter) {
+        const next = sceneModule.cameraToSvgView(buildingCenter, 16, width, height);
+        if (next) { this.mapView = next; this.mapRenderedArea = this.area; }
+      }
       const camera = sceneModule.svgViewToCamera(this.mapView, width, height);
       const features = sceneModule.buildSceneFeatures({data:this.data, area:this.area, boundaryMode:this.boundaryMode, metric:this.metric, mapGtx:true});
       const area = this.area;
       let initializing = true;
-      const created = await sceneModule.createSample3D({container:this.$refs.scene3d, area, ...camera, ...this.sceneCamera,
+      const created = await sceneModule.createSample3D({container, area, ...camera, ...this.sceneCamera,
         geo:this.data.geo, apartments:this.data.apartments, actualApartments:this.data.actualApartments || [], terrainMode:this.mapDataMode, baseMapProvider:this.mapBaseProvider, vworldEnabled:this.vworldAvailable, terrainHills:this.data.sampleTerrain?.hills || [], ...features,
         isPicking: () => this.walkActive && !!this.walkPicking, onMapPoint: point => queueMicrotask(() => this.setWalkPoint(point)),
         onApartmentGroupSelect: items => { this.selectedApartmentGroup = items; },
+        onClinicInspect:(rows,pinned)=>this.clinicViewFacilities(rows,pinned),
+        onClinicCandidate:id=>this.clinicSelectCandidate(id),
+        onClinicPick:(point,label)=>this.clinicPickPoint(point,label),
         onBuildingsStatus: status => { if (revision === sceneRevision) this.buildingStatus = status; },
         onBaseMapStatus: status => { if (revision === sceneRevision && status.provider === 'osm') { this.mapBaseProvider = 'osm'; this.mapBaseError = status.message || ''; this.renderMap(); } },
         onTerrainStatus: message => { if (revision === sceneRevision) this.sceneTerrainNotice = message || ''; },
@@ -158,7 +191,7 @@ Alpine.data('bujaApp', () => ({
         onError: error => { if (revision === sceneRevision) { const message = error.message || '알 수 없는 오류'; this.setMapDisplay('2d'); this.mapViewError = `3D 표시 오류로 2D 지도로 돌아왔습니다: ${message}`; } }
       });
       if (revision !== sceneRevision || this.mapDisplay !== '3d') { created.destroy(); return; }
-      scene3d = created; initializing = false; created.setVWorldEnabled?.(this.vworldAvailable); created.setBaseMapProvider?.(this.mapBaseProvider); this.sync3dCamera(); this.updateSceneAreaNotice(created.getView().viewportArea); this.refresh3dLayers(); this.syncWalkRoute3d();
+      scene3d = created; initializing = false; created.setVWorldEnabled?.(this.vworldAvailable); created.setBaseMapProvider?.(this.mapBaseProvider); this.sync3dCamera(); this.updateSceneAreaNotice(created.getView().viewportArea); this.refresh3dLayers(); this.syncWalkRoute3d(); this.syncClinic3d();
     } catch (error) {
       if (revision !== sceneRevision) return;
       scene3d?.destroy(); scene3d = null; this.mapDisplay = '2d';
@@ -185,6 +218,40 @@ Alpine.data('bujaApp', () => ({
     const camera=buildingFocusCamera(scene3d.getView(),this.buildingStatus?.status === 'zoom');
     this.mapBuildings=true;
     if (camera) scene3d.setView(camera);
+  },
+  get dongMetricSummary() {
+    return this.selectedDong ? summarizeDongMetrics(this.mapSelectedRegion, this.isPublicPreview) : '';
+  },
+  get selectedDongBoundary() {
+    return this.selectedDong ? createDongBoundary(this.mapSelectedRegion, this.data.geo) : null;
+  },
+  get canShowSelectedDong3D() {
+    return this.mapDataMode === 'real' && Boolean(this.selectedDongBoundary);
+  },
+  showSelectedDong3D() {
+    const boundary = this.selectedDongBoundary;
+    if (!boundary || this.mapDataMode !== 'real' || this.mapDisplay !== '2d') return;
+    const footprint = this.dongBuildingCoordinate(true);
+    const apartment = this.dongApartments.code === this.selectedDong
+      ? this.dongApartments.items.find(item => item.locationVerified && boundary.contains(item.coordinate)) : null;
+    const center = boundary.contains(footprint) ? footprint : apartment?.coordinate || boundary.center;
+    this.mapBuildings = true;
+    this.closeDetail();
+    return this.setMapDisplay('3d', center);
+  },
+  async exploreRegionOnMap(region) {
+    if (!region) return;
+    const selectionBar = this.$refs.mapPage?.querySelector('.map-selection-bar');
+    this.closeDetail();
+    this.switchTab('map');
+    if (this.mapDisplay !== '2d') await this.setMapDisplay('2d');
+    if (this.mapDataMode !== 'real') {
+      this.mapDataMode = 'real';
+      this.changeMapDataMode();
+    }
+    this.selectMapRegion(region);
+    await this.$nextTick();
+    if (!this.mapExpanded) selectionBar?.scrollIntoView({block:'start'});
   },
   resetSceneView(mode) { if (mode === 'north') scene3d?.resetNorth(); else scene3d?.resetOrientation(); },
   resetSceneNorth() { scene3d?.resetNorth(); },
@@ -218,6 +285,8 @@ Alpine.data('bujaApp', () => ({
     }), 90);
   },
   syncWalkRoute3d() { if (scene3d?.setRoute) scene3d.setRoute(this.walkResult?.coordinates || []); },
+  syncClinic3d() { scene3d?.setClinicOverlay?.(this.clinicMapState); },
+  clinicViewportBounds() { return this.mapDisplay==='3d' ? scene3d?.getBounds?.() : null; },
   async showRealBuildingArea(place = 'seoul') {
     // Both entries are examples of actual OSM coverage, not complete city data.
     const places = {
@@ -249,7 +318,7 @@ Alpine.data('bujaApp', () => ({
   },
   get isPublicPreview() { return this.data.real?.sources?.transactions?.status === 'withheld'; },
   get freshness() {
-    if (this.isPublicPreview) return '시세·부분 점수는 공개용 자료 준비 중 · 지도·3D 공개 시연';
+    if (this.isPublicPreview) return '지역 경계와 건물을 살펴볼 수 있어요. 시세와 부분 점수는 로컬판에서 제공합니다.';
     const snapshot = ['11', '41'].includes(this.area) ? this.data.real?.sources?.transactions : this.data.real?.sources?.otherTransactions;
     const date = snapshot?.asOf;
     if (!/^\d{4}-\d{2}$/.test(date || '')) return '실거래 스냅샷을 불러오지 못했습니다.';
@@ -261,34 +330,28 @@ Alpine.data('bujaApp', () => ({
     const checked = this.data.legalSource?.codesCheckedAt;
     let date = '확인일 미상';
     if (checked && !Number.isNaN(Date.parse(checked))) date = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date(checked));
-    const all = (this.data.legalRegions || []).filter(r => r.area === this.area);
+    const all = this.areaLegalDongs;
     const missing = all.filter(r => !r.geometryAvailable).length;
     return `법정동 코드 확인 ${date} · 경계 2023-07-29${missing ? ` · 경계 미확보 ${missing}곳` : ''}`;
   },
   get areaName() { return this.data.areas.find(a => a.code === this.area)?.name || ''; },
-  get areaDongs() { return this.data.regionList.filter(r => r.area === this.area && r.kind === 'dong'); },
+  get areaDongs() { return this.regionChoices.adminByArea[this.area] || []; },
+  get areaLegalDongs() { return this.regionChoices.legalByArea[this.area] || []; },
   get gyeonggiDistricts() {
-    return this.data.regionList.filter(r => r.area === this.area && r.kind === 'gu').sort((a, b) => a.code.localeCompare(b.code));
+    return this.regionChoices.districtsByArea[this.area] || [];
   },
-  get focusDongs() { return (this.boundaryMode === 'legal' ? (this.data.legalRegions || []).filter(r => r.area === this.area) : this.areaDongs).filter(r => r.guCode === this.selectedGu); },
+  get focusDongs() {
+    const byDistrict = this.boundaryMode === 'legal' ? this.regionChoices.legalByDistrict : this.regionChoices.adminByDistrict;
+    return byDistrict[this.selectedGu] || [];
+  },
   get mapSelectedRegion() { return resolveSelectedMapRegion(this.data,this.selectedDong,this.selectedGu); },
   get mapSelectionHasScore() { return hasMapSelectionScore(this.mapSelectedRegion); },
   get mapSelectionActionLabel() { return mapRegionActionLabel(this.mapSelectedRegion); },
   get mapSelectionWeights() { return (this.mapSelectedRegion?.scoreInfo?.parts || []).map(part=>`${part.label} ${(part.effectiveWeight*100).toFixed(1)}%`).join(' · '); },
-  get gyeonggiCities() {
-    const groups = new Map();
-    for (const region of this.data.regionList) {
-      if (region.area !== '41' || region.kind !== 'gu') continue;
-      const code = region.code.slice(0, 4);
-      const name = region.name.match(/^(.+?시)\s*.+구$/)?.[1] || region.name;
-      if (!groups.has(code)) groups.set(code, { code, name, districts: [] });
-      groups.get(code).districts.push(region);
-    }
-    return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  },
+  get gyeonggiCities() { return this.regionChoices.cities; },
   get currentCity() { return this.gyeonggiCities.find(city => city.code === this.selectedCity); },
   get summaryCards() {
-    const regions = (this.data.legalRegions || []).filter(region => region.area === this.area);
+    const regions = this.areaLegalDongs;
     const top = (key, pool = regions) => pool.filter(item => item[key] != null).reduce((best, item) => !best || Number(item[key]) > Number(best[key]) ? item : best, null);
     const cohorts = new Map();
     for (const item of regions) if (item.scoreInfo) { const key = JSON.stringify([item.scoreInfo.source, item.scoreInfo.asOf, item.scoreInfo.period, item.scoreInfo.comparisonScope || 'sido']); cohorts.set(key, (cohorts.get(key) || 0) + 1); }
@@ -303,7 +366,7 @@ Alpine.data('bujaApp', () => ({
   get visibleRegions() {
     const term = this.query.trim();
     if (term) return [...this.data.regionList, ...(this.data.legalRegions || [])].filter(r => r.full.replace(/\s+/g, '').includes(term.replace(/\s+/g, ''))).slice(0, 40);
-    return this.selectedGu ? this.focusDongs : this.data.regionList.filter(r => r.area === this.area && r.kind === 'gu');
+    return this.selectedGu ? this.focusDongs : this.gyeonggiDistricts;
   },
   get searchExtras() {
     const term = this.query.trim();
@@ -347,7 +410,7 @@ Alpine.data('bujaApp', () => ({
     if (this.selectedGu) this.focusGu(this.selectedGu); else this.renderMap();
   },
   clearFocus() { this.resetMap(); },
-  clearCategoryDetails() { this.selectedRegion = null; this.selectedApartment = null; this.selectedApartmentGroup = null; this.legalWarning = ''; },
+  clearCategoryDetails() { this.selectedRegion = null; this.selectedApartment = null; this.selectedApartmentGroup = null; this.selectedGtx = null; this.legalWarning = ''; },
   resetCategoryMap() { this.clearCategoryDetails(); this.resetMap(); },
   selectCity(city) {
     if (!city) return;
@@ -400,7 +463,7 @@ Alpine.data('bujaApp', () => ({
     this.$nextTick(() => window.dispatchEvent(new CustomEvent('open-building', { detail: region.buildings[0] })));
   },
   switchTab(tab) { this.tab = tab; window.scrollTo({ top: 0, behavior: 'auto' }); },
-}));
+})));
 
 window.Alpine = Alpine;
 Alpine.start();

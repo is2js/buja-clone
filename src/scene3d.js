@@ -3,7 +3,9 @@ import { createMetricScale } from './map-metrics.js';
 import { TERRARIUM_URL, sampleElevations } from './terrain-data.js';
 import { loadBuildingManifest, visibleBuildingTiles, loadBuildingTile } from './building-data.js';
 import { loadVWorldBuildings, mergeBuildingSources, planVWorldBuildingTiles } from './vworld-buildings.js';
-import { createBuildingCard, planBuildingLabels, withBuildingIds } from './building-ui.js';
+import { createBuildingCard, footprintAnchor, planBuildingLabels, withBuildingIds } from './building-ui.js';
+import { createClinicSceneOverlay } from './clinic-map-scene.js';
+import { pathRings, inside } from './dong-boundary.js';
 
 // Shared with the SVG map's local equirectangular projection.
 const PK = Math.cos(36.5 * Math.PI / 180), SCALE = 1200, MX = 100.1684389, MY = -38.6136915, RATIO = 1.3;
@@ -61,34 +63,6 @@ export function cameraToSvgView(center, zoom, width = 440, height = width * RATI
   return {x:x-w/2, y:y-w*ratio/2, w, ratio, pixelWidth:width};
 }
 
-// Existing administrative polygons use absolute M and relative l; legal ones M/L/Z.
-function pathRings(path) {
-  const tokens = path?.match(/[MLZmlz]|-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi) || [];
-  const rings = []; let ring = [], command = '', x=0, y=0, sx=0, sy=0, i=0;
-  const flush = () => { if (ring.length >= 3) { if (ring[0][0] !== ring.at(-1)[0] || ring[0][1] !== ring.at(-1)[1]) ring.push([...ring[0]]); rings.push(ring); } ring=[]; };
-  while (i < tokens.length) {
-    if (/^[MLZmlz]$/.test(tokens[i])) {
-      command=tokens[i++];
-      if (command === 'Z' || command === 'z') { x=sx; y=sy; flush(); command=''; continue; }
-      if ((command === 'M' || command === 'm') && ring.length) flush();
-    }
-    if (!command || i+1>=tokens.length || /^[MLZmlz]$/.test(tokens[i]) || /^[MLZmlz]$/.test(tokens[i+1])) break;
-    const a=Number(tokens[i++]), b=Number(tokens[i++]);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) break;
-    x=command === 'm' || command === 'l' ? x+a : a; y=command === 'm' || command === 'l' ? y+b : b;
-    if (command === 'M' || command === 'm') { sx=x; sy=y; command=command === 'M' ? 'L' : 'l'; }
-    ring.push([x,y]);
-  }
-  flush(); return rings;
-}
-function inside(point, ring) {
-  let result=false;
-  for (let i=0,j=ring.length-1; i<ring.length; j=i++) {
-    const [x,y]=ring[i], [a,b]=ring[j];
-    if ((y>point[1]) !== (b>point[1]) && point[0] < (a-x)*(point[1]-y)/(b-y)+x) result=!result;
-  }
-  return result;
-}
 const ringArea = ring => Math.abs(ring.reduce((sum,p,i) => { const q=ring[(i+1)%ring.length]; return sum+p[0]*q[1]-q[0]*p[1]; },0)/2);
 const provinceRingCache=new WeakMap();
 /** Return a province only when the point falls within a known district polygon. */
@@ -190,10 +164,11 @@ function addSyntheticDem(hills) {
  * 3D terrain, score/GTX overlays, and separately sourced actual or sample buildings.
  * The caller owns the container, captions and fallback to SVG. Data remains JSON-backed.
  */
-export async function createSample3D({container,area,center,zoom,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking,onMapPoint,onBuildingsStatus,onBaseMapStatus,onTerrainStatus}) {
+export async function createSample3D({container,area,center,zoom,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicCandidate,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus}) {
+  if (!container) throw new Error('3D 지도를 표시할 화면을 찾을 수 없습니다.');
+  if (!validCoordinate(center) || !Number.isFinite(zoom)) throw new Error('3D 지도 초기 위치가 없습니다.');
   const { default: workerUrl } = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url');
   maplibregl.setWorkerUrl(workerUrl);
-  if (!container || !validCoordinate(center) || !Number.isFinite(zoom)) throw new Error('3D 지도 초기 위치가 없습니다.');
   const hills=terrainHills.filter(h=>h.sample===true && h.area===area && validCoordinate(h.center) && h.radiusMeters>0 && h.heightMeters>0);
   if (terrainMode === 'sample' && !hills.length) throw new Error('이 지역에는 가상 3D 지형 샘플이 없습니다. 2D 지도를 이용하세요.');
   let terrainAvailable = terrainMode !== 'real' || (await sampleElevations([center]))[0] != null;
@@ -208,7 +183,13 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
   let actualFeatures=[], apartmentLabelPlan=[], clearBuildingInteraction=()=>{}, rebuildBuildingMarkers=()=>{}, escapeBuildingHandler;
   let map, canvas, contextLostHandler, cleaned=false, currentArea=area, initialVworldFailed=false;
   const sampleMarkers=[];
-  const destroy=()=>{ if(cleaned)return; cleaned=true; vworldAbort?.abort(); clearBuildingInteraction(); if (escapeBuildingHandler) document.removeEventListener('keydown',escapeBuildingHandler); if (canvas && contextLostHandler) canvas.removeEventListener('webglcontextlost',contextLostHandler); for (const item of sampleMarkers) item.marker.remove(); for (const marker of [...realMarkers,...buildingNameMarkers]) marker.remove(); map?.remove(); if (scheme) maplibregl.removeProtocol(scheme); };
+  let clinicOverlay;
+  const isPicking = () => Boolean(walkPicking?.() || clinicOverlay?.picking);
+  const onMapPoint = point => {
+    if (walkPicking?.()) walkPoint?.(point);
+    else if (clinicOverlay?.picking) queueMicrotask(()=>onClinicPick?.(point));
+  };
+  const destroy=()=>{ if(cleaned)return; cleaned=true; clinicOverlay?.destroy(); vworldAbort?.abort(); clearBuildingInteraction(); if (escapeBuildingHandler) document.removeEventListener('keydown',escapeBuildingHandler); if (canvas && contextLostHandler) canvas.removeEventListener('webglcontextlost',contextLostHandler); for (const item of sampleMarkers) item.marker.remove(); for (const marker of [...realMarkers,...buildingNameMarkers]) marker.remove(); map?.remove(); if (scheme) maplibregl.removeProtocol(scheme); };
   try {
     map=new maplibregl.Map({container,center,zoom,pitch,bearing,minZoom:1,maxZoom:20,attributionControl:false,dragRotate:true,locale:{'NavigationControl.ZoomIn':'지도 확대','NavigationControl.ZoomOut':'지도 축소','NavigationControl.ResetBearing':'드래그해 지도 회전, 클릭해 북쪽으로 되돌리기','Popup.Close':'닫기'},style:{version:8,sources:{
       'sample-terrain':{type:'raster-dem',encoding:'terrarium',tiles:[scheme ? `${scheme}://tile/{z}/{x}/{y}.png` : TERRARIUM_URL],tileSize:256,maxzoom:15},
@@ -370,7 +351,14 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
       }
     }
     refreshActualBuildings();
-    map.on('click', e=>{ if(isPicking?.()) onMapPoint?.([e.lngLat.lng,e.lngLat.lat]); });
+    clinicOverlay = createClinicSceneOverlay(map,maplibregl.Marker,{
+      onInspect:onClinicInspect, onCandidate:onClinicCandidate, onPick:onClinicPick,
+      isWalkPicking:walkPicking, onWalkPoint:walkPoint, beforeSelect:()=>clearBuildingInteraction(),
+    });
+    map.on('click', e=>{
+      if (isPicking()) onMapPoint([e.lngLat.lng,e.lngLat.lat]);
+      else if (clinicOverlay.active) onClinicInspect?.([],true);
+    });
     const getView=()=>{const c=map.getCenter(),center=[c.lng,c.lat];return {center,zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch(),area:currentArea,viewportArea:provinceAtCoordinate(geo,center)};};
     map.on('moveend',()=>{ rebuildRealMarkers(); refreshActualBuildings(); onViewChange?.(getView()); });
     map.on('click','gtx-stations',e=>{ if(isPicking?.()) return; const f=e.features?.[0]; if (!f) return; new maplibregl.Popup().setLngLat(f.geometry.coordinates).setText(`${f.properties.route} ${f.properties.name} · ${f.properties.status} · ${f.properties.notice}`).addTo(map); });
@@ -393,7 +381,21 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
       selectedBuildingId=feature.id; state(selectedBuildingId,{selected:true});
       const popup=new maplibregl.Popup({closeButton:true,closeOnClick:false,offset:12,maxWidth:'290px',className:'scene-building-pinned'});
       pinnedBuilding=popup;
-      popup.setLngLat(point).setDOMContent(createBuildingCard(feature.properties,{expanded:true})).addTo(map);
+      const card=createBuildingCard(feature.properties,{expanded:true});
+      if (clinicOverlay?.active && onClinicPick) {
+        // The rendered polygon may be tile-clipped. Save the original footprint anchor.
+        const original = actualFeatures.find(f=>f.id===feature.id);
+        const anchor = original && footprintAnchor(original.geometry);
+        if (anchor) {
+          const choose = document.createElement('button');
+          choose.type = 'button'; choose.className = 'clinic-pin-building'; choose.textContent = '이 건물을 후보지로';
+          choose.addEventListener('click',event=>{
+            event.stopPropagation(); onClinicPick(anchor.point,original.properties.name || ''); clearBuildingInteraction();
+          });
+          card.appendChild(choose);
+        }
+      }
+      popup.setLngLat(point).setDOMContent(card).addTo(map);
       popup.on('close',()=>{ if(pinnedBuilding===popup) { pinnedBuilding=null; state(selectedBuildingId,{selected:false}); selectedBuildingId=null; } });
     }
     rebuildBuildingMarkers=()=>{
@@ -451,6 +453,16 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
     return {
       destroy,
       getView,
+      getBounds() {
+        const b = map.getBounds();
+        return [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];
+      },
+      setClinicOverlay(state) {
+        if (terrainMode==='real') {
+          if (Boolean(state?.active)!==clinicOverlay.active || state?.picking) clearBuildingInteraction();
+          clinicOverlay.setState(state);
+        }
+      },
       resize() { map.resize(); },
       zoomBy(delta) { map.zoomTo(Math.max(1,Math.min(20,map.getZoom()+delta)),{duration:180}); },
       resetOrientation() { map.easeTo({bearing:0,pitch:60,duration:220}); },

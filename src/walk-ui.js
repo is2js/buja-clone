@@ -7,13 +7,15 @@ export function createWalkController() {
   return {
     walkActive:false, walkPicking:null, walkStart:null, walkEnd:null, walkResult:null, walkError:'', walkBusy:false, walkRevision:0,
     toggleWalk() { if (!this.walkActive && this.mapDataMode === 'sample') { this.mapDataMode = 'real'; this.changeMapDataMode(); } this.walkActive = !this.walkActive; if (!this.walkActive) this.walkPicking = null; },
-    beginWalkPick(which) { this.walkActive = true; this.walkPicking = which; this.walkError = ''; },
+    beginWalkPick(which) { if(this.clinicPicking) this.clinicCancelPick(); this.walkActive = true; this.walkPicking = which; this.walkError = ''; },
     clearWalk() { this.walkRevision++; cancelWalkingPath(); this.walkStart = null; this.walkEnd = null; this.walkResult = null; this.walkError = ''; this.walkPicking = null; this.walkBusy = false; this.syncWalkRoute3d?.(); },
     focusApartment(apartment) {
       if (!apartment?.locationVerified || !Array.isArray(apartment.coordinate)) return;
       const focus = () => {
         const [x,y] = mapProjection.toXY(...apartment.coordinate), pixelWidth=this.mapDimensions?.width || mapProjection.viewPixelWidth(this.mapView), ratio=this.mapDimensions?.height / this.mapDimensions?.width || mapProjection.viewRatio(this.mapView), w=18*pixelWidth/440;
-        this.selectedGu = ''; this.selectedDong = ''; this.selectedCity = '';
+        if (!this.selectedDongBoundary?.contains(apartment.coordinate)) {
+          this.selectedGu = ''; this.selectedDong = ''; this.selectedCity = '';
+        }
         this.mapView = {x:x-w/2,y:y-w*ratio/2,w,ratio,pixelWidth}; this.mapRenderedArea = this.area;
         this.mapApartments = true; this.renderMap();
       };
