@@ -12,6 +12,8 @@
 .map-route.is-planned { stroke-dasharray:6 5; }
 .map-station { fill:white; stroke-width:3; vector-effect:non-scaling-stroke; cursor:pointer; }
 .map-region-label { cursor:pointer; }
+/* At street scale the boundaries stay visible behind the actual places. */
+.region-map.clinic-street-map :is(.map-dong, .map-gu, .map-context, .map-region-label, .map-region-label *) { pointer-events:none; }
 .map-label { fill:#283c53; font-weight:700; text-anchor:middle; dominant-baseline:central; paint-order:stroke; stroke:white; stroke-width:2.5; stroke-linejoin:round; vector-effect:non-scaling-stroke; pointer-events:visiblePainted; }
 .map-attribution { position:absolute; left:2px; bottom:1px; padding:1px 4px; background:#ffffffd9; color:#4d6578; font-size:9px; }
 .map-attribution a { color:inherit; text-decoration:underline; }

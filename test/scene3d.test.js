@@ -1,6 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {svgPathToGeometry, svgViewToCamera, cameraToSvgView, buildSceneFeatures,provinceAtCoordinate} from '../src/scene3d.js';
+import {Map as MapLibreMap} from 'maplibre-gl';
+import {svgPathToGeometry, svgViewToCamera, cameraToSvgView, buildSceneFeatures, provinceAtCoordinate, bindSceneMapClick} from '../src/scene3d.js';
+import {createClinicController} from '../src/clinic-ui.js';
+import {createMapController} from '../src/map.js';
+
+test('3D clinic background dismisses cards in place while building taps still reach their layer', () => {
+  // Use MapLibre's own general and delegated click listeners; only replace the renderer hit test.
+  const map = Object.create(MapLibreMap.prototype);
+  const region = {layer:{id:'regions'}, properties:{code:'gu-mi'}};
+  const building = {layer:{id:'actual-buildings'}, properties:{name:'한의원 건물'}};
+  let hits = [region];
+  map.getLayer = id => ({id});
+  map.queryRenderedFeatures = (_, {layers}) => hits.filter(feature => layers.includes(feature.layer.id));
+  const tap = () => map.fire('click', {point:{x:100, y:100}, lngLat:{lng:127.1, lat:37.4}});
+  const app = Object.assign(createClinicController(), createMapController(), {
+    area:'11', clinicActive:true, mapDataMode:'real', mapView:cameraToSvgView([127.1, 37.4], 12),
+  });
+  const events = [];
+  bindSceneMapClick(map, {
+    isPicking:()=>false, isClinicActive:()=>app.clinicActive,
+    onClinicMapBackground:()=>{events.push('dismiss'); return app.dismissClinicMapSelection();},
+    onRegionSelect:code=>events.push(code),
+  });
+  map.on('click', 'actual-buildings', event => events.push(event.features[0].properties.name));
+
+  app.clinicViewFacilities([{name:'한의원'}], true);
+  tap();
+  assert.equal(app.clinicCard, null);
+  assert.deepEqual(events.splice(0), ['dismiss']);
+  tap(); // At overview scale, a second deliberate click may select a district.
+  assert.deepEqual(events.splice(0), ['dismiss', 'gu-mi']);
+
+  hits = [building, region];
+  app.clinicViewFacilities([{name:'다른 한의원'}], true);
+  tap();
+  assert.deepEqual(events.splice(0), ['dismiss', '한의원 건물']);
+  tap();
+  assert.deepEqual(events.splice(0), ['dismiss', '한의원 건물']);
+
+  hits = [region];
+  app.mapView = cameraToSvgView([127.1, 37.4], 17);
+  tap();
+  assert.deepEqual(events, ['dismiss']);
+});
 
 test('SVG absolute and relative rings preserve polygon holes and separate islands', () => {
   const path='M0,0l10,0l0,10l-10,0z M2,2L4,2L4,4L2,4Z M20,20l2,0l0,2l-2,0z';

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clinicGroups, clinicSvg, clinicRadiusRing, clinicDirectionsUrl } from '../src/clinic-map.js';
 import { createClinicSceneOverlay } from '../src/clinic-map-scene.js';
+import { createClinicController } from '../src/clinic-ui.js';
 import { metroFeatures, metroSvg, visibleMetroStations } from '../src/clinic-metro-map.js';
 import { createMapController, mapProjection } from '../src/map.js';
 import { distanceMeters } from '../src/walking.js';
@@ -111,6 +112,82 @@ test('2D on-map assignment has precedence over the facility or region under the 
   app.onClinicMapHover({...event,type:'focusin'});
   assert.deepEqual(details,{rows:records,pinned:false});
   app.onMapClick(event); assert.deepEqual(details,{rows:records,pinned:true});
+});
+
+const fieldDongs = ['구미동', '금곡동'].map((name, index) => ({
+  code: 'legal:test-' + index, name, kind: 'legal', guCode: '41135', area: '41',
+  bbox: [cx + index * 15, cy, 15, 15], path: 'M0,0L1,1Z',
+}));
+
+function fieldMap(selectedDong, width) {
+  return Object.assign(createClinicController(), createMapController(), {
+    tab: 'map', area: '41', selectedCity: '4113', selectedGu: '41135', selectedDong,
+    clinicActive: true, mapDataMode: 'real', boundaryMode: 'legal',
+    mapView: {...view, w: width}, renderMap() {},
+    data: {legalByCode: Object.fromEntries(fieldDongs.map(dong => [dong.code, dong]))},
+    clinicMarkerGroups: ['하나한의원', '둘한의원'].map(id => ({
+      coordinate: center, rows: [facility(id, center)], zoomable: false,
+    })),
+  });
+}
+
+function clickMapElement(app, selector, dataset) {
+  app.onMapClick({target: {closest: query => query === selector ? {dataset} : null}});
+}
+
+test('2D field survey keeps the same camera and dong after pinning a clinic and tapping nearby boundaries', () => {
+  const [current, adjacent] = fieldDongs;
+  const app = fieldMap(current.code, 2);
+  const camera = {...app.mapView};
+  clickMapElement(app, '[data-clinic-group]', {clinicGroup: '0'});
+  assert.equal(app.clinicPinned, true);
+  assert.equal(app.clinicCard[0].name, '하나한의원');
+  for (const dong of [current, adjacent, adjacent]) {
+    clickMapElement(app, '[data-code], [data-sido]', {code: dong.code});
+    assert.equal(app.clinicCard, null);
+    assert.equal(app.clinicPinned, false);
+    assert.equal(app.selectedDong, current.code);
+    assert.deepEqual(app.mapView, camera);
+  }
+});
+
+test('choosing a nearby cluster deliberately zooms and clears the previous facility card', () => {
+  const app = fieldMap(fieldDongs[0].code, 16);
+  clickMapElement(app, '[data-clinic-group]', {clinicGroup:'0'});
+  const width = app.mapView.w;
+  app.clinicMarkerGroups[1].zoomable = true;
+  clickMapElement(app, '[data-clinic-group]', {clinicGroup:'1'});
+  assert.equal(app.clinicCard, null);
+  assert.ok(app.mapView.w < width);
+  assert.equal(app.selectedDong, fieldDongs[0].code);
+});
+
+test('street-level background taps leave the survey in place even without a selected dong', () => {
+  const app = fieldMap('', 2);
+  const camera = {...app.mapView};
+  clickMapElement(app, '[data-code], [data-sido]', {code: fieldDongs[0].code});
+  assert.equal(app.selectedDong, '');
+  assert.deepEqual(app.mapView, camera);
+});
+
+test('at overview scale one background tap dismisses the pinned station and the next can select a dong', () => {
+  const app = fieldMap('', 400);
+  const camera = {...app.mapView};
+  const station = {id: 'M', name: '미금', coordinate: center, lines: []};
+  app.clinicMetro = {stations: [station], segments: []};
+  clickMapElement(app, '[data-clinic-group]', {clinicGroup: '0'});
+  clickMapElement(app, '[data-clinic-group]', {clinicGroup: '1'});
+  assert.equal(app.clinicCard[0].name, '둘한의원');
+  clickMapElement(app, '[data-clinic-metro]', {clinicMetro: 'M'});
+  assert.equal(app.clinicStationCard, station);
+  assert.equal(app.clinicCard, null);
+  clickMapElement(app, '[data-code], [data-sido]', {code: fieldDongs[0].code});
+  assert.equal(app.clinicStationCard, null);
+  assert.equal(app.selectedDong, '');
+  assert.deepEqual(app.mapView, camera);
+  clickMapElement(app, '[data-code], [data-sido]', {code: fieldDongs[0].code});
+  assert.equal(app.selectedDong, fieldDongs[0].code);
+  assert.notDeepEqual(app.mapView, camera);
 });
 
 test('3D marker focus, pinned details, walking and candidate picking share one explicit interaction', t=>{

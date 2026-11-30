@@ -28,7 +28,7 @@ export function createMapUIController() {
       const update=()=>{ cancelAnimationFrame(resizeFrame); resizeFrame=requestAnimationFrame(()=>this.resizeMapViewport()); };
       observer=new ResizeObserver(update); observer.observe(surface);
       keyHandler=event=>{
-        if (event.key==='Escape' && !event.defaultPrevented && this.clinicActive && this.tab==='map' && (this.clinicCard || this.clinicPicking)) {
+        if (event.key==='Escape' && !event.defaultPrevented && this.clinicActive && this.tab==='map' && (this.clinicCard || this.clinicStationCard || this.clinicPicking)) {
           this.clinicDismiss(); if(this.clinicPicking)this.clinicCancelPick(); event.preventDefault(); return;
         }
         if (!this.mapExpanded || event.defaultPrevented) return;

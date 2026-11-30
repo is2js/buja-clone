@@ -173,6 +173,8 @@ Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), O
         isPicking: () => this.walkActive && !!this.walkPicking, onMapPoint: point => queueMicrotask(() => this.setWalkPoint(point)),
         onApartmentGroupSelect: items => { this.selectedApartmentGroup = items; },
         onClinicInspect:(rows,pinned)=>this.clinicViewFacilities(rows,pinned),
+        onClinicMapBackground:()=>this.dismissClinicMapSelection(),
+        isClinicStreetView:()=>this.isClinicStreetView(),
         onClinicCandidate:id=>this.clinicSelectCandidate(id),
         onClinicStation:station=>this.clinicOpenStation(station),
         onClinicPick:(point,label)=>this.clinicPickPoint(point,label),

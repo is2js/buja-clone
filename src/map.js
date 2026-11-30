@@ -177,7 +177,8 @@ function labelMarkup(labels, view) {
   return out.join('');
 }
 
-function boundaryMarkup(data, area, view, areaRegions, legal, scale, {selectedCity,selectedGu,selectedDong}) {
+function boundaryMarkup(data, area, view, areaRegions, legal, scale, {selectedCity,selectedGu,selectedDong}, streetView) {
+  const regionButton = streetView ? 'aria-hidden="true"' : 'role="button" tabindex="0"';
   const {geo} = data, districts = [], cities = new Map(), labels = [];
   const context = [], passive = [], parents = [], children = [], outlines = [];
   for (const [code, district] of Object.entries(geo.gu)) {
@@ -198,7 +199,7 @@ function boundaryMarkup(data, area, view, areaRegions, legal, scale, {selectedCi
       continue;
     }
     const title = `${name} 선택`;
-    parents.push(`<path class="map-gu map-district-hit" data-code="${esc(code)}" role="button" tabindex="0" aria-label="${esc(title)}" fill-rule="evenodd" d="${district.d}"><title>${esc(title)}</title></path>`);
+    parents.push(`<path class="map-gu map-district-hit" data-code="${esc(code)}" ${regionButton} aria-label="${esc(title)}" fill-rule="evenodd" d="${district.d}"><title>${esc(title)}</title></path>`);
     if (code === selectedGu) {
       outlines.push(`<path class="map-gu is-focus" d="${district.d}"/>`);
     } else {
@@ -208,7 +209,7 @@ function boundaryMarkup(data, area, view, areaRegions, legal, scale, {selectedCi
   }
   for (const [code,city] of cities) {
     const title = `${city.name} 선택`;
-    parents.push(`<path class="map-gu map-city-hit" data-city="${code}" role="button" tabindex="0" aria-label="${esc(title)}" fill-rule="evenodd" d="${city.paths.join(' ')}"><title>${esc(title)}</title></path>`);
+    parents.push(`<path class="map-gu map-city-hit" data-city="${code}" ${regionButton} aria-label="${esc(title)}" fill-rule="evenodd" d="${city.paths.join(' ')}"><title>${esc(title)}</title></path>`);
     if (city.centers.length) {
       const center = [0,1].map(axis => city.centers.reduce((sum,p) => sum+p[axis],0) / city.centers.length);
       labels.push({name:city.name,center,priority:0,city:code});
@@ -218,7 +219,7 @@ function boundaryMarkup(data, area, view, areaRegions, legal, scale, {selectedCi
   const addDong = (code, parent, name, path, center, region) => {
     const selected = code === selectedDong, selectable = parent === selectedGu;
     const title = `${name} · ${legal ? '법정동' : '행정동'} 선택`;
-    const hit = selectable ? `data-code="${esc(code)}" role="button" tabindex="0" aria-label="${esc(title)}"` : 'aria-hidden="true"';
+    const hit = selectable ? `data-code="${esc(code)}" ${regionButton} aria-label="${esc(title)}"` : 'aria-hidden="true"';
     const classes = `map-dong${selectable ? ' in-focus' : ' map-paint-only'}${selected ? ' is-selected' : ''}`;
     const markup = `<path class="${classes}" ${hit} fill="${scale.color(region)}" fill-rule="evenodd" d="${path}">${selectable ? `<title>${esc(title)}</title>` : ''}</path>`;
     if (selectable) {
@@ -257,6 +258,18 @@ export function createMapController() {
     mapApartments: true, mapSampleApartments: false, mapApartmentGroups: {}, selectedApartment: null, selectedApartmentGroup: null,
     mapTerrain: false, mapTerrainAvailable: 0,
     fitMapBounds(box,padding=.08) { return fitMapBounds(box,padding,this.mapDimensions || this.mapView); },
+    isClinicStreetView() {
+      if (!this.clinicActive || !this.clinicPilot || this.mapDataMode !== 'real') return false;
+      // At zoom 14, 3D starts showing individual footprints. Use the same scale
+      // for the SVG, independently of the device or expanded map width.
+      const streetUnitsPerPixel = 360 * PK * SCALE / (512 * 2 ** 14);
+      return Boolean(this.selectedDong || (this.mapView && this.mapView.w / viewPixelWidth(this.mapView) <= streetUnitsPerPixel));
+    },
+    dismissClinicMapSelection() {
+      const keepView = Boolean(this.clinicPinned || this.clinicStationCard || this.isClinicStreetView());
+      this.clinicDismiss();
+      return keepView;
+    },
     renderMap() {
       const data = this.data, geo = data?.geo;
       if (!geo || !geo.sido[this.area]) { this.mapMarkup = '<div class="map-loading">지도를 불러오는 중입니다.</div>'; return; }
@@ -275,7 +288,8 @@ export function createMapController() {
         : this.areaDongs || Object.values(regions).filter(region => region.kind === 'dong' && region.area === area);
       const scale = createMetricScale({ metric:this.metric, regions:areaRegions, area, kind:legal ? 'legal' : 'dong' });
       this.mapLegend = {lo:scale.lo, hi:scale.hi, swatches:scale.swatches, note:scale.note};
-      const boundaries = boundaryMarkup(data, area, view, areaRegions, legal, scale, this);
+      const streetView = this.isClinicStreetView();
+      const boundaries = boundaryMarkup(data, area, view, areaRegions, legal, scale, this, streetView);
       const tiles = tileMarkup(view, this.mapBaseProvider);
       const detailedView = this.mapTileVisible || Boolean(this.selectedGu);
       const routes = this.mapGtx ? routeMarkup(data, view, detailedView) : '';
@@ -290,7 +304,7 @@ export function createMapController() {
       const clinic = this.mapDataMode !== 'sample' && this.mapDisplay !== '3d' && this.clinicActive
         ? clinicSvg(this.clinicMapState, view, mapProjection) : {markup:'', groups:[]};
       this.clinicMarkerGroups = Object.freeze(clinic.groups);
-      this.mapMarkup = `<svg class="region-map${tiles ? ' has-tiles' : ''}" viewBox="${view.x} ${view.y} ${view.w} ${view.w * viewRatio(view)}" role="group" aria-label="${esc(geo.sido[area].n)} ${legal ? '법정동' : '행정동'} 지도"><rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.w * viewRatio(view)}" fill="#edf1f5"/><g class="map-tiles" aria-hidden="true">${tiles}</g><g>${boundaries.regions}</g><g>${terrain.markup}</g><g class="dong-building-layer">${footprints}</g><g>${routes}</g><g>${apartments.markup}</g><g aria-hidden="true">${boundaries.labels}</g>${clinic.markup}</svg>${tiles ? `<div class="map-attribution">${attribution}</div>` : ''}`;
+      this.mapMarkup = `<svg class="region-map${streetView ? ' clinic-street-map' : ''}${tiles ? ' has-tiles' : ''}" viewBox="${view.x} ${view.y} ${view.w} ${view.w * viewRatio(view)}" role="group" aria-label="${esc(geo.sido[area].n)} ${legal ? '법정동' : '행정동'} 지도"><rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.w * viewRatio(view)}" fill="#edf1f5"/><g class="map-tiles" aria-hidden="true">${tiles}</g><g>${boundaries.regions}</g><g>${terrain.markup}</g><g class="dong-building-layer">${footprints}</g><g>${routes}</g><g>${apartments.markup}</g><g aria-hidden="true">${boundaries.labels}</g>${clinic.markup}</svg>${tiles ? `<div class="map-attribution">${attribution}</div>` : ''}`;
     },
     onMapImageError(event) {
       const image = event?.target;
@@ -386,6 +400,7 @@ export function createMapController() {
     },
     onMapClick(event) {
       if (this.mapDidDrag) { this.mapDidDrag = false; return; }
+      let keepClinicView = false;
       if (this.clinicActive && this.mapDataMode !== 'sample' && !this.walkPicking) {
         const marker = event.target.closest('[data-clinic-group]');
         const group = marker && this.clinicMarkerGroups[marker.dataset.clinicGroup];
@@ -410,11 +425,11 @@ export function createMapController() {
           if (group.zoomable) {
             const [x,y] = toXY(...group.coordinate), next = zoomMapView(this.mapView,.38);
             this.mapView = {...next,x:x-next.w/2,y:y-next.w*viewRatio(next)/2};
-            this.clinicViewFacilities?.([],false); this.renderMap();
+            this.clinicDismiss(); this.renderMap();
           } else this.clinicViewFacilities?.(group.rows,true);
           return;
         }
-        this.clinicViewFacilities?.([],true);
+        keepClinicView = this.dismissClinicMapSelection();
       }
       const building = event.target.closest('[data-dong-building]');
       if (building) {
@@ -450,6 +465,7 @@ export function createMapController() {
         if (route && item) this.selectedGtx = {route, station:item};
         return;
       }
+      if (keepClinicView) return;
       const cityCode = event.target.closest('[data-city]')?.dataset.city;
       if (cityCode) {
         const city = this.gyeonggiCities?.find(item => item.code === cityCode);

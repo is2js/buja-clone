@@ -84,7 +84,7 @@
         <div class="focus-bar map-selection-bar" aria-label="선택 지역 탐색">
           <div class="map-selection-heading">
             <button type="button" class="map-parent-button" x-show="regionNavigation.parentName" @click="goToMapParent($event.currentTarget)" :aria-label="`${regionNavigation.parentName} 전체로 돌아가기`" :title="`${regionNavigation.parentName} 전체로 돌아가기`"><span aria-hidden="true">‹</span></button>
-            <div class="map-selection-location" role="status"><b x-text="regionNavigation.trail"></b><small x-text="selectedDong && mapDisplay === '2d' && mapDataMode === 'real' ? dongMetricSummary : regionNavigation.hint"></small></div>
+            <div class="map-selection-location" role="status"><b x-text="regionNavigation.trail"></b><small x-text="isClinicStreetView() ? '다른 동은 검색이나 지역 목록에서 선택하세요.' : selectedDong && mapDisplay === '2d' && mapDataMode === 'real' ? dongMetricSummary : regionNavigation.hint"></small></div>
             <select class="map-choice-list" x-ref="mapChoiceList" x-show="regionNavigation.choices.length" :aria-label="regionNavigation.pickerLabel" @change="chooseMapRegionChoice($event.target)">
               <option value="">목록</option>
               <template x-for="choice in regionNavigation.choices" :key="choice.code"><option :value="choice.code" x-text="choice.name"></option></template>

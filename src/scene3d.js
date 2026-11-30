@@ -160,11 +160,25 @@ function addSyntheticDem(hills) {
   return scheme;
 }
 
+export function bindSceneMapClick(map, {isPicking, onMapPoint, isClinicActive, onClinicMapBackground, onRegionSelect}) {
+  const layers = ['sample-buildings', 'actual-buildings', 'actual-footprints', 'gtx-stations', 'regions'];
+  map.on('click', event => {
+    if (isPicking()) {
+      onMapPoint([event.lngLat.lng, event.lngLat.lat]);
+      return;
+    }
+    // Returning from this listener still lets buildings and stations handle their own taps.
+    if (isClinicActive() && onClinicMapBackground?.()) return;
+    const hits = map.queryRenderedFeatures(event.point, {layers});
+    if (hits.length && hits.every(hit => hit.layer.id === 'regions')) onRegionSelect?.(hits[0].properties?.code);
+  });
+}
+
 /**
  * 3D terrain, score/GTX overlays, and separately sourced actual or sample buildings.
  * The caller owns the container, captions and fallback to SVG. Data remains JSON-backed.
  */
-export async function createSample3D({container,area,center,zoom,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicCandidate,onClinicStation,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus}) {
+export async function createSample3D({container,area,center,zoom,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicMapBackground,isClinicStreetView,onClinicCandidate,onClinicStation,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus}) {
   if (!container) throw new Error('3D 지도를 표시할 화면을 찾을 수 없습니다.');
   if (!validCoordinate(center) || !Number.isFinite(zoom)) throw new Error('3D 지도 초기 위치가 없습니다.');
   const { default: workerUrl } = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url');
@@ -279,7 +293,18 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
         Object.assign(el.style,{padding:'2px 3px',border:'0',borderRadius:'3px',background:'rgba(255,255,255,.76)',color:'#24364b',fontWeight:'600',fontSize:'10px',lineHeight:'1.1',maxWidth:'142px',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',cursor:'pointer',textShadow:'0 0 2px white'});
         el.textContent=title;
         el.addEventListener('pointerdown',e=>e.stopPropagation());
-        el.addEventListener('click',e=>{e.stopPropagation(); clearBuildingInteraction(); if(isPicking?.()){if(group.length===1)onMapPoint?.(group[0].coordinate);else onApartmentGroupSelect?.(group);return;} if(group.length===1) onApartmentSelect?.(group[0].id); else onApartmentGroupSelect?.(group);});
+        el.addEventListener('click',e=>{
+          e.stopPropagation();
+          clearBuildingInteraction();
+          if (isPicking()) {
+            if (group.length===1) onMapPoint(group[0].coordinate);
+            else onApartmentGroupSelect?.(group);
+            return;
+          }
+          if (clinicOverlay?.active) onClinicInspect?.([],true);
+          if (group.length===1) onApartmentSelect?.(group[0].id);
+          else onApartmentGroupSelect?.(group);
+        });
         realMarkers.push(new maplibregl.Marker({element:el}).setLngLat(point).addTo(map));
       }
       rebuildBuildingMarkers();
@@ -355,10 +380,7 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
       onInspect:onClinicInspect, onCandidate:onClinicCandidate, onStation:onClinicStation, onPick:onClinicPick,
       isWalkPicking:walkPicking, onWalkPoint:walkPoint, beforeSelect:()=>clearBuildingInteraction(),
     });
-    map.on('click', e=>{
-      if (isPicking()) onMapPoint([e.lngLat.lng,e.lngLat.lat]);
-      else if (clinicOverlay.active) onClinicInspect?.([],true);
-    });
+    bindSceneMapClick(map, {isPicking, onMapPoint, isClinicActive:()=>clinicOverlay.active, onClinicMapBackground, onRegionSelect});
     const getView=()=>{const c=map.getCenter(),center=[c.lng,c.lat];return {center,zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch(),area:currentArea,viewportArea:provinceAtCoordinate(geo,center)};};
     map.on('moveend',()=>{ rebuildRealMarkers(); refreshActualBuildings(); onViewChange?.(getView()); });
     map.on('click','gtx-stations',e=>{ if(isPicking?.()) return; const f=e.features?.[0]; if (!f) return; new maplibregl.Popup().setLngLat(f.geometry.coordinates).setText(`${f.properties.route} ${f.properties.name} · ${f.properties.status} · ${f.properties.notice}`).addTo(map); });
@@ -407,7 +429,12 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
         const el=document.createElement('button'); el.type='button'; el.className='scene-general-building-label';
         el.textContent=title; el.setAttribute('aria-label',`${title} 건물 정보`);
         el.addEventListener('pointerdown',e=>e.stopPropagation());
-        el.addEventListener('click',e=>{e.stopPropagation(); if(isPicking?.()) onMapPoint?.(point); else pinBuilding(feature,point);});
+        el.addEventListener('click',e=>{
+          e.stopPropagation();
+          if (isPicking()) { onMapPoint(point); return; }
+          if (clinicOverlay.active) onClinicInspect?.([],true);
+          pinBuilding(feature,point);
+        });
         el.addEventListener('focus',()=>state(feature.id,{hover:true}));
         el.addEventListener('blur',()=>state(feature.id,{hover:false}));
         buildingNameMarkers.push(new maplibregl.Marker({element:el}).setLngLat(point).addTo(map));
@@ -431,9 +458,8 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
     escapeBuildingHandler=e=>{if(e.key==='Escape' && (pinnedBuilding || hoveredBuildingId!=null)) { clearBuildingInteraction(); e.preventDefault(); e.stopPropagation(); }};
     document.addEventListener('keydown',escapeBuildingHandler);
     rebuildBuildingMarkers();
-    map.on('click','regions',e=>{if (isPicking?.()) return; if (!map.queryRenderedFeatures(e.point,{layers:['sample-buildings','actual-buildings','actual-footprints','gtx-stations']}).length) onRegionSelect?.(e.features?.[0]?.properties?.code);});
     for (const layer of ['sample-buildings','actual-buildings','actual-footprints','gtx-stations','regions']) {
-      map.on('mouseenter',layer,()=>{map.getCanvas().style.cursor='pointer';});
+      map.on('mouseenter',layer,()=>{if (layer!=='regions' || !isClinicStreetView?.()) map.getCanvas().style.cursor='pointer';});
       map.on('mouseleave',layer,()=>{map.getCanvas().style.cursor='';});
     }
     map.on('error',e=>{

@@ -60,8 +60,10 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
     }
     for (const group of groups) {
       marker(group.coordinate,group.style,group.symbol,group.label,()=>{
-        if (group.zoomable) map.easeTo({center:group.coordinate,zoom:Math.min(18,map.getZoom()+2),duration:200});
-        else onInspect?.(group.rows,true);
+        if (group.zoomable) {
+          onInspect?.([],true);
+          map.easeTo({center:group.coordinate,zoom:Math.min(18,map.getZoom()+2),duration:200});
+        } else onInspect?.(group.rows,true);
       },()=>{ if (!group.zoomable) onInspect?.(group.rows,false); });
     }
     for (const c of state.candidates || []) if (Array.isArray(c.coordinate) && c.coordinate.length === 2 && c.coordinate.every(Number.isFinite)) {
