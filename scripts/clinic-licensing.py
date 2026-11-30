@@ -10,8 +10,12 @@ import re
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-TYPES = {'한의원':'koreanClinic', '의원':'clinic', '치과의원':'dentalClinic'}
-FILES = {'seoul':'seoullicensing', 'seongnam':'gglicensing'}
+TYPES = {'한의원':'koreanClinic', '의원':'clinic'}
+HOSPITAL_TYPES = {'한방병원':'koreanHospital', '병원':'hospital', '종합병원':'hospital',
+                  '상급종합병원':'hospital', '정신병원':'hospital', '요양병원':'hospital',
+                  '요양병원(일반요양병원)':'hospital', '요양병원(노인병원)':'hospital',
+                  '요양병원(장애인의료재활시설)':'hospital'}
+FILES = {'seoul':'seoullicensing', 'seongnam':'gglicensing', 'seoulHospital':'seoulhospitals'}
 SOURCES = {
     'seoul':{'label':'서울특별시 의원 인허가 정보',
              'url':'https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do',
@@ -19,6 +23,9 @@ SOURCES = {
     'seongnam':{'label':'경기도 의원 현황(의원급)',
                 'url':'https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1',
                 'license':'상업적 이용·콘텐츠 변경 허용'},
+    'seoulHospital':{'label':'서울특별시 병원 인허가 정보',
+                     'url':'https://data.seoul.go.kr/dataList/OA-16479/S/1/datasetView.do',
+                     'license':'이용허락범위 제한 없음'},
 }
 ADDRESS_RE = {
     'seoul':re.compile(r'^서울(?:특별시|시)?\s+([^\s]+구)(?:\s|$)'),
@@ -88,29 +95,34 @@ def aggregate(folder,cutoffs):
     gu=json.loads((ROOT/'public'/'data'/'geo.json').read_text('utf8'))['gu']
     districts={}
     for source,cutoff in cutoffs.items():
+        hospitals = source == 'seoulHospital'
+        city = 'seoul' if hospitals else source
+        kinds = HOSPITAL_TYPES if hospitals else TYPES
+        kind_column = '업태구분명' if hospitals else '의료기관종별명'
         first_year=cutoff.year-2
         codes={v['n'].removeprefix('성남시').strip():k for k,v in gu.items()
-               if k.startswith('11') and source=='seoul' or source=='seongnam' and k in {'41131','41133','41135'}}
+               if k.startswith('11') and city=='seoul' or city=='seongnam' and k in {'41131','41133','41135'}}
         for code in codes.values():
-            districts[code]={'source':source,'years':{str(year):{kind:{'licensed':0,'closed':0} for kind in TYPES.values()}
-                for year in range(first_year,cutoff.year+1)}}
+            years=districts.setdefault(code,{'source':city,'years':{}})['years']
+            for year in range(first_year,cutoff.year+1):
+                years.setdefault(str(year),{}).update({kind:{'licensed':0,'closed':0} for kind in kinds.values()})
         seen_districts=set()
         stats=Counter()
         with (folder/FILES[source]).open(encoding='cp949',newline='') as f:
             reader=csv.DictReader(f)
-            if not {'인허가일자','사업장명','폐업일자','의료기관종별명','영업상태명'}<=set(reader.fieldnames or []):
+            if not {'인허가일자','사업장명','폐업일자',kind_column,'영업상태명'}<=set(reader.fieldnames or []):
                 raise ValueError(source+' 필수 열 누락')
-            for row in distinct_rows(reader,source,stats):
-                code=district(row,source,codes)
+            for row in distinct_rows(reader,city,stats):
+                code=district(row,city,codes)
                 if not code:stats['outsideOrUnmatched']+=1;continue
-                kind=TYPES.get((row['의료기관종별명'] or '').strip())
+                kind=kinds.get((row[kind_column] or '').strip())
                 if not kind:continue
                 seen_districts.add(code)
                 for year,field in events(row,kind,cutoff,first_year):
                     districts[code]['years'][year][kind][field]+=1
         if set(codes.values())!=seen_districts:raise ValueError('관할 지역 자료가 빠졌습니다: '+source)
         print(source,'districts',len(seen_districts),'diagnostics',dict(stats))
-    return {'version':1,'sources':{k:{**SOURCES[k],'asOf':v.isoformat(),'publicAllowed':True} for k,v in cutoffs.items()},
+    return {'version':2,'sources':{k:{**SOURCES[k],'asOf':v.isoformat(),'publicAllowed':True} for k,v in cutoffs.items()},
             'districts':districts}
 
 
@@ -119,9 +131,10 @@ if __name__=='__main__':
     parser.add_argument('--input',type=Path,default=ROOT/'work'/'clinic-context-input')
     parser.add_argument('--seoul-as-of',type=date.fromisoformat,required=True,help='포털 데이터 갱신일 YYYY-MM-DD')
     parser.add_argument('--seongnam-as-of',type=date.fromisoformat,required=True,help='경기도 포털의 공표 기준일 YYYY-MM-DD')
+    parser.add_argument('--seoul-hospital-as-of',type=date.fromisoformat,required=True,help='서울시 병원급 자료의 독립 갱신일 YYYY-MM-DD')
     parser.add_argument('--output',type=Path,default=ROOT/'public'/'data'/'clinic'/'licensing.json')
     args=parser.parse_args()
-    obj=aggregate(args.input,{'seoul':args.seoul_as_of,'seongnam':args.seongnam_as_of})
+    obj=aggregate(args.input,{'seoul':args.seoul_as_of,'seongnam':args.seongnam_as_of,'seoulHospital':args.seoul_hospital_as_of})
     args.output.parent.mkdir(parents=True,exist_ok=True)
     tmp=args.output.with_name('.licensing-'+uuid4().hex+'.tmp')
     try:

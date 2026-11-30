@@ -1,8 +1,17 @@
 import { clinicGroups, clinicRadiusRing } from './clinic-map.js';
+import { metroFeatures, visibleMetroStations } from './clinic-metro-map.js';
 
 const collection = features => ({type:'FeatureCollection',features});
 
-export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onPick,isWalkPicking,onWalkPoint,beforeSelect}) {
+function sameCandidatePins(previous = [], next = []) {
+  return previous.length === next.length && previous.every((pin,i) => {
+    const other = next[i];
+    return pin.id === other.id && pin.name === other.name &&
+      pin.coordinate?.[0] === other.coordinate?.[0] && pin.coordinate?.[1] === other.coordinate?.[1];
+  });
+}
+
+export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onStation,onPick,isWalkPicking,onWalkPoint,beforeSelect}) {
   let state = {}, markers = [], ringKey = '';
   function clearMarkers() {
     for (const marker of markers) marker.remove();
@@ -29,6 +38,7 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onP
       else activate();
     });
     markers.push(new Marker({element:button,anchor:style==='candidate' ? 'bottom' : 'center'}).setLngLat(point).addTo(map));
+    return button;
   }
   function rebuild() {
     clearMarkers();
@@ -37,6 +47,17 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onP
     const bounds = map.getBounds();
     const groups = clinicGroups(state.points,{width:container.clientWidth,height:container.clientHeight,
       bounds:[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()], near:map.getZoom() >= 16, project:p=>map.project(p)});
+    const stations=visibleMetroStations(state.transit?.stations,{width:container.clientWidth,height:container.clientHeight,project:p=>map.project(p)});
+    for (const s of stations) {
+      const button=marker(s.station.coordinate,'metro-dot',s.transfer?'●':'',s.label,()=>onStation?.(s.station),null);
+      button.style.setProperty('--metro-color',s.color);
+      if (s.showLabel) {
+        const name=document.createElement('span');
+        name.className='clinic-scene-metro-name' + (s.flip?' align-left':'');
+        name.textContent=s.name;
+        button.appendChild(name);
+      }
+    }
     for (const group of groups) {
       marker(group.coordinate,group.style,group.symbol,group.label,()=>{
         if (group.zoomable) map.easeTo({center:group.coordinate,zoom:Math.min(18,map.getZoom()+2),duration:200});
@@ -61,6 +82,15 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onP
     map.addLayer({id:'clinic-radius-fill',type:'fill',source:'clinic-radius',paint:{'fill-color':'#d99028','fill-opacity':.13}},'gtx-lines');
     map.addLayer({id:'clinic-radius-line',type:'line',source:'clinic-radius',paint:{'line-color':'#a65b08','line-width':2,'line-dasharray':[3,2]}},'gtx-lines');
   }
+  function setMetroLines(segments) {
+    const geo=metroFeatures(segments), id='clinic-metro-lines';
+    const source=map.getSource(id);
+    if (source) { source.setData(geo); return; }
+    if (!geo.features.length) return;
+    map.addSource(id,{type:'geojson',data:geo});
+    map.addLayer({id,type:'line',source:id,layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':['get','color'],'line-width':3,'line-opacity':.85}},'gtx-lines');
+  }
   const clearHover = ()=>{ if (state.active) onInspect?.([],false); };
   map.on('moveend',rebuild);
   map.on('movestart',clearHover);
@@ -68,9 +98,11 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onP
     get active() {return Boolean(state.active);},
     get picking() {return Boolean(state.active && state.picking);},
     setState(next) {
-      const changed = state.active !== next?.active || state.points !== next?.points || state.candidates !== next?.candidates ||
+      const metroChanged=state.transit?.segments!==next?.transit?.segments || state.active!==next?.active;
+      const changed = state.active !== next?.active || state.points !== next?.points || !sameCandidatePins(state.candidates,next?.candidates) || state.transit?.stations!==next?.transit?.stations ||
         state.activeCandidateId !== next?.activeCandidateId || state.radius !== next?.radius;
       state = next || {};
+      if (metroChanged) setMetroLines(state.active ? state.transit?.segments : null);
       if (changed) {setRadius();rebuild();}
     },
     destroy() {map.off('moveend',rebuild);map.off('movestart',clearHover);clearMarkers();},

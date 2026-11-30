@@ -1,4 +1,10 @@
-export const CLINIC_KINDS = Object.freeze({koreanClinic:'한의원', clinic:'의원', dentalClinic:'치과의원', hospital:'병원', koreanHospital:'한방병원', pharmacy:'약국', other:'기타 의료기관'});
+export const CLINIC_KINDS = Object.freeze({koreanClinic:'한의원', clinic:'의원', koreanHospital:'한방병원', hospital:'양방병원'});
+// Keep original category IDs for existing notebooks and labels for nearby pharmacies.
+export const FACILITY_LABELS = Object.freeze({...CLINIC_KINDS, pharmacy:'약국', dentalClinic:'치과의원', other:'기타 의료기관'});
+export function isFieldFacility(row) {
+  return Boolean(row && (row.kind==='pharmacy' || Object.hasOwn(CLINIC_KINDS,row.kind)) &&
+    row.typeLabel!=='치과병원' && row.typeLabel!=='치과의원');
+}
 export const NOTEBOOK_KEY = 'buja.clinic.fieldbook.v1';
 export const STATUS = ['미확인','확인','문제 있음','해당 없음'];
 export const CHECKS = [
@@ -31,7 +37,7 @@ export function checkedNotebook(value) {
     used.add(row.id);
     const out=makeCandidate(row.id,row.coordinate,str(row.name,70),str(row.district,5));
     out.notes=str(row.notes,3000); out.visited=str(row.visited,16);
-    out.department=Object.hasOwn(CLINIC_KINDS,row.department) ? row.department : 'koreanClinic';
+    out.department=Object.hasOwn(FACILITY_LABELS,row.department) ? row.department : 'koreanClinic';
     out.herbs=row.herbs===true;
     for (const [, , items] of CHECKS) for (const [key] of items) {
       const v=row.checks?.[key];

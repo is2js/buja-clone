@@ -97,7 +97,7 @@ Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), O
         this.refreshDongApartments();
         if(this.clinicActive) {
           if(this.tab!=='map' || this.mapDataMode!=='real') {this.clinicPicking='';}
-          if(this.mapDataMode!=='real') this.clinicActive=false;
+          if(this.mapDataMode!=='real') this.toggleClinic();
           this.scheduleClinicView();
         }
       });
@@ -118,7 +118,7 @@ Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), O
     } catch (error) {
       console.error(error);
       this.error = '데이터를 불러오지 못했어요. 개발 서버 또는 정적 서버에서 다시 실행해 주세요.';
-    } finally { this.loading = false; await this.$nextTick(); this.setupMapUI(); }
+    } finally { this.loading = false; await this.$nextTick(); this.setupMapUI(); if(!this.error && location.hash==='#clinic' && !this.clinicActive)this.toggleClinic(); }
   },
   destroy() { this.clinicDestroy(); this.destroyDongBuildings(); this.destroyMapUI(); sceneRevision++; scene3d?.destroy(); scene3d=null; hillshade?.clear(); clearTimeout(terrainTimer); },
   async detectVWorld() {
@@ -174,6 +174,7 @@ Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), O
         onApartmentGroupSelect: items => { this.selectedApartmentGroup = items; },
         onClinicInspect:(rows,pinned)=>this.clinicViewFacilities(rows,pinned),
         onClinicCandidate:id=>this.clinicSelectCandidate(id),
+        onClinicStation:station=>this.clinicOpenStation(station),
         onClinicPick:(point,label)=>this.clinicPickPoint(point,label),
         onBuildingsStatus: status => { if (revision === sceneRevision) this.buildingStatus = status; },
         onBaseMapStatus: status => { if (revision === sceneRevision && status.provider === 'osm') { this.mapBaseProvider = 'osm'; this.mapBaseError = status.message || ''; this.renderMap(); } },

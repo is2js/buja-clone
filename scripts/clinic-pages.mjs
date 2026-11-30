@@ -18,12 +18,13 @@ const parkingUrl = 'https://data.seoul.go.kr/dataList/OA-13122/S/1/datasetView.d
 const gyeonggiParkingUrl = 'https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=JHB0Z0DW2XWE342WQLR312739290&infSeq=1';
 const licensingSources = {
   seoul:'https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do',
+  seoulHospital:'https://data.seoul.go.kr/dataList/OA-16479/S/1/datasetView.do',
   seongnam:'https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1',
 };
 // Public source approval is tied to the reviewed provider, including its URL.
 // A local metadata flag alone cannot introduce a new permitted source.
 const approvedContext = new Set(['bus','metro','seoulFlow','gyeonggiFlow']);
-const facilityKinds = ['koreanClinic','koreanHospital','clinic','hospital','dentalClinic','pharmacy','other'];
+const facilityKinds = ['koreanClinic','koreanHospital','clinic','hospital','pharmacy'];
 const reserved = new Set(['__proto__','constructor','prototype']);
 const own = (obj,key)=>Object.hasOwn(obj,key);
 const object = v=>v && typeof v==='object' && !Array.isArray(v);
@@ -91,7 +92,8 @@ function checkCoreFile(data,entry,manifest) {
   for(const v of data){
     fields(v,['id','name','kind','typeLabel','coordinate','address','departments','legalCode','adminCode'],'의료기관 공개 필드');
     assert(/^[a-f\d]{20}$/.test(v.id) && textValue(v.name) && textValue(v.address) && textValue(v.typeLabel) && facilityKinds.includes(v.kind) &&
-      stringArray(v.departments) && [v.legalCode,v.adminCode].every(code=>code==null || /^\d{10}$/.test(code)) &&
+      !['치과의원','치과병원'].includes(v.typeLabel) && stringArray(v.departments) &&
+      [v.legalCode,v.adminCode].every(code=>code==null || /^\d{10}$/.test(code)) &&
       (entry.kind==='unlocated' ? v.coordinate===null : coord(v.coordinate)),'의료기관 기본정보');
   }
 }
@@ -156,7 +158,7 @@ export function publicClinicContext(data,parking=null) {
 
 function checkLicensing(data){
   fields(data,['version','sources','districts'],'의원 인허가 집계');
-  assert(data.version===1 && object(data.districts),'의원 인허가 버전');
+  assert(data.version===2 && object(data.districts),'인허가 버전');
   fields(data.sources,Object.keys(licensingSources),'의원 인허가 출처');
   for(const key of Object.keys(licensingSources)){
     const s=data.sources[key];
@@ -169,7 +171,9 @@ function checkLicensing(data){
     assert(provider && district.source===provider && object(district.years),'인허가 관할 코드');
     for(const [year,counts] of Object.entries(district.years)){
       assert(/^20\d{2}$/.test(year),'인허가 연도');
-      fields(counts,['clinic','dentalClinic','koreanClinic'],'인허가 종별');
+      const kinds=provider==='seoul' ? ['clinic','koreanClinic','hospital','koreanHospital'] : ['clinic','koreanClinic'];
+      fields(counts,kinds,'인허가 종별');
+      assert(kinds.every(kind=>own(counts,kind)),'인허가 종별 누락');
       for(const count of Object.values(counts)){
         fields(count,['licensed','closed'],'인허가 변동');
         assert(integer(count.licensed) && integer(count.closed),'인허가 건수');

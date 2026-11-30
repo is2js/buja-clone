@@ -1,3 +1,6 @@
+import { CLINIC_KINDS, isFieldFacility } from './clinic-notebook.js';
+import { metroSvg, metroStationName, metroColor } from './clinic-metro-map.js';
+
 // Both renderers use the same point grid and geographic radius. The grid only
 // reduces the number of drawn symbols. Analytics always use the original rows.
 const radians = Math.PI / 180;
@@ -7,10 +10,40 @@ const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':
 const indexCache = new WeakMap();
 const tile = n => Math.floor(n * 40);
 const tileKey = (x,y) => x + ':' + y;
-const kinds = {
-  koreanClinic:['한의원','한','herbal'], koreanHospital:['한방병원','병','medical'],
-  clinic:['의원','＋','medical'], dentalClinic:['치과의원','치','medical'],
-  hospital:['병원','병','medical'], pharmacy:['약국','약','pharmacy'], other:['의료기관','＋','medical'],
+const clinicMarkers = Object.freeze({
+  clinic:       {symbol:'의',   style:'clinic'},
+  koreanClinic: {symbol:'한',   style:'korean-clinic'},
+  koreanHospital:{symbol:'한방', style:'korean-hospital'},
+  hospital:     {symbol:'양방', style:'hospital'},
+  pharmacy:     {symbol:'약',   style:'pharmacy'}
+});
+
+export function clinicDirectionsUrl(row) {
+  if (!validPoint(row?.coordinate) || !row.name) return '';
+  const [lng,lat] = row.coordinate;
+  return 'https://map.kakao.com/link/to/' + encodeURIComponent(row.name) + ',' + lat + ',' + lng;
+}
+
+async function clinicCopyText(value,label) {
+  if (!value) return '';
+  try {
+    await navigator.clipboard.writeText(value);
+    return label+' 복사됨';
+  } catch {
+    return label+' 선택 후 복사해 주세요.';
+  }
+}
+
+export const clinicMapTools = {
+  clinicMarkers, clinicDirectionsUrl, clinicCopyText, metroStationName, metroColor,
+  clinicStationCard:null,
+  clinicOpenStation(station) {
+    this.clinicDismiss();
+    this.closeDongBuilding?.();
+    this.selectedGtx=null; this.selectedApartment=null; this.selectedApartmentGroup=null;
+    this.clinicStationCard=station;
+  },
+  clinicCloseStation(){this.clinicStationCard=null;}
 };
 
 export function clinicRadiusRing(point, radius) {
@@ -51,7 +84,7 @@ function viewportRecords(points, [west,south,east,north]) {
 export function clinicGroups(points, {width,height,bounds,project,near=false}) {
   const cells = new Map(), size = near ? 27 : 54;
   for (const row of viewportRecords(points,bounds)) {
-    if (!validPoint(row.coordinate)) continue;
+    if (!isFieldFacility(row) || !validPoint(row.coordinate)) continue;
     const p = project(row.coordinate);
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 0 || p.y < 0 || p.x > width || p.y > height) continue;
     const key = tileKey(Math.floor(p.x/size),Math.floor(p.y/size));
@@ -61,11 +94,13 @@ export function clinicGroups(points, {width,height,bounds,project,near=false}) {
     cell.rows.push(row); cell.sum[0] += row.coordinate[0]; cell.sum[1] += row.coordinate[1];
   }
   return [...cells.values()].map(({rows,sum,same})=>{
-    const count = rows.length, [kind,symbol,style] = kinds[rows[0].kind] || kinds.other;
+    const count = rows.length, type = rows[0].kind;
+    const {symbol,style} = clinicMarkers[type];
+    const kind = type === 'pharmacy' ? '약국' : CLINIC_KINDS[type];
     const mixed = count > 1 && rows.some(row=>row.kind !== rows[0].kind);
     const zoomable = count > 1 && !same && !near;
     const label = count === 1 ? rows[0].name + ' · ' + kind :
-      (same ? '같은 좌표 ' : '주변 ') + (mixed ? '의료기관·약국 ' : kind + ' ') + count + '곳' + (zoomable ? ' · 확대' : ' · 목록 보기');
+      (same ? '같은 좌표 ' : '주변 ') + (mixed ? '기관 ' : kind + ' ') + count + '곳' + (zoomable ? ' · 확대' : ' · 목록 보기');
     return {rows,coordinate:same ? rows[0].coordinate : sum.map(n=>n/count),zoomable,label,
       style:mixed ? 'cluster' : style, symbol:count === 1 ? symbol : count > 99 ? '99+' : String(count)};
   });
@@ -74,11 +109,12 @@ export function clinicGroups(points, {width,height,bounds,project,near=false}) {
 function svgSymbol(coordinate, {attribute,style,symbol,label,selected=false}, view, project) {
   const [x,y] = project(...coordinate), scale = view.w / view.pixelWidth;
   const candidate = style === 'candidate';
-  const shape = candidate ? '<path class="clinic-glyph" d="M0 0Q-12 -13 -12 -20a12 12 0 1 1 24 0Q12 -13 0 0Z"/>' :
-    style === 'pharmacy' ? '<rect class="clinic-glyph" x="-10" y="-10" width="20" height="20" rx="4"/>' :
-    '<circle class="clinic-glyph" r="11"/>';
+  let shape = '<circle class="clinic-glyph" r="11"/>';
+  if (candidate) shape = '<path class="clinic-glyph" d="M0 0Q-12 -13 -12 -20a12 12 0 1 1 24 0Q12 -13 0 0Z"/>';
+  else if (style === 'pharmacy') shape = '<rect class="clinic-glyph" x="-10" y="-10" width="20" height="20" rx="4"/>';
+  else if (style.endsWith('hospital')) shape = '<rect class="clinic-glyph" x="-13" y="-10" width="26" height="20" rx="6"/>';
   return '<g class="clinic-map-symbol clinic-'+style+(selected?' is-selected':'')+'" '+attribute+' role="button" tabindex="0" aria-label="'+escape(label)+'" transform="translate('+x+' '+y+') scale('+scale+')">' +
-    '<title>'+escape(label)+'</title><circle class="clinic-hit-area" cy="'+(candidate ? -18 : 0)+'" r="14"/>'+shape+
+    '<title>'+escape(label)+'</title><circle class="clinic-hit-area" cy="'+(candidate ? -18 : 0)+'" r="17"/>'+shape+
     '<text aria-hidden="true" y="'+(candidate ? -19 : 0)+'">'+escape(symbol)+'</text></g>';
 }
 
@@ -95,7 +131,8 @@ export function clinicSvg(state, view, projection) {
   const markup = ring.length ? '<polygon class="clinic-radius" pointer-events="none" points="'+ring.map(p=>projection.toXY(...p).join(',')).join(' ')+'"/>' : '';
   const facilities = groups.map((g,i)=>svgSymbol(g.coordinate,{...g,attribute:'data-clinic-group="'+i+'"'},view,projection.toXY));
   const candidates = pins.map(c=>svgSymbol(c.coordinate,{style:'candidate',symbol:c.id,label:'후보 '+c.id+' · '+c.name,selected:c.id===state.activeCandidateId,attribute:'data-clinic-candidate="'+escape(c.id)+'"'},view,projection.toXY));
-  return {markup:markup + facilities.join('') + candidates.join(''),groups};
+  const subway=metroSvg(state.transit,view,projection);
+  return {markup:markup + subway.routes + facilities.join('') + subway.stops + candidates.join(''),groups};
 }
 
 export function clinicEventPoint(event, view, projection) {

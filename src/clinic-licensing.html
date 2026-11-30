@@ -10,8 +10,11 @@
       </p></template></div>
       <p class="clinic-muted">주소가 해당 구로 확인된 신고 기록입니다. 한 기관의 인허가와 폐업이 각각 집계될 수 있습니다.</p>
     </div></template>
-    <p x-show="!licensingYears(selectedGu,clinicKind).length">선택한 업종의 구 단위 자료가 없습니다. 의원·한의원·치과의원 기록을 제공합니다.</p>
-    <template x-if="licensingSource(selectedGu)"><small><a :href="licensingSource(selectedGu).url" target="_blank" rel="noopener noreferrer" x-text="licensingSource(selectedGu).label"></a>
-      <span x-text="' · '+licensingSource(selectedGu).asOf+' 기준'"></span></small></template>
+    <template x-if="!licensingYears(selectedGu,clinicKind).length"><div>
+      <p>선택한 구의 이 종별 인허가 집계는 아직 없습니다.</p>
+      <a x-show="String(selectedGu).startsWith('4113') && ['hospital','koreanHospital'].includes(clinicKind)" href="https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=6T98794V0223GQQ9O1P42484027&amp;infSeq=1" target="_blank" rel="noopener noreferrer">경기데이터드림 병원급 자료 확인 ↗</a>
+    </div></template>
+    <template x-if="licensingSource(selectedGu,clinicKind)"><small><a :href="licensingSource(selectedGu,clinicKind).url" target="_blank" rel="noopener noreferrer" x-text="licensingSource(selectedGu,clinicKind).label"></a>
+      <span x-text="' · '+licensingSource(selectedGu,clinicKind).asOf+' 원천 기준'"></span></small></template>
   </div></template>
 </details>

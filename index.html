@@ -19,6 +19,14 @@
     <div class="loading" x-show="loading">지도를 준비하고 있어요.</div>
     <div class="loading error" x-show="error" x-text="error"></div>
     <section x-show="!loading && !error && tab === 'map'" class="page-stack map-page" :class="{'map-expanded':mapExpanded}" x-ref="mapPage" :role="mapExpanded ? 'dialog' : null" :aria-modal="mapExpanded ? 'true' : null" aria-label="지도">
+      <div class="clinic-entry" x-show="!mapExpanded">
+        <div class="clinic-entry-heading"><div><small>서울 · 성남</small><b>의사·한의사 개업 임장</b></div><button type="button" :aria-pressed="clinicActive" @click="toggleClinic()" x-text="clinicActive?'임장 닫기':'개업 임장 시작'"></button></div>
+        <div class="clinic-dong-search" x-show="clinicActive">
+          <label><span class="sr-only">임장할 동네 검색</span><input type="search" placeholder="임장할 동네 검색 · 예) 구미동" x-model.debounce.120ms="clinicSearch" @keydown.escape="clinicSearch=''" @keydown.enter.prevent="if(clinicSearchResults.length===1)clinicChooseDong(clinicSearchResults[0])"></label>
+          <div class="clinic-search-results" x-show="clinicSearch.trim()"><template x-for="r in clinicSearchResults" :key="r.code"><button type="button" @click="clinicChooseDong(r)" x-text="r.full"></button></template><p x-show="!clinicSearchResults.length" x-text="'서울·성남 '+(boundaryMode==='legal'?'법정동':'행정동')+'에서 찾을 수 없습니다.'"></p></div>
+          <button class="clinic-resume" type="button" x-show="clinicCurrent" @click="clinicResumeVisit()" x-text="'후보 '+(clinicCurrent?.id || '')+' · 현장 기록 이어쓰기'"></button>
+        </div>
+      </div>
       <details class="map-region-picker" :open="!mapExpanded" x-effect="regionNavigation = describeMapNavigation()">
         <summary><b x-text="regionNavigation.trail"></b><span>지역 선택⌄</span></summary>
         <div class="map-region-options">
@@ -49,8 +57,8 @@
       </div>
         </div>
       </details>
-      <div class="sample-banner"><span class="sample-dot"></span><div><b x-text="isPublicPreview ? '전국 지도·3D 건물 공개 시연' : '공개 실거래 자료 기준'"></b><small x-text="freshness"></small></div><span class="sample-label" x-text="isPublicPreview ? '지도 데모' : '공개 자료'"></span></div>
-      <div class="brief" x-show="!isPublicPreview">
+      <div class="sample-banner" x-show="!clinicActive"><span class="sample-dot"></span><div><b x-text="isPublicPreview ? '전국 지도·3D 건물 공개 시연' : '공개 실거래 자료 기준'"></b><small x-text="freshness"></small></div><span class="sample-label" x-text="isPublicPreview ? '지도 데모' : '공개 자료'"></span></div>
+      <div class="brief" x-show="!isPublicPreview && !clinicActive">
         <template x-for="card in summaryCards" :key="card.label"><button type="button" @click="openRegion(card.region?.code)" :disabled="!card.region"><small x-text="card.label"></small><b x-text="card.region?.name || '–'"></b><em :class="{'up-text':card.up}" x-text="card.value"></em></button></template>
       </div>
       <div class="map-card">
@@ -72,7 +80,7 @@
           <p class="map-layer-hint" x-show="mapDisplay === '2d' && mapDataMode === 'real' && !selectedDong">읍·면·동을 선택하면 그 안의 건물 외곽을 볼 수 있어요.</p>
           <details class="map-extra-settings"><summary>추가 설정 · 지역 바로가기</summary><div><label>지도 자료 <select class="map-data-mode" aria-label="지도 자료 선택" x-model="mapDataMode" @change="changeMapDataMode()"><option value="real">실제 자료</option><option value="sample">가상 예시</option></select></label><div class="map-city-shortcuts" x-show="mapDataMode === 'real'"><button type="button" class="sample-focus-button" @click="showRealBuildingArea('seoul')">서울 3D 건물 보기</button><button type="button" class="sample-focus-button" @click="showRealBuildingArea('seongnam')">성남 3D 건물 보기</button><button type="button" class="sample-focus-button" @click="showRealBuildingArea('busan')">부산 3D 건물 보기</button></div><button type="button" class="sample-focus-button" x-show="mapDataMode === 'sample' && (data.apartments || []).some(item => item.sample && item.area === area)" @click="showSampleArea()">예시 단지 보기</button></div></details>
         </div>
-        <div class="map-action-row"><button type="button" class="clinic-toggle" :aria-pressed="clinicActive" @click="toggleClinic()">개업 임장</button><button type="button" class="map-walk-button" :class="{active:walkActive}" :aria-pressed="walkActive" @click="toggleWalk()">보행 경사</button><span x-show="mapDisplay === '3d'">드래그 이동 · 오른쪽 드래그 회전</span><span x-show="mapDisplay === '2d'">드래그 이동 · 두 손가락 확대</span></div>
+        <div class="map-action-row"><button type="button" class="clinic-toggle" x-show="mapExpanded" :aria-pressed="clinicActive" @click="toggleClinic()">개업 임장</button><button type="button" class="map-walk-button" :class="{active:walkActive}" :aria-pressed="walkActive" @click="toggleWalk()">보행 경사</button><span x-show="mapDisplay === '3d'">드래그 이동 · 오른쪽 드래그 회전</span><span x-show="mapDisplay === '2d'">드래그 이동 · 두 손가락 확대</span></div>
         <div class="focus-bar map-selection-bar" aria-label="선택 지역 탐색">
           <div class="map-selection-heading">
             <button type="button" class="map-parent-button" x-show="regionNavigation.parentName" @click="goToMapParent($event.currentTarget)" :aria-label="`${regionNavigation.parentName} 전체로 돌아가기`" :title="`${regionNavigation.parentName} 전체로 돌아가기`"><span aria-hidden="true">‹</span></button>
@@ -122,17 +130,58 @@
         </div>
         <div class="clinic-strip" x-show="clinicActive" x-cloak>
           <div><b>개업 임장</b><span x-text="clinicPicking ? '후보지를 지도에서 선택하세요' : (clinicPilot ? regionNavigation.trail : '서울 · 성남 시범 지역')"></span></div>
+          <div class="clinic-kind-switch" role="group" aria-label="개업 관심 종별">
+            <template x-for="(name,id) in clinicKinds" :key="id">
+              <button type="button" :class="'clinic-'+clinicMarkers[id].style" :aria-pressed="clinicKind===id" @click="clinicSetKind(id)"><i aria-hidden="true" x-text="clinicMarkers[id].symbol"></i><span x-text="name"></span></button>
+            </template>
+          </div>
           <small class="clinic-strip-summary" x-show="clinicDong && clinicStats" x-text="[clinicStats?.facilities ? '등록 '+clinicKinds[clinicKind]+' '+(clinicStats.facilities[clinicKind]||0)+'곳' : '',clinicStats?.population ? '동 전체 주민 '+clinicStats.population.total.toLocaleString()+'명' : ''].filter(Boolean).join(' · ')"></small>
+          <div class="clinic-transit-controls" role="group" aria-label="교통 지도 레이어">
+            <button type="button" :aria-pressed="clinicShowMetro" @click="clinicToggleMetro()">지하철 <b x-text="clinicShowMetro?'켜짐':'꺼짐'"></b></button>
+            <button type="button" :aria-pressed="mapGtx" @click="toggleGtx()">GTX <b x-text="mapGtx?'켜짐':'꺼짐'"></b></button>
+            <label x-show="clinicPilot && clinicShowMetro && clinicMetroState==='ready'" class="clinic-line-select"><span class="sr-only">표시할 지하철 노선</span><select :value="clinicMetroLine" @change="clinicSetMetroLine($event.target.value)"><option value="">모든 지하철 노선</option><template x-for="line in clinicMetroLines" :key="line.id"><option :value="line.id" x-text="line.name"></option></template></select></label>
+            <small x-show="clinicPilot && clinicShowMetro && clinicMetro?.schematic">역 간 직선 개략도</small>
+            <small x-show="clinicShowMetro && clinicMetroState==='loading'" role="status">역 자료 확인 중</small>
+            <button type="button" x-show="clinicShowMetro && clinicMetroState==='error'" @click="clinicLoadMetro()">역 자료 다시 조회</button>
+          </div>
           <div class="clinic-strip-tools"><button type="button" @click="clinicBeginPick()" x-show="!clinicPicking">+ 후보지 찍기</button><button type="button" @click="clinicPickCenter()" x-show="clinicPicking">지도 중심에 지정</button><button type="button" @click="clinicCancelPick()" x-show="clinicPicking">취소</button><button type="button" @click="clinicOpenPanel(clinicCurrent?'비교':'동네')" x-text="clinicCurrent?'후보 비교 ↓':'동네 요약 ↓'"></button></div>
           <small x-show="clinicPicking || clinicViewNotice" x-text="clinicPicking ? '건물 외곽 또는 원하는 출입구 위치를 누르세요.' : clinicViewNotice"></small>
-          <p class="clinic-map-legend"><span><i>한</i> 한의원</span><span><i>✚</i> 병·의원</span><span><i>약</i> 약국</span><span><i>A</i> 후보지</span></p>
+          <div class="clinic-map-key">
+            <button type="button" class="clinic-pharmacy" :aria-pressed="clinicShowPharmacies" @click="clinicTogglePharmacies()"><i aria-hidden="true">약</i>약국 함께 보기</button>
+            <span x-show="clinicCandidates.length"><i class="clinic-candidate" aria-hidden="true">A</i> 후보지</span>
+            <span x-show="clinicMapRows.length && !clinicPicking">숫자 마커를 누르면 확대·목록 보기</span>
+          </div>
         </div>
         <div class="map-wrap" id="mapWrap">
+          <template x-if="clinicActive && clinicShowMetro && clinicStationCard">
+            <aside class="clinic-point-card clinic-visit-card clinic-station-card" aria-label="선택한 지하철역" tabindex="-1" x-init="$nextTick(()=>$el.focus({preventScroll:true}))" @keydown.escape.stop.prevent="clinicCloseStation()">
+              <div class="clinic-visit-head"><strong x-text="metroStationName(clinicStationCard)"></strong><button type="button" @click="clinicCloseStation()" aria-label="지하철역 카드 닫기">×</button></div>
+              <div class="clinic-station-lines"><template x-for="line in clinicStationCard.lines" :key="line.id"><span><i :style="{backgroundColor:metroColor(line.color)}"></i><b x-text="line.name"></b></span></template></div>
+              <p x-show="clinicDistance(clinicStationCard)" x-text="clinicDistance(clinicStationCard)"></p>
+              <small>역사 대표 위치 <span x-show="clinicMetro?.source?.checkedAt" x-text="'· 자료 확인 '+clinicMetro?.source?.checkedAt"></span></small>
+              <a class="clinic-station-route" :href="clinicDirectionsUrl(clinicStationCard)" target="_blank" rel="noopener noreferrer">카카오맵 길찾기 ↗</a>
+              <a class="clinic-station-route" x-show="clinicMetro?.source?.url" :href="clinicMetro?.source?.url" target="_blank" rel="noopener noreferrer">역 자료 출처 ↗</a>
+            </aside>
+          </template>
           <template x-if="clinicActive && clinicCard?.length">
-            <aside class="clinic-point-card" :class="{'is-hover':!clinicPinned}" aria-label="의료기관 정보">
-              <div><small x-text="clinicCard.length>1 ? '같은 위치·묶음 '+clinicCard.length+'곳' : '의료기관 · 약국'"></small><button type="button" x-show="clinicPinned" @click="clinicDismiss()" aria-label="의료기관 카드 닫기">×</button></div>
-              <template x-for="item in clinicCard" :key="item.id"><section><strong x-text="item.name"></strong><span x-text="[clinicKinds[item.kind],clinicDistance(item)].filter(Boolean).join(' · ')"></span><small x-text="item.address"></small></section></template>
-              <small x-text="'심평원 등록 기준 '+(clinicSources.facilities?.asOf || '확인 중')"></small>
+            <aside class="clinic-point-card clinic-visit-card" :class="{'is-hover':!clinicPinned}" aria-label="의료기관 정보" tabindex="-1"
+                   x-effect="if (clinicPinned) $nextTick(()=>$el.focus({preventScroll:true}))" @keydown.escape.stop.prevent="clinicDismiss()">
+              <div class="clinic-visit-head"><small x-text="clinicCard.length>1 ? '묶음 위치 · '+clinicCard.length+'곳' : '등록 기관'"></small><button type="button" x-show="clinicPinned" @click="clinicDismiss()" aria-label="의료기관 카드 닫기">×</button></div>
+              <template x-for="item in (clinicPinned ? clinicCard : clinicCard.slice(0,2))" :key="item.id">
+                <section class="clinic-visit-place" :class="'clinic-'+clinicMarkers[item.kind].style" x-data="{copyMessage:''}">
+                  <div class="clinic-place-title"><i aria-hidden="true" x-text="clinicMarkers[item.kind].symbol"></i><strong x-text="item.name"></strong></div>
+                  <small x-text="[item.kind==='pharmacy' ? '약국' : clinicKinds[item.kind], item.kind==='hospital' ? item.typeLabel : '', clinicDistance(item)].filter(Boolean).join(' · ')"></small>
+                  <p class="clinic-place-address" x-text="item.address || '주소 자료 없음'"></p>
+                  <div class="clinic-place-actions" x-show="clinicPinned">
+                    <a x-show="clinicDirectionsUrl(item)" :href="clinicDirectionsUrl(item)" target="_blank" rel="noopener noreferrer" :aria-label="item.name+' 카카오맵 길찾기 (새 창)'">카카오맵 길찾기 ↗</a>
+                    <button type="button" x-show="item.address" @click="copyMessage=await clinicCopyText(item.address,'주소')">주소 복사</button>
+                    <button type="button" @click="copyMessage=await clinicCopyText(item.name,'기관명')">기관명 복사</button>
+                  </div>
+                  <small x-show="copyMessage && clinicPinned" x-text="copyMessage" role="status"></small>
+                </section>
+              </template>
+              <small x-show="!clinicPinned">마커를 누르면 주소 복사와 길찾기</small>
+              <div class="clinic-visit-source" x-show="clinicPinned"><small x-text="'심평원 등록 기준 '+(clinicSources.facilities?.asOf || '확인 중')"></small><a :href="clinicVerifyUrl" target="_blank" rel="noopener noreferrer">심평원에서 운영 정보 확인 ↗</a></div>
             </aside>
           </template>
           <template x-if="selectedDong && mapDisplay === '2d' && mapDataMode === 'real' && dongBuildingInfo">

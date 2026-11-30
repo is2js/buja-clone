@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {checkedNotebook,makeCandidate,outstanding,visibleChecks} from '../src/clinic-notebook.js';
+import {CLINIC_KINDS,checkedNotebook,makeCandidate,outstanding,visibleChecks} from '../src/clinic-notebook.js';
 import {createClinicController} from '../src/clinic-ui.js';
 
 const sample = (id='A') => makeCandidate(id,[127.116,37.348],'구미동 후보','41135');
 const notebook = (candidates=[sample()]) => ({version:1,candidates,radius:500});
 const asFile = body => ({value:'selected',files:[{size:Buffer.byteLength(body),text:async()=>body}]});
+
+test('four opening types are selectable and previous candidate types round-trip without relabelling', () => {
+  assert.deepEqual(CLINIC_KINDS,{koreanClinic:'한의원',clinic:'의원',koreanHospital:'한방병원',hospital:'양방병원'});
+  for (const department of ['dentalClinic','other','pharmacy']) {
+    const previous={...sample(),department,notes:'기존 계약 상담',costs:{rent:175}};
+    assert.deepEqual(checkedNotebook(notebook([previous])).candidates[0],previous);
+  }
+});
 
 test('export produces the versioned private JSON backup with every candidate and the shared radius', async t => {
   const app=createClinicController();

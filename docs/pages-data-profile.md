@@ -28,7 +28,9 @@
 
 공개 빌드는 같은 선별 규칙을 다시 적용한다. 버스·도시철도는 위치를, 서울·경기 시간대별 인구는 제공기관의 시간 구간별 통계를 제공한다. [전국 버스정류장](https://www.data.go.kr/data/15067528/fileData.do) · [도시철도 역사](https://www.data.go.kr/data/15013205/standard.do) · [서울 길단위인구](https://data.seoul.go.kr/dataList/OA-22178/S/1/datasetView.do) · [경기 유동인구](https://www.data.go.kr/data/15151641/fileData.do)
 
-`licensing.json`은 서울 25개 구와 성남 3개 구의 의원·치과의원·한의원 개설 인허가 및 폐업 건수를 담는다. 2024~2026년을 구·연도·종별로 묶었으며, 2026년은 각 원천의 기준일까지만 포함한다. 공개판은 두 공식 자료의 출처와 이용 조건을 표시한다. 지역별 건수만 허용하는 빌드 검사를 통과해야 게시할 수 있다. [서울특별시 의원 인허가](https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do) · [경기도 의원 현황](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1)
+`licensing.json`은 서울 25개 구의 의원·한의원·한방병원·양방병원과 성남 3개 구의 의원·한의원 인허가 및 폐업 건수를 제공한다. 2024~2026년을 구·연도·종별로 묶으며, 2026년은 지역별 원천 기준일까지 표시한다. [자료별 출처와 재집계 방법](clinic-licensing.md)
+
+`clinic-metro.json`은 수도권 역 대표점, 운행 노선, 확인된 역 순서를 담는다. 임장 지도에서는 인접 역을 직선으로 연결하며 실제 선로 형상·출구 위치·실시간 운행은 별도로 확인한다. [역사·노선 자료와 가공 기준](clinic-metro.md)
 
 주차장은 공개판과 로컬판의 원천이 다르다. 로컬판의 전국 통합 파일은 기관별 재배포 조건을 확인 중이다. 공개판은 서울시 공영주차장과 경기데이터드림이 제공한 성남시 주차장 중 공식 구분이 공영인 곳을 사용한다. 서울은 이용허락범위 제한 없음, 경기는 상업적 이용과 콘텐츠 변경 허용 조건이다. 지점의 주차 면수·요금·운영시간은 각 원천에 수록된 범위에서 제공한다. 방문 시점의 빈자리 수까지 알 수는 없다. [서울시 공영주차장 안내](https://data.seoul.go.kr/dataList/OA-13122/S/1/datasetView.do) · [경기 주차장 정보 현황](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=JHB0Z0DW2XWE342WQLR312739290&infSeq=1)
 

@@ -6,7 +6,7 @@ import { clinicPages } from './clinic-pages.mjs';
 
 export const PUBLIC_PROFILE = 'github-pages-public-v1';
 export const WITHHELD_TRANSACTIONS = ['data/real/transactions.json','data/real/transactions-other.json'];
-const FILES = ['index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
+const FILES = ['index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
 const DIRECTORIES = ['assets','data/buildings','data/walking','data/real/apartments'];
 const METRIC_FIELDS = new Set(['price','score','transactions','jeonse','change1','change3','change6','monthlyCounts','commercialByRegion','deals','series','history','rentMedian','monthlyRentMedian']);
 
@@ -101,7 +101,8 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
   for (const name of ['build-osm-buildings.py','build-walking-graph.py','building_publish.py']) await fs.copyFile(path.join(projectRoot,'scripts',name),path.join(stage,'data/processing',name));
   const profile={profile:PUBLIC_PROFILE,generatedBy:'scripts/prepare-pages.mjs',generatedAt:new Date().toISOString(),publicProfile:true,transactionsWithheld:true,withheldFiles:WITHHELD_TRANSACTIONS,reason:transactionPlaceholder().notice,localDataChanged:false,vworldCredentialsIncluded:false};
   await fs.writeFile(path.join(stage,'release-profile.json'),JSON.stringify(profile,null,2)+'\n');
-  const clinicCredits=clinic.sourceFiles.map(s=>`- [${s.label}](${s.url}) · ${s.license} · 자료 기준 ${s.asOf || '미상'}`).join('\n');
+  const railCredits='- 국가철도공단 [도시철도 역사](https://www.data.go.kr/data/15013205/standard.do) 및 [노선 순서](https://www.data.go.kr/data/15013203/standard.do) · 이용허락범위 제한 없음. 서울특별시 [역사 좌표 자료](https://www.data.go.kr/data/15171250/fileData.do) · 공공누리 제1유형. 서울특별시 [수도권 노선도](https://english.seoul.go.kr/wp-content/uploads/2025/09/route-map.pdf)와 대조한 역 간 직선 개략도입니다.';
+  const clinicCredits=[railCredits,...clinic.sourceFiles.map(s=>`- [${s.label}](${s.url}) · ${s.license} · 자료 기준 ${s.asOf || '미상'}`)].join('\n');
   await fs.writeFile(path.join(stage,'DATA-LICENSES.md'),LICENSE_NOTICE+'\n## 서울·성남 개업 임장\n\n기관 기본정보·인구·업종 좌표·교통·시간대별 통계를 지도 비교용으로 가공했습니다. 각 자료의 기준일 및 적용 지역은 데이터 출처 카드에 표시합니다. 후보지와 현장 기록은 사용자의 기기에 저장됩니다.\n\n'+clinicCredits+'\n');
   await fs.writeFile(path.join(stage,'.nojekyll'),'');
   // Preserve an old verified artifact as a reversible sibling before replacing it.

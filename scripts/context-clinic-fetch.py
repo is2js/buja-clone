@@ -92,7 +92,7 @@ def download_gyeonggi(session, dataset=GG_ID):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", choices=["bus", "metro", "parking", "seoulflow", "ggflow", "seoulparking", "ggparking",
-                                          "seoullicensing", "gglicensing"])
+                                          "seoullicensing", "gglicensing", "seoulhospitals"])
     parser.add_argument("--dir", type=Path, default=ROOT / "work/clinic-context-input")
     args = parser.parse_args()
     args.dir.mkdir(parents=True, exist_ok=True)
@@ -104,6 +104,7 @@ def main():
                     "seoulparking": lambda s: download_seoul(s, "OA-13122"),
                     "ggparking": lambda s: download_gyeonggi(s, GG_PARKING),
                     "seoullicensing": lambda s: download_seoul(s, "OA-16480"),
+                    "seoulhospitals": lambda s: download_seoul(s, "OA-16479"),
                     "gglicensing": lambda s: download_gyeonggi(s, "CD7VWRMULOS3BCNVZ89H28804964")}
         raw = handlers[args.source](session)
     if args.source == "metro":
@@ -112,7 +113,8 @@ def main():
     elif args.source != "parking":
         expected = {"bus": "정류장번호", "seoulflow": "기준_년분기_코드", "ggflow": "기준년월",
                     "seoulparking": "주차장코드", "ggparking": "주차장관리번호",
-                    "seoullicensing": "관리번호", "gglicensing": "통합영업상태구분코드"}[args.source]
+                    "seoullicensing": "관리번호", "gglicensing": "통합영업상태구분코드",
+                    "seoulhospitals": "업태구분명"}[args.source]
         for encoding in ("utf-8-sig", "cp949"):
             try:
                 header = next(csv.reader(io.StringIO(raw.splitlines()[0].decode(encoding))))

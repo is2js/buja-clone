@@ -36,3 +36,32 @@
 .dong-building-card>.clinic-use-building{grid-column:1/-1;font-size:12px}.map-expanded #clinic-panel-root{max-height:33dvh;overflow-y:auto;overscroll-behavior:contain}.map-expanded .clinic-strip{flex:none;margin:2px 0;padding:4px 8px}.map-expanded .clinic-strip-tools{display:inline-flex;margin:0 4px}.map-expanded .clinic-strip>div:first-child{display:inline-flex}
 @media(max-height:650px){.map-expanded .clinic-strip small{display:none}.map-expanded #clinic-panel-root{max-height:23dvh}}
 
+.clinic-entry {border:1px solid #b5cfc3;border-radius:12px;background:#f3f8f4;padding:10px 13px;color:#173f36}
+.clinic-entry-heading,.clinic-arrival,.clinic-data-stamp {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.clinic-entry-heading small,.clinic-arrival small,.clinic-head>span {display:block;font-size:11px;color:#426551}
+.clinic-entry-heading b {display:block;font-size:17px;line-height:1.4}
+.clinic-entry-heading button,.clinic-resume,.clinic-entry input,.clinic-issue-tabs button,.clinic-arrival button,.clinic-visit-actions :is(button,a) {min-height:44px}
+.clinic-entry-heading button,.clinic-resume,.clinic-search-results button {border-radius:8px;padding:7px 12px;font-weight:650;font-size:13px}
+.clinic-entry-heading button,.clinic-arrival button,.clinic-visit-actions a {background:#18574e;color:#fff;border:1px solid #18574e}
+.clinic-entry-heading button[aria-pressed=true] {background:#fff;color:#275546;border:1px solid #c2d5c9}
+.clinic-dong-search {margin-top:8px}.clinic-dong-search input,.clinic-facility-list input {width:100%;border:1px solid #b5c9be;border-radius:8px;background:#fff;padding:8px 10px;font-size:16px}
+.clinic-search-results {margin-top:4px;display:grid;max-height:38dvh;overflow:auto;background:#fff;border-radius:8px}
+.clinic-search-results button {min-height:44px;text-align:left;border-bottom:1px solid #e1e9e3}.clinic-search-results p {padding:8px}
+.clinic-resume {padding-left:0;color:#1c6553;text-decoration:underline}
+.clinic-head>span {background:#dcece2;padding:3px 8px;border-radius:20px;font-weight:650}
+.clinic-line-select select {font:inherit;font-size:12px;max-width:148px;min-height:44px;padding:4px 7px;border:1px solid #b4c9be;border-radius:7px;background:#fff;color:#224e40}
+.clinic-data-stamp {flex-wrap:wrap;margin:5px 0 10px;color:#476350;font-size:12px}
+.clinic-data-stamp a,.clinic-field .clinic-muted a {color:#125d4a;font-weight:650;text-decoration:underline}
+.clinic-panel .clinic-find-row {display:grid;grid-template-columns:1fr auto;min-height:48px;width:100%;gap:0 6px;padding:7px 0;border:0;border-bottom:1px solid #e0e9e4;text-align:left;background:transparent}
+.clinic-find-row span {font-size:11px;font-weight:400;color:#587064}.clinic-find-row i {grid-column:2;grid-row:1 / span 2;align-self:center;font:inherit;color:#1b624d}
+.clinic-candidate-brief {padding:12px;margin:8px 0;background:#eff6f1;border:1px solid #ccdfd1;border-radius:9px}
+.clinic-candidate-brief h3 {font-weight:bold;font-size:17px}
+.clinic-walk-link {display:inline-flex;align-items:center;min-height:44px;color:#195b49;font-weight:650;text-decoration:underline}
+.clinic-candidate-brief p {display:grid;grid-template-columns:5.8em 1fr;gap:5px;padding:6px 0;font-size:13px}
+.clinic-visit-actions,.clinic-issue-tabs {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0}
+.clinic-visit-actions a {display:inline-flex;align-items:center;padding:6px 11px;border-radius:7px;font-size:13px;text-decoration:none}
+.clinic-arrival {padding:9px 11px;border-radius:8px;background:#eff6f1}.clinic-arrival b {font-size:14px}
+.clinic-issue-tabs button {min-width:65px}.clinic-check-row select,.clinic-field input,.clinic-field select,.clinic-panel summary {min-height:44px}
+.clinic-panel :focus-visible,.clinic-entry :focus-visible {outline:2px solid #2b6e58;outline-offset:2px}
+@media(max-width:500px){.clinic-field :is(textarea,input,select),.clinic-filter select{font-size:16px}.clinic-metrics strong{font-size:17px}.clinic-panel .clinic-check-row input{min-height:38px}}
+

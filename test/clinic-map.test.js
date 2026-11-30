@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clinicGroups, clinicSvg, clinicRadiusRing } from '../src/clinic-map.js';
+import { clinicGroups, clinicSvg, clinicRadiusRing, clinicDirectionsUrl } from '../src/clinic-map.js';
 import { createClinicSceneOverlay } from '../src/clinic-map-scene.js';
+import { metroFeatures, metroSvg, visibleMetroStations } from '../src/clinic-metro-map.js';
 import { createMapController, mapProjection } from '../src/map.js';
 import { distanceMeters } from '../src/walking.js';
 
@@ -21,6 +22,60 @@ test('shared map grid leaves unlocated rows out and retains exact-coordinate tie
   const nearby = facility('c',[127.071,37.35]);
   assert.equal(clinicGroups([...rows,nearby],profile)[0].zoomable,true);
   assert.equal(clinicGroups([...rows,nearby],{...profile,near:true})[0].zoomable,false);
+});
+
+test('field markers distinguish the four clinical types and exclude dental and unrelated rows before clustering',()=>{
+  const kinds=['clinic','koreanClinic','koreanHospital','hospital','pharmacy'];
+  const singles=kinds.map(kind=>clinicGroups([facility(kind,center,kind)],profile)[0]);
+  assert.deepEqual(singles.map(g=>g.symbol),['의','한','한방','양방','약']);
+  assert.equal(new Set(singles.map(g=>g.style)).size,5);
+  const rows=[facility('의원',center,'clinic'),facility('치과의원',center,'dentalClinic'),
+    {...facility('치과병원',center,'hospital'),typeLabel:'치과병원'},facility('보건소',center,'other')];
+  const [group]=clinicGroups(rows,profile);
+  assert.equal(group.symbol,'의');
+  assert.deepEqual(group.rows.map(row=>row.id),['의원']);
+});
+
+test('external directions preserve the registered point and encode the place name as one URL segment',()=>{
+  const url=new URL(clinicDirectionsUrl({name:'한/의원 1&2',coordinate:center}));
+  assert.equal(url.origin,'https://map.kakao.com');
+  assert.deepEqual(url.pathname.split('/').slice(1,3),['link','to']);
+  assert.equal(decodeURIComponent(url.pathname.split('/')[3]),'한/의원 1&2,37.35,127.07');
+  assert.equal(clinicDirectionsUrl({name:'좌표 누락',coordinate:null}),'');
+});
+
+test('subway positions stay usable without route geometry and the bundled overlay prefers Suin–Bundang at wide zoom',()=>{
+  const regular={name:'다른역',id:'1',coordinate:center,lines:[{id:'s1',name:'1호선',color:'#234567'}]};
+  const transfer={name:'미금',id:'2',coordinate:center,lines:[{id:'red',name:'신분당선',color:'#cc3618'},{id:'bundang',name:'수인분당선',color:'#ffcc00'}]};
+  const stations=visibleMetroStations([regular,transfer],profile);
+  assert.equal(stations.length,1);
+  assert.equal(stations[0].station.id,'2');
+  assert.equal(stations[0].color,'#ffcc00');
+  assert.equal(stations[0].label,'미금역 · 신분당선 · 수인분당선 · 환승');
+  const transit={stations:[transfer],segments:[]};
+  const svg=metroSvg(transit,view,mapProjection);
+  assert.match(svg.stops,/data-clinic-metro="2"/);
+  assert.match(svg.stops,/<rect class="metro-hit metro-label-hit" x="0" y="-10" width="47" height="20"\/><text class="clinic-metro-name"/);
+  assert.equal(svg.routes,'');
+  assert.deepEqual(metroSvg(null,view,mapProjection),{routes:'',stops:''});
+  const coordinates=[center,[127.071,37.35]];
+  const segments=[{lineId:'bundang',name:'수인분당선',color:'#ffcc00',coordinates},{coordinates:[center,null]}];
+  assert.deepEqual(metroFeatures(segments).features.map(f=>f.geometry.coordinates),[coordinates]);
+  assert.match(metroSvg({...transit,segments},view,mapProjection).routes,/<polyline[^>]+stroke="#ffcc00"/);
+});
+
+test('adjacent stations have distinct label hit rectangles and keep both dot targets',()=>{
+  const a={id:'A',name:'미금',coordinate:[100,36],lines:[{name:'수인분당선'}]};
+  const b={id:'B',name:'옆역',coordinate:[127,36],lines:[{name:'2호선'}]};
+  const [first,second]=visibleMetroStations([b,a],{width:240,height:100,project:([x,y])=>({x,y})});
+  assert.equal(first.station.id,'A');
+  assert.equal(first.showLabel,true);
+  assert.equal(first.flip,true);
+  assert.equal(second.station.id,'B');
+  assert.equal(second.showLabel,true);
+  assert.equal(second.flip,false);
+  assert.ok(first.x+12<second.x);
+  assert.ok(first.x-first.labelWidth>=0 && second.x+second.labelWidth<=240);
 });
 
 test('map ring uses physical distance at any latitude and SVG names are escaped',()=>{
@@ -61,7 +116,7 @@ test('2D on-map assignment has precedence over the facility or region under the 
 test('3D marker focus, pinned details, walking and candidate picking share one explicit interaction', t=>{
   const drawn = new Set(), handlers = new Map(), sources = new Map();
   const createElement = () => ({
-    events:{}, setAttribute(){}, appendChild(){}, addEventListener(type,fn){this.events[type]=fn;},
+    events:{}, style:{setProperty(){}}, setAttribute(){}, appendChild(){}, addEventListener(type,fn){this.events[type]=fn;},
   });
   const previous = globalThis.document;
   globalThis.document = {createElement};
@@ -82,12 +137,14 @@ test('3D marker focus, pinned details, walking and candidate picking share one e
   const calls=[],items=[facility('하나한의원',center),facility('함께약국',center,'pharmacy')];
   let walking=false;
   const layer=createClinicSceneOverlay(map,Marker,{onInspect:(rows,pin)=>calls.push([rows,pin]),
-    onCandidate:id=>calls.push(id),onPick:p=>calls.push(['candidate',p]),isWalkPicking:()=>walking,
+    onCandidate:id=>calls.push(id),onStation:s=>calls.push(['station',s.id]),onPick:p=>calls.push(['candidate',p]),isWalkPicking:()=>walking,
     onWalkPoint:p=>calls.push(['walk',p])});
   const state={active:true,points:items,candidates:[{id:'A',name:'후보 건물',coordinate:center}],radius:500,activeCandidateId:'A'};
   layer.setState(state);
   assert.equal(drawn.size,2);
   const [group,candidate]=[...drawn].map(m=>m.element);
+  layer.setState({...state,candidates:state.candidates.map(c=>({...c,coordinate:[...c.coordinate]}))});
+  assert.equal([...drawn][0].element,group);
   const click={stopPropagation(){}};
   group.events.focus(); assert.deepEqual(calls.at(-1),[items,false]);
   group.events.click(click); assert.deepEqual(calls.at(-1),[items,true]);
@@ -96,7 +153,15 @@ test('3D marker focus, pinned details, walking and candidate picking share one e
   group.events.click(click);assert.deepEqual(calls.at(-1),['candidate',center]);
   walking=true;
   group.events.click(click);assert.deepEqual(calls.at(-1),['walk',center]);
+  walking=false;
+  const station={id:'M',name:'미금역',coordinate:center,lines:[{id:'bundang',name:'수인분당선',color:'#ffcc00'}]};
+  const segment={lineId:'bundang',name:'수인분당선',color:'#ffcc00',coordinates:[center,[127.071,37.35]]};
+  layer.setState({...state,transit:{stations:[station],segments:[segment]}});
+  const metro=[...drawn].find(m=>m.element.className.includes('clinic-metro-dot'));
+  metro.element.events.click(click);assert.deepEqual(calls.at(-1),['station','M']);
+  assert.equal(sources.get('clinic-metro-lines').data.features.length,1);
   layer.setState({active:false});
   assert.equal(drawn.size,0);assert.equal(sources.get('clinic-radius').data.features.length,0);
+  assert.equal(sources.get('clinic-metro-lines').data.features.length,0);
   layer.destroy();assert.equal(handlers.size,0);
 });

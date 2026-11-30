@@ -19,13 +19,16 @@ export function installClinicLicensing(Alpine) {
         this.licensingState = 'error';
       }
     },
-    licensingSource(code) {
+    licensingSource(code, kind) {
       const sourceId = this.licensingSnapshot?.districts[code]?.source;
+      if (kind === 'hospital' || kind === 'koreanHospital') {
+        return sourceId === 'seoul' ? this.licensingSnapshot.sources.seoulHospital : null;
+      }
       return this.licensingSnapshot?.sources[sourceId];
     },
     licensingYears(code, kind) {
       const years = this.licensingSnapshot?.districts[code]?.years || {};
-      const cutoff = this.licensingSource(code)?.asOf || '';
+      const cutoff = this.licensingSource(code, kind)?.asOf || '';
       return Object.entries(years).sort(([a],[b]) => b.localeCompare(a)).flatMap(([year, groups]) => {
         if (!Object.hasOwn(groups, kind)) return [];
         const partial = cutoff.startsWith(year) && !cutoff.endsWith('12-31');

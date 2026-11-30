@@ -1,8 +1,8 @@
 """Build the Seoul/Seongnam clinic snapshot from the portal downloads (Python 3.11+, Shapely 2)."""
 import argparse
 import collections
-from contextlib import contextmanager
 import csv
+import filecmp
 import hashlib
 import io
 import json
@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import tempfile
 import uuid
 from zipfile import ZipFile
 
@@ -22,8 +23,8 @@ DATA = ROOT/'public'/'data'
 PILOT = ('11','41131','41133','41135')
 PK = math.cos(math.radians(36.5))
 SCALE, MX, MY = 1200, 100.1684389, -38.6136915
-KINDS = {'한의원':'koreanClinic', '의원':'clinic', '치과의원':'dentalClinic', '한방병원':'koreanHospital',
-         '약국':'pharmacy', **dict.fromkeys(('병원','치과병원','요양병원','정신병원','종합병원','상급종합'),'hospital')}
+KINDS = {'한의원':'koreanClinic', '의원':'clinic', '한방병원':'koreanHospital', '약국':'pharmacy',
+         **dict.fromkeys(('병원','요양병원','정신병원','종합병원','상급종합','상급종합병원'),'hospital')}
 LABELS = {'hira':'건강보험심사평가원 전국 병의원 및 약국 현황','shops':'소상공인시장진흥공단 상가(상권)정보',
           'pop-legal':'행정안전부 법정동 성·연령별 주민등록인구','pop-admin':'행정안전부 행정동 성·연령별 주민등록인구'}
 
@@ -179,6 +180,8 @@ def collect_facilities(folder,regions,gu_names,legal_names,legal,admin,bounds):
             name,=[n for n in names if n.startswith(number) and n.endswith('.csv')]
             with csv_member(z,name,'cp949') as f:
                 for row in csv.DictReader(f):
+                    kind=KINDS.get(row['종별코드명'])
+                    if not kind: continue
                     coord=numbers(row['좌표(X)'],row['좌표(Y)'])
                     scope=gu_names.get((row['시도코드명'],row['시군구코드명']))
                     if not scope and (not coord or not in_envelopes(*coord,bounds)): continue
@@ -193,7 +196,6 @@ def collect_facilities(folder,regions,gu_names,legal_names,legal,admin,bounds):
                         point=coord=None
                     regional_legal=address_code or (legal.region(point,scope) if scope and point is not None else None)
                     regional_admin=admin.region(point,scope) if scope and point is not None else None
-                    kind=KINDS.get(row['종별코드명'],'other')
                     source_key=row['암호화요양기호']
                     if not source_key or source_key in used:raise ValueError('중복 또는 결측 기관 식별자')
                     record={'id':hashlib.sha256(source_key.encode()).hexdigest()[:20],
@@ -265,16 +267,20 @@ def save_shards(groups,stage,base,prefix):
     return files
 
 
-@contextmanager
-def public_staging(parent):
-    # Windows Python 3.13 gives TemporaryDirectory a protected owner-only ACL.
-    # The generated snapshot and index must inherit the project's read permissions.
-    staging=parent/('.clinic-core-build-'+uuid.uuid4().hex)
-    staging.mkdir()
-    try:
-        yield staging
-    finally:
-        shutil.rmtree(staging)
+def publish_snapshot(stage, target):
+    # The dev server may have an open Windows handle on a staged directory.
+    # Publish immutable files individually and switch index.json only after all succeed.
+    target.mkdir(exist_ok=True)
+    for src in stage.rglob('*.json'):
+        dest=target/src.relative_to(stage)
+        dest.parent.mkdir(exist_ok=True)
+        if dest.exists() and filecmp.cmp(src,dest,shallow=False): continue
+        tmp=dest.with_name('.'+uuid.uuid4().hex+'.tmp')
+        try:
+            shutil.copyfile(src,tmp)
+            os.replace(tmp,dest)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def run(folder,out):
@@ -287,8 +293,8 @@ def run(folder,out):
     groups,missing,diagnostics['facilities']=collect_facilities(folder,regions,gu_names,legal_names,legal,admin,bounds)
     shops,categories,diagnostics['shops']=collect_shops(folder,bounds)
     out.mkdir(parents=True,exist_ok=True)
-    with public_staging(out.parent) as temporary:
-        stage=temporary/'snapshot';stage.mkdir()
+    with tempfile.TemporaryDirectory(prefix='buja-clinic-') as temporary:
+        stage=Path(temporary)
         write_json(stage/'regions.json',regions)
         write_json(stage/'unlocated.json',missing)
         manifest={'version':1,'status':'available','sources':sources,'coverageBounds':bounds,
@@ -305,10 +311,13 @@ def run(folder,out):
             shard['file']=shard['file'].replace('@/',base+'/')
         for key in ('regionsFile','unlocatedFile'):manifest[key]=base+'/'+manifest[key]
         version_dir=out/base
-        if not version_dir.exists():stage.rename(version_dir)
-        new_index=temporary/'index.json'
-        write_json(new_index,manifest)
-        os.replace(new_index,out/'index.json')
+        publish_snapshot(stage,version_dir)
+        new_index=out/('.index-'+uuid.uuid4().hex+'.tmp')
+        try:
+            write_json(new_index,manifest)
+            os.replace(new_index,out/'index.json')
+        finally:
+            new_index.unlink(missing_ok=True)
     print('Snapshot',base,'facilities',sum(len(v) for v in groups.values()),'unlocated',len(missing),'diagnostics',diagnostics)
 
 

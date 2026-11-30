@@ -1,7 +1,7 @@
 import { distanceMeters } from './walking.js';
 import { mapProjection, viewRatio } from './map.js';
 import { pathRings, inside } from './dong-boundary.js';
-import { validCoordinate } from './clinic-notebook.js';
+import { isFieldFacility, validCoordinate } from './clinic-notebook.js';
 
 const base = (import.meta.env?.BASE_URL || './') + 'data/clinic/';
 const cache = new Map();
@@ -65,7 +65,7 @@ export function countLabel(count,source,failed=false) {
 export async function compareAt(candidate,radius,core,context) {
   const bounds=radiusBounds(candidate.coordinate,radius);
   const [f,s]=await Promise.all([readShards(core?.shards,bounds),readShards(core?.shopShards,bounds)]);
-  const facilities=nearbyRows(f.rows,candidate.coordinate,radius);
+  const facilities=nearbyRows(f.rows.filter(isFieldFacility),candidate.coordinate,radius);
   const counts={}, shops={};
   for (const f of facilities) counts[f.kind]=(counts[f.kind]||0)+1;
   let totalShops=0;

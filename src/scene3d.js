@@ -164,7 +164,7 @@ function addSyntheticDem(hills) {
  * 3D terrain, score/GTX overlays, and separately sourced actual or sample buildings.
  * The caller owns the container, captions and fallback to SVG. Data remains JSON-backed.
  */
-export async function createSample3D({container,area,center,zoom,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicCandidate,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus}) {
+export async function createSample3D({container,area,center,zoom,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicCandidate,onClinicStation,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus}) {
   if (!container) throw new Error('3D 지도를 표시할 화면을 찾을 수 없습니다.');
   if (!validCoordinate(center) || !Number.isFinite(zoom)) throw new Error('3D 지도 초기 위치가 없습니다.');
   const { default: workerUrl } = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url');
@@ -352,7 +352,7 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
     }
     refreshActualBuildings();
     clinicOverlay = createClinicSceneOverlay(map,maplibregl.Marker,{
-      onInspect:onClinicInspect, onCandidate:onClinicCandidate, onPick:onClinicPick,
+      onInspect:onClinicInspect, onCandidate:onClinicCandidate, onStation:onClinicStation, onPick:onClinicPick,
       isWalkPicking:walkPicking, onWalkPoint:walkPoint, beforeSelect:()=>clearBuildingInteraction(),
     });
     map.on('click', e=>{

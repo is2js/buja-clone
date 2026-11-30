@@ -20,6 +20,10 @@ def check():
     seen=set()
     def validate(row):
         assert row['id'] not in seen and row['name'] and row['typeLabel']
+        assert row['kind'] in {'koreanClinic','clinic','koreanHospital','hospital','pharmacy'}
+        assert row['typeLabel'] not in {'치과의원','치과병원'}
+        if row['kind']=='hospital':
+            assert row['typeLabel'] in {'병원','요양병원','정신병원','종합병원','상급종합','상급종합병원'}
         assert len(set(row['departments']))==len(row['departments'])
         seen.add(row['id'])
         for prefix,column in [('legal:','legalCode'),('dong:','adminCode')]:

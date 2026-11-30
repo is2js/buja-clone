@@ -43,7 +43,8 @@ class EventsTest(unittest.TestCase):
     def test_public_aggregate_has_no_row_level_fields(self):
         data = json.loads((ROOT / "public/data/clinic/licensing.json").read_text("utf8"))
         self.assertEqual(set(data), {"version","sources","districts"})
-        self.assertEqual(set(data["sources"]), {"seoul","seongnam"})
+        self.assertEqual(data["version"], 2)
+        self.assertEqual(set(data["sources"]), {"seoul","seongnam","seoulHospital"})
         self.assertEqual(len(data["districts"]), 28)
         for record in data["districts"].values():
             self.assertEqual(set(record), {"source","years"})
@@ -53,10 +54,19 @@ class EventsTest(unittest.TestCase):
             end_year = date.fromisoformat(source["asOf"]).year
             self.assertEqual(set(record["years"]), {str(end_year - i) for i in range(3)})
             for groups in record["years"].values():
-                self.assertEqual(set(groups), set(licensing.TYPES.values()))
+                kinds = set(licensing.TYPES.values())
+                if record["source"] == "seoul":
+                    kinds.update(licensing.HOSPITAL_TYPES.values())
+                self.assertEqual(set(groups), kinds)
                 for counts in groups.values():
                     self.assertEqual(set(counts), {"licensed","closed"})
                     self.assertTrue(all(type(v) is int and v >= 0 for v in counts.values()))
+
+    def test_official_hospital_subtypes_exclude_dentistry(self):
+        self.assertIsNone(licensing.HOSPITAL_TYPES.get('치과병원'))
+        self.assertEqual(licensing.HOSPITAL_TYPES['정신병원'], 'hospital')
+        self.assertEqual(licensing.HOSPITAL_TYPES['요양병원(일반요양병원)'], 'hospital')
+        self.assertEqual(licensing.HOSPITAL_TYPES['한방병원'], 'koreanHospital')
 
 
 if __name__ == "__main__":

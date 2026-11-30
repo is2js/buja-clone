@@ -1,19 +1,33 @@
-import { CLINIC_KINDS, COSTS, STATUS, SLOTS, RADII, NOTEBOOK_KEY, checkedNotebook, makeCandidate, outstanding, visibleChecks, validCoordinate, costValue } from './clinic-notebook.js';
-import { clinicJson, regionKey, districtAt, isPilotDistrict, viewportBounds, radiusBounds, contains, readShards, compareAt, countLabel } from './clinic-data.js';
+import { CLINIC_KINDS, FACILITY_LABELS, COSTS, STATUS, SLOTS, RADII, NOTEBOOK_KEY, checkedNotebook, makeCandidate, outstanding, visibleChecks, validCoordinate, costValue, isFieldFacility } from './clinic-notebook.js';
+import { clinicMapTools } from './clinic-map.js';
+import { facilityFreshness, clinicPermitGuide, CLINIC_VERIFY_URL } from './clinic-freshness.js';
+import { clinicJson, regionKey, districtAt, isPilotDistrict, viewportBounds, radiusBounds, contains, readShards, compareAt, countLabel, nearbyRows } from './clinic-data.js';
 import { mapProjection, viewRatio, viewPixelWidth } from './map.js';
 import { distanceMeters, isWalkingCoverage } from './walking.js';
 
 export function createClinicController() {
   let core=null, context=null, regions={}, addressOnly=[], dataRequest=0, viewRequest=0, comparisonRequest=0, timer, storageListener;
+  let contextPending=null, previousLayers=null;
+  let metroPending=null;
+  const metroOverlays=new Map();
   const immutable = values=>Object.freeze(values);
   return {
+    ...clinicMapTools,
     clinicActive:false, clinicPanel:'동네', clinicKind:'koreanClinic', clinicFilter:'', clinicRadius:500, clinicPicking:'',
     clinicCandidates:[], clinicSelectedId:'', clinicComparisons:{}, clinicCompareBusy:false,
     clinicMapRows:immutable([]), clinicCard:null, clinicPinned:false, clinicNotice:'', clinicViewNotice:'',
     clinicState:'idle', clinicFailed:[], clinicSources:{}, clinicRevision:0, clinicImport:null, clinicDelete:'',
-    clinicListLimit:20, clinicAccessLimit:20, clinicOnlyKind:false,
+    clinicListLimit:20, clinicAccessLimit:20, clinicOnlyKind:true, clinicShowPharmacies:false,
+    clinicContextState:'idle', clinicSearch:'', clinicNameQuery:'', clinicFieldFilter:'전체',
+    clinicMetroState:'idle', clinicShowMetro:true, clinicMetro:null, clinicMetroLine:'',
+    clinicFacilityLabels:FACILITY_LABELS, clinicVerifyUrl:CLINIC_VERIFY_URL,
+    clinicPermitGuide,
     clinicKinds:CLINIC_KINDS, clinicStatuses:STATUS, clinicCosts:COSTS, clinicRadii:RADII,
     clinicSetup() {
+      try {
+        const saved=localStorage.getItem('buja.clinic.kind');
+        if(Object.hasOwn(CLINIC_KINDS,saved))this.clinicKind=saved;
+      } catch { /* The map also works without browser storage. */ }
       try {
         const raw=localStorage.getItem(NOTEBOOK_KEY);
         if(raw) this.clinicApplyBook(checkedNotebook(JSON.parse(raw)));
@@ -38,17 +52,24 @@ export function createClinicController() {
     clinicBook(){ return {version:1,candidates:this.clinicCandidates,radius:this.clinicRadius}; },
     async toggleClinic() {
       this.clinicActive=!this.clinicActive; this.clinicPicking=''; this.clinicDismiss();
-      if(!this.clinicActive) {++viewRequest; clearTimeout(timer); this.clinicMapRows=immutable([]); this.clinicRedraw(); return;}
+      if(!this.clinicActive) {
+        ++viewRequest; clearTimeout(timer); this.clinicMapRows=immutable([]);
+        if(previousLayers){this.mapApartments=previousLayers.apartments;this.mapGtx=previousLayers.gtx;previousLayers=null;}
+        this.clinicRedraw(); return;
+      }
       if(this.mapDataMode!=='real'){ this.mapDataMode='real'; this.changeMapDataMode(); }
+      previousLayers={apartments:this.mapApartments,gtx:this.mapGtx};
+      this.mapApartments=false;this.mapGtx=false;this.clinicShowMetro=true;
+      this.clinicLoadMetro();
       this.clinicPanel='동네'; this.walkPicking=null;
       if(this.clinicState!=='ready' || this.clinicFailed.length) await this.clinicLoad();
       else {this.scheduleClinicView(); this.clinicCompare();}
     },
     async clinicLoad() {
       const request=++dataRequest; this.clinicState='loading'; this.clinicFailed=[];
-      const [manifest,aux]=await Promise.allSettled([clinicJson('core/index.json'),clinicJson('context.json').catch(()=>clinicJson('context-public.json'))]);
+      const [manifest]=await Promise.allSettled([clinicJson('core/index.json')]);
       if(request!==dataRequest)return;
-      core=manifest.value || null; context=aux.value || null;
+      core=manifest.value || null;
       const [stats,unlocated]=await Promise.allSettled([
         core?.regionsFile ? clinicJson('core/'+core.regionsFile) : {},
         core?.unlocatedFile ? clinicJson('core/'+core.unlocatedFile) : []
@@ -56,10 +77,113 @@ export function createClinicController() {
       if(request!==dataRequest)return;
       regions=stats.value || {}; addressOnly=unlocated.value || [];
       this.clinicSources=immutable({...core?.sources,...context?.sources});
-      this.clinicFailed=[[manifest,'기관·인구·상권'],[aux,'교통·유동'],[stats,'동 통계'],[unlocated,'주소 목록']].filter(([j])=>j.status==='rejected').map(([,label])=>label);
+      this.clinicFailed=[[manifest,'기관·인구·상권'],[stats,'동 통계'],[unlocated,'주소 목록']].filter(([j])=>j.status==='rejected').map(([,label])=>label);
       this.clinicState='ready'; this.clinicRevision++;
       this.scheduleClinicView(); this.clinicCompare();
     },
+    async clinicLoadContext() {
+      if(context)return context;
+      if(!contextPending){
+        this.clinicContextState='loading';
+        contextPending=clinicJson('context.json').catch(()=>clinicJson('context-public.json')).then(value=>{
+          context=value;
+          this.clinicSources=immutable({...core?.sources,...value.sources});
+          this.clinicRevision++;this.clinicContextState='ready';
+          return value;
+        }).catch(()=>{this.clinicContextState='error';return null;}).finally(()=>{contextPending=null;});
+      }
+      return contextPending;
+    },
+    get clinicFreshness(){return facilityFreshness(this.clinicSources.facilities);},
+    get clinicSpecialties(){return ['koreanClinic','koreanHospital'].includes(this.clinicKind)
+      ? ['침구과','한방내과','한방재활의학과','한방부인과','한방소아과']
+      : ['가정의학과','내과','정형외과','재활의학과','소아청소년과','이비인후과','피부과','정신건강의학과'];},
+    async clinicLoadMetro(){
+      if(this.clinicMetro)return this.clinicMetro;
+      if(!metroPending){
+        this.clinicMetroState='loading';
+        metroPending=fetch((import.meta.env?.BASE_URL || './')+'data/clinic-metro.json').then(async response=>{
+          if(!response.ok)throw new Error('metro');
+          const value=await response.json();
+          if(!value.stations?.length || !Array.isArray(value.segments))throw new Error('metro');
+          this.clinicMetro=immutable(value);this.clinicMetroState='ready';
+          if(this.clinicActive)this.clinicRedraw();
+          return value;
+        }).catch(()=>{this.clinicMetroState='error';return null;}).finally(()=>{metroPending=null;});
+      }
+      return metroPending;
+    },
+    clinicToggleMetro(){
+      this.clinicShowMetro=!this.clinicShowMetro;
+      if(this.clinicShowMetro)this.clinicLoadMetro();else this.clinicCloseStation();
+      this.clinicRedraw();
+    },
+    get clinicMetroLines(){
+      const lines=new Map();
+      for(const station of this.clinicMetro?.stations||[])for(const line of station.lines)lines.set(line.id,line);
+      return [...lines.values()].sort((a,b)=>Number(b.name==='수인분당선')-Number(a.name==='수인분당선') || a.name.localeCompare(b.name,'ko',{numeric:true}));
+    },
+    get clinicTransitOverlay(){
+      if(!this.clinicMetro || !this.clinicShowMetro || !this.clinicPilot)return null;
+      const id=this.clinicMetroLine;
+      if(!id)return this.clinicMetro;
+      if(!metroOverlays.has(id)){
+        metroOverlays.set(id,immutable({...this.clinicMetro,stations:this.clinicMetro.stations.filter(s=>s.lines.some(l=>l.id===id)),segments:this.clinicMetro.segments.filter(s=>s.lineId===id)}));
+      }
+      return metroOverlays.get(id);
+    },
+    clinicSetMetroLine(id){this.clinicMetroLine=id;this.clinicCloseStation();this.clinicRedraw();},
+    clinicNearestStation(candidate){
+      if(!candidate || !this.clinicMetro)return null;
+      let closest=null;
+      for(const station of this.clinicMetro.stations){
+        const meters=distanceMeters(candidate.coordinate,station.coordinate);
+        if(!closest || meters<closest.meters)closest={...station,meters};
+      }
+      return closest;
+    },
+    clinicStationSummary(candidate){
+      const station=this.clinicNearestStation(candidate);
+      return station ? station.name.replace(/역$/,'')+'역 · '+station.lines.map(l=>l.name).join('·')+' · 직선 '+this.clinicMeters(station.meters)
+        : this.clinicMetroState==='error'?'역 자료 조회 실패':'역 자료 확인 중';
+    },
+    clinicStationWalkUrl(candidate){
+      const station=this.clinicNearestStation(candidate);
+      if(!station)return null;
+      const [fromLon,fromLat]=station.coordinate, [toLon,toLat]=candidate.coordinate;
+      return 'https://map.kakao.com/link/by/walk/'+encodeURIComponent(this.metroStationName(station))+','+fromLat+','+fromLon+'/'+encodeURIComponent('임장 후보 '+candidate.id)+','+toLat+','+toLon;
+    },
+    get clinicSearchResults(){
+      const query=this.clinicSearch.trim().replace(/\s+/g,'');
+      if(!query)return [];
+      const list=this.boundaryMode==='legal' ? this.data.legalRegions : this.data.regionList;
+      return (list||[]).filter(r=>['legal','dong'].includes(r.kind) && isPilotDistrict(r.guCode) && r.full?.replace(/\s+/g,'').includes(query))
+        .sort((a,b)=>Number(b.name===query)-Number(a.name===query) || a.full.localeCompare(b.full,'ko')).slice(0,8);
+    },
+    async clinicChooseDong(region){
+      if(region.area!==this.area){this.area=region.area;await this.$nextTick();}
+      this.clearCategoryDetails();this.focusDong(region.code);this.clinicSearch='';this.clinicPanel='동네';
+      this.$nextTick(()=>this.$refs.mapPage?.querySelector('.clinic-strip')?.scrollIntoView({block:'start'}));
+    },
+    get clinicViewportList(){
+      const query=this.clinicNameQuery.trim();
+      return this.clinicMapRows.filter(p=>p.kind===this.clinicKind && (!query || p.name.includes(query) || p.address?.includes(query)))
+        .sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+    },
+    clinicLocateFacility(place){
+      const view=this.mapView;if(!view || !place?.coordinate)return;
+      const [x,y]=mapProjection.toXY(...place.coordinate), w=Math.min(view.w,6*viewPixelWidth(view)/440);
+      this.mapView={...view,x:x-w/2,y:y-w*viewRatio(view)/2,w};
+      this.clinicViewFacilities([place],true);
+      this.$nextTick(()=>this.$refs.mapPage?.querySelector('.map-wrap')?.scrollIntoView({block:'center'}));
+    },
+    clinicSetKind(kind){
+      if(!Object.hasOwn(CLINIC_KINDS,kind))return;
+      this.clinicKind=kind;this.clinicOnlyKind=true;this.clinicFilter='';this.clinicNameQuery='';
+      try{localStorage.setItem('buja.clinic.kind',kind);}catch { /* Preferences are optional. */ }
+      this.clinicChangeFilter();
+    },
+    clinicTogglePharmacies(){this.clinicShowPharmacies=!this.clinicShowPharmacies;this.clinicChangeFilter();},
     get clinicPilot(){return this.area==='11' || (this.area==='41' && (this.selectedCity==='4113' || isPilotDistrict(this.selectedGu)));},
     get clinicDong() {return this.clinicPilot && this.selectedDong ? this.mapSelectedRegion : null;},
     get clinicStats(){void this.clinicRevision; return regions[regionKey(this.clinicDong)] || null;},
@@ -68,14 +192,16 @@ export function createClinicController() {
     get clinicGroupCounts(){return Object.entries(CLINIC_KINDS).map(([kind,label])=>({kind,label,value:this.clinicStats?.facilities ? countLabel(this.clinicStats.facilities[kind],this.clinicSources.facilities):'자료 없음'}));},
     get clinicShopGroups(){return Object.entries(this.clinicDong?.businesses?.categories || {}).sort((a,b)=>b[1]-a[1]);},
     get clinicCurrent(){return this.clinicCandidates.find(c=>c.id===this.clinicSelectedId) || null;},
+    async clinicResumeVisit(){if(this.clinicCurrent){await this.clinicFocusCandidate(this.clinicCurrent);this.clinicOpenPanel('현장');}},
     get clinicCurrentResult(){return this.clinicComparisons[this.clinicSelectedId] || null;},
     get clinicComparisonRows() {
       const rows=[
         ['문제 있음',c=>outstanding(c).problems.join(' · ')||'없음'],
         ['현장 미확인',c=>outstanding(c).missing.length+'개'],
-        ...Object.entries(CLINIC_KINDS).map(([k,name])=>[name,c=>this.clinicCount(c,k)]),
+        ['가장 가까운 지하철역',c=>this.clinicStationSummary(c)],
+        ...[this.clinicKind,...Object.keys(CLINIC_KINDS).filter(k=>k!==this.clinicKind)].map(k=>[CLINIC_KINDS[k],c=>this.clinicCount(c,k)]),
         ['주변 점포',c=>this.clinicShopCount(c)],
-        ...[['bus','버스정류장'],['metro','철도역'],['parking','주차장']].map(([k,name])=>[name,c=>this.clinicAccess(c,k)]),
+        ...[['bus','버스정류장'],['parking','주차장']].map(([k,name])=>[name,c=>this.clinicAccess(c,k)]),
         ...COSTS.map(([k,name])=>[name,c=>this.clinicCost(c,k)])
       ];
       return rows.map(([label,read])=>({label,cells:this.clinicCandidates.map(read)}));
@@ -83,17 +209,17 @@ export function createClinicController() {
     get clinicPermitText(){
       const type=this.clinicCurrent?.department;
       if(['hospital','koreanHospital'].includes(type))return '병원급 개설 허가 · 건물 용도와 시설 기준을 관할 시도에 확인하세요.';
-      if(['koreanClinic','clinic','dentalClinic'].includes(type))return '의원급 개설 신고 · 건축물대장과 평면도를 준비해 관할 보건소에 확인하세요.';
+      if(['koreanClinic','clinic'].includes(type))return '의원급 개설 신고 · 건축물대장과 평면도를 준비해 관할 보건소에 확인하세요.';
       return '예정 업종의 등록 절차와 건물 용도를 관할 기관에서 확인하세요.';
     },
-    clinicOpenPanel(name){this.clinicPanel=name;this.clinicDelete='';this.$nextTick(()=>this.$refs.mapPage?.querySelector('.clinic-panel')?.scrollIntoView({block:'start'}));},
-    clinicChooseTabCandidate(id){const tab=this.clinicPanel;this.clinicSelectCandidate(id);this.clinicPanel=tab;},
+    clinicOpenPanel(name){this.clinicPanel=name;this.clinicDelete='';if(name==='비교' && !this.clinicCurrentResult && !this.clinicCompareBusy)this.clinicCompare();this.$nextTick(()=>this.$refs.mapPage?.querySelector('.clinic-panel')?.scrollIntoView({block:'start'}));},
+    clinicChooseTabCandidate(id){this.clinicSelectCandidate(id,this.clinicPanel);},
     async clinicJump(area){
       if(this.area!==area){this.area=area;await this.$nextTick();}
       if(area==='41'){const city=this.gyeonggiCities.find(c=>c.code==='4113');if(city && this.selectedCity!==city.code)this.selectCity(city);}
       const list=this.$refs.mapChoiceList;list?.focus();list?.scrollIntoView({block:'center'});
     },
-    get clinicMapState(){return {active:this.clinicActive && this.tab==='map' && this.mapDataMode==='real',picking:Boolean(this.clinicPicking),points:this.clinicMapRows,
+    get clinicMapState(){return {active:this.clinicActive && this.tab==='map' && this.mapDataMode==='real',picking:Boolean(this.clinicPicking),points:this.clinicMapRows,transit:this.clinicTransitOverlay,
       candidates:this.clinicCandidates.map(c=>({id:c.id,name:c.name,coordinate:c.coordinate})),activeCandidateId:this.clinicSelectedId,radius:this.clinicRadius};},
     clinicRedraw(){this.renderMap(); this.syncClinic3d?.();},
     scheduleClinicView() {
@@ -115,12 +241,13 @@ export function createClinicController() {
     },
     inspectClinicPoints(rows,pinned=false){this.clinicViewFacilities(rows,pinned);},
     clinicViewFacilities(rows,pinned=false){
-      if(!this.clinicActive || (this.clinicPinned && !pinned))return;
+      if(!this.clinicActive || ((this.clinicPinned || this.clinicStationCard) && !pinned))return;
+      if(pinned)this.clinicCloseStation();
       this.clinicCard=rows?.length ? immutable([...rows]) : null;
       this.clinicPinned=Boolean(rows?.length && pinned);
       if(this.clinicPinned){this.closeDongBuilding?.(); this.selectedGtx=null;this.selectedApartmentGroup=null;}
     },
-    clinicDismiss(){this.clinicCard=null;this.clinicPinned=false;},
+    clinicDismiss(){this.clinicCard=null;this.clinicPinned=false;this.clinicStationCard=null;},
     clinicDistance(row) {
       const c=this.clinicCurrent;
       if(!c || !row?.coordinate)return '';
@@ -155,7 +282,13 @@ export function createClinicController() {
     },
     clinicPickCenter(){const v=this.mapView;if(v)this.clinicPickPoint(mapProjection.toLL(v.x+v.w/2,v.y+v.w*viewRatio(v)/2));},
     selectClinicCandidate(id){this.clinicSelectCandidate(id);},
-    clinicSelectCandidate(id){if(!this.clinicCandidates.some(c=>c.id===id))return;this.clinicSelectedId=id;this.clinicPicking='';this.clinicDismiss();this.clinicDelete='';this.clinicPanel='비교';this.clinicListLimit=20;this.clinicAccessLimit=20;this.clinicRedraw();},
+    clinicSelectCandidate(id,panel='비교'){
+      if(!this.clinicCandidates.some(c=>c.id===id))return;
+      this.clinicSelectedId=id;this.clinicPicking='';this.clinicDismiss();this.clinicDelete='';
+      this.clinicPanel=panel;this.clinicListLimit=20;this.clinicAccessLimit=20;
+      if(panel==='비교' && !this.clinicCurrentResult && !this.clinicCompareBusy)this.clinicCompare();
+      this.clinicRedraw();
+    },
     async clinicFocusCandidate(c) {
       const area=c.district?.slice(0,2);if(!area || !c.coordinate)return;
       if(this.area!==area){this.area=area;await this.$nextTick();}
@@ -174,32 +307,56 @@ export function createClinicController() {
     async clinicCompare() {
       const request=++comparisonRequest;
       this.clinicComparisons={};this.clinicCompareBusy=false;
-      if(!this.clinicActive || this.clinicState!=='ready' || !this.clinicCandidates.length)return;
+      if(!this.clinicActive || this.clinicState!=='ready' || !this.clinicCandidates.length || this.clinicPanel!=='비교')return;
       this.clinicCompareBusy=true;
       try {
-        const rows=await Promise.all(this.clinicCandidates.map(async c=>[c.id,await compareAt(c,this.clinicRadius,core,context)]));
-        if(request===comparisonRequest)this.clinicComparisons=immutable(Object.fromEntries(rows));
+        const candidates=[...this.clinicCandidates], radius=this.clinicRadius, initial=context;
+        const more=initial ? null : this.clinicLoadContext();
+        const rows=await Promise.all(candidates.map(async c=>[c.id,await compareAt(c,radius,core,initial)]));
+        if(request!==comparisonRequest)return;
+        this.clinicComparisons=immutable(Object.fromEntries(rows));this.clinicCompareBusy=false;
+        if(more){
+          const aux=await more;
+          if(!aux || request!==comparisonRequest)return;
+          this.clinicComparisons=immutable(Object.fromEntries(rows.map(([id,value],i)=>[id,{...value,access:nearbyRows(aux.points,candidates[i].coordinate,radius)}])));
+        }
       } catch {if(request===comparisonRequest)this.clinicNotice='주변 자료 조회에 실패했습니다. 다시 조회해 주세요.';}
       finally{if(request===comparisonRequest)this.clinicCompareBusy=false;}
     },
     clinicCount(c,kind){const v=this.clinicComparisons[c.id];return v?countLabel(v.counts[kind],this.clinicSources.facilities,v.medicalFailure):'—';},
     clinicShopCount(c){const v=this.clinicComparisons[c.id];return v?countLabel(v.shopCount,this.clinicSources.shops,v.shopFailure):'—';},
     clinicMatches(row,list) {
-      if(this.clinicFilter)return row.departments?.includes(this.clinicFilter) || (list && row.kind==='pharmacy');
-      return (list || this.clinicOnlyKind) ? row.kind===this.clinicKind || (list && row.kind==='pharmacy') : true;
+      if(!isFieldFacility(row))return false;
+      if(row.kind==='pharmacy')return this.clinicShowPharmacies;
+      if(!Object.hasOwn(CLINIC_KINDS,row.kind))return false;
+      if((list || this.clinicOnlyKind) && row.kind!==this.clinicKind)return false;
+      return !this.clinicFilter || row.departments?.includes(this.clinicFilter);
     },
     clinicChangeFilter(){this.clinicDismiss();this.clinicListLimit=20;this.scheduleClinicView();},
     clinicAccess(c,kind) {
       const result=this.clinicComparisons[c.id];if(!result)return '—';
+      if(this.clinicContextState==='loading')return '조회 중';
+      if(this.clinicContextState==='error')return '조회 실패';
       const row=result.access.find(p=>p.kind===kind);
       if(row)return row.name+' · '+this.clinicMeters(row.meters);
       const state=this.clinicSources[kind]?.status;
-      return state==='ready' ? '반경 안 등록 0곳' : state==='partial' ? '수록 범위 내 0곳 · 일부 자료' : '자료 없음';
+      return ['available','ready'].includes(state) ? '반경 안 등록 0곳' : state==='partial' ? '수록 범위 내 0곳 · 일부 자료' : '자료 없음';
     },
     get clinicNearbyList(){return (this.clinicCurrentResult?.facilities||[]).filter(r=>this.clinicMatches(r,true));},
+    get clinicRoadAccess(){return (this.clinicCurrentResult?.access || []).filter(p=>p.kind!=='metro');},
     clinicMeters(m){return m>=1000?(m/1000).toFixed(2)+'km':Math.round(m)+'m';},
     clinicCost(c,key){return c.costs[key]==null?'미확인':Number(c.costs[key]).toLocaleString()+'만원';},
     clinicVisibleChecks:visibleChecks,clinicOutstanding:outstanding,
+    get clinicFieldGroups(){
+      const c=this.clinicCurrent;
+      if(!c)return [];
+      return visibleChecks(c).map(([group,title,items])=>[group,title,items.filter(([key])=>this.clinicFieldFilter==='전체' || (c.checks[key]?.status||'미확인')===this.clinicFieldFilter)]).filter(([, ,items])=>items.length);
+    },
+    clinicMarkVisit(){
+      if(!this.clinicCurrent || this.clinicCurrent.visited)return;
+      const now=new Date();
+      this.clinicUpdate('visited',new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16));
+    },
     clinicUpdate(key,value){if(!this.clinicCurrent)return;this.clinicCurrent[key]=value;this.clinicSave();if(key==='name')this.clinicRedraw();},
     clinicSetCost(key,value){const c=this.clinicCurrent;if(!c)return;const amount=costValue(value);if(amount===null)delete c.costs[key];else c.costs[key]=amount;this.clinicSave();},
     clinicSetCheck(key,field,value){const c=this.clinicCurrent;if(!c)return;c.checks[key]={status:'미확인',memo:'',...c.checks[key],[field]:value};this.clinicSave();},
@@ -210,7 +367,7 @@ export function createClinicController() {
         for(const c of book.candidates){c.district=districtAt(c.coordinate,this.data.geo);if(!c.district)throw new Error('서울·성남 범위 밖의 후보가 포함되어 있습니다.');}
         this.clinicImport=book;this.clinicNotice='';
       }catch(e){this.clinicNotice=e instanceof SyntaxError?'JSON 기록 파일을 읽을 수 없습니다.':e.message;}},
-    clinicConfirmImport(){if(!this.clinicImport)return;this.clinicApplyBook(this.clinicImport);this.clinicImport=null;this.clinicSave();this.clinicPanel='비교';},
+    clinicConfirmImport(){if(!this.clinicImport)return;this.clinicPanel='비교';this.clinicApplyBook(this.clinicImport);this.clinicImport=null;this.clinicSave();},
     clinicWalkTo(row){if(!this.clinicCurrent || !isWalkingCoverage(this.clinicCurrent.coordinate) || !isWalkingCoverage(row.coordinate))return;
       this.clinicCancelPick();this.clearWalk();this.walkActive=true;this.walkStart=[...this.clinicCurrent.coordinate];this.walkEnd=[...row.coordinate];this.calculateWalk();
       this.$nextTick(()=>this.$refs.mapPage?.querySelector('.walk-panel')?.scrollIntoView({block:'center'}));},

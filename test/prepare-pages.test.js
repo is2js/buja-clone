@@ -14,10 +14,11 @@ const clinicIndex={version:1,status:'available',sources:{
   unlocatedCount:0,shopCategories:['음식'],shards:[],shopShards:[{file:version+'/shops/6350-1875.json',count:1,bounds:[127,37.5,127.02,37.52]}],diagnostics:{}};
 const clinicContext={version:1,sources:{bus:meta('15067528'),parking:{...meta('15012896'),url:'https://www.data.go.kr/data/15012896/standard.do',publicAllowed:false}},
   points:[{id:'bus:stop',kind:'bus',name:'공개 정류장',coordinate:[127.01,37.51]},{id:'private',name:'LOCAL_RECORD',kind:'parking'}],flowByAdmin:{}};
-const licensing={version:1,sources:{
+const licensing={version:2,sources:{
   seoul:{...meta('seoul'),url:'https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do'},
+  seoulHospital:{...meta('seoulHospital'),url:'https://data.seoul.go.kr/dataList/OA-16479/S/1/datasetView.do'},
   seongnam:{...meta('seongnam'),url:'https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1'}},
-  districts:{'41135':{source:'seongnam',years:{'2025':{koreanClinic:{licensed:3,closed:1}}}}}};
+  districts:{'41135':{source:'seongnam',years:{'2025':{clinic:{licensed:5,closed:2},koreanClinic:{licensed:3,closed:1}}}}}};
 
 async function fixture(t) {
   const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'buja-pages-test-')));
@@ -31,7 +32,7 @@ async function fixture(t) {
   const files={
     'index.html':'<html>public application</html>',
     'assets/app.js':'console.log("public");',
-    'data/geo.json':'{}','data/legal.json':'{}','data/gtx-public.json':'{}','data/gtx-coordinates.json':'{}','data/sample-3d.json':'{}',
+    'data/geo.json':'{}','data/legal.json':'{}','data/gtx-public.json':'{}','data/gtx-coordinates.json':'{}','data/clinic-metro.json':'{}','data/sample-3d.json':'{}',
     'data/SOURCES.md':'Independent source notices','data/real/businesses.json':'{"businessesByRegion":{}}',
     'data/buildings/manifest.json':'{"source":{"license":"ODbL-1.0"}}',
     'data/walking/seoul-hanam.json':'{"source":{"license":"ODbL-1.0"}}',
@@ -75,6 +76,16 @@ test('public artifact withholds local transactions and excludes unknown/private 
   assert.deepEqual(context.points.map(p=>p.id),['bus:stop']);
   await assert.rejects(fs.access(path.join(out,'data/clinic/개업임장-후보지.json')));
   await assert.rejects(fs.access(path.join(out,'data/clinic/core/v-ffffffffffffff/regions.json')));
+});
+
+test('public clinic release rejects a dental hospital formerly pooled with medical hospitals',async t=>{
+  const root=await fixture(t);
+  const core=path.join(root,'dist/data/clinic/core');
+  const record={id:'0123456789abcdef0123',name:'검증용 기관',address:'',kind:'hospital',typeLabel:'치과병원',
+    coordinate:null,departments:[],legalCode:null,adminCode:null};
+  await fs.writeFile(path.join(core,clinicIndex.unlocatedFile),JSON.stringify([record]));
+  await fs.writeFile(path.join(core,'index.json'),JSON.stringify({...clinicIndex,unlocatedCount:1}));
+  await assert.rejects(preparePages({projectRoot:root}),/의료기관 기본정보/);
 });
 
 test('clinic source export supports a public-only checkout and excludes local fields and prior versions',async t=>{

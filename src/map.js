@@ -398,6 +398,12 @@ export function createMapController() {
           return;
         }
         if (pin) { this.clinicSelectCandidate?.(pin.dataset.clinicCandidate); return; }
+        const stationId = event.target.closest('[data-clinic-metro]')?.dataset.clinicMetro;
+        if (stationId) {
+          const station=this.clinicMapState?.transit?.stations.find(s=>String(s.id)===stationId);
+          if (station) this.clinicOpenStation(station);
+          return;
+        }
         if (group) {
           this.selectedApartment = null; this.selectedApartmentGroup = null; this.selectedGtx = null;
           if (this.dongBuildingInfo) this.closeDongBuilding();

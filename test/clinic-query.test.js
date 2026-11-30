@@ -37,10 +37,13 @@ test('candidate radius spans neighboring tiles, includes co-located institutions
   const near=located('한의원 C',127.0201,'koreanClinic','B');
   const mid=located('의원 D',127.0245,'clinic','B');
   const far=located('한방병원 E',127.0295,'koreanHospital','B');
+  const dental=located('치과의원',base[0],'dentalClinic','A');
+  const dentalHospital={...located('치과병원',base[0],'hospital','A'),typeLabel:'치과병원'};
+  const publicCenter=located('보건소',base[0],'other','A');
   const outside=located('병원 F',127.04,'hospital','B');
   const missing={id:'주소만 있음',kind:'clinic',name:'좌표 없음',coordinate:null};
   const fixtures={
-    'fac-a':[left,same,missing], 'fac-b':[near,mid,far,outside],
+    'fac-a':[left,same,missing,dental,dentalHospital,publicCenter], 'fac-b':[near,mid,far,outside],
     'shop-a':[[...left.coordinate,0]], 'shop-b':[[...near.coordinate,0],[...mid.coordinate,1],[...outside.coordinate,1]],
   };
   const leftBox=[127,37.39,127.02,37.41], rightBox=[127.02,37.39,127.05,37.41];
