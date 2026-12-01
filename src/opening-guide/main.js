@@ -25,7 +25,9 @@ import './catalog.css';
 import {helpLink} from './help-links.js';
 import {diagramStops,routes} from './route-diagram.js';
 import {sitePremises} from './site-premises.js';
+import {practicalChecks} from './practical-review.js';
 import './site-premises.css';
+import './practical-review.css';
 
 const practices = ['western','korean'];
 const num = new Intl.NumberFormat('ko-KR');
@@ -169,10 +171,15 @@ Alpine.data('openingGuide',()=>{
     init(){this.updateSection(); this.$nextTick(()=>this.draw());},
     updateSection(){
       const target=location.hash.slice(1);
-      this.section=target==='rank-scorecard' ? 'ranking' : target;
+      const scoreTarget=target==='rank-scorecard' || target==='score-practice';
+      this.section=scoreTarget ? 'ranking' : target;
       if(this.section==='ranking'){
         this.rankingOpen=true;
-        if(target==='rank-scorecard') this.$nextTick(()=>document.getElementById(target)?.scrollIntoView({block:'start'}));
+        if(scoreTarget) this.$nextTick(()=>document.getElementById(target)?.scrollIntoView({block:'start'}));
+      }else if(target==='lease-break-even'){
+        this.$nextTick(()=>document.getElementById(target)?.openCalculator());
+      }else if(target==='nearby-institutions'){
+        this.directoryScope='all';
       }else if(!target){
         this.rankingOpen=false;
       }
@@ -211,6 +218,30 @@ Alpine.data('openingGuide',()=>{
       return this.rankExpanded ? this.rankingCandidates : this.rankingCandidates.filter(row=>row.rank!==null && row.rank<=5);
     },
     get scoreCard(){return this.ranks.find(row=>row.siteId===this.scoreId) || this.ranks[0];},
+    get scoreChecks(){return practicalChecks(byId.get(this.scoreCard.siteId),this.practice,this.radius,sourceDates);},
+    practicalKey(id){return id==='direct' || id==='housing';},
+    checkHref(siteId,target){
+      const url=new URL(location.href);
+      url.searchParams.set('site',siteId);
+      url.searchParams.set('radius',this.radius);
+      url.searchParams.set('practice',this.practice);
+      if(this.basis==='station')url.searchParams.set('basis','station');else url.searchParams.delete('basis');
+      url.hash=target;
+      return url.href;
+    },
+    openCheck(event,id,target){
+      if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+      event.preventDefault();
+      this.pick(id);
+      if(target==='nearby-institutions' && this.directoryScope!=='all')this.setScope('all');
+      history.replaceState(history.state,'',this.checkHref(id,target));
+      this.updateSection();
+      this.$nextTick(()=>{
+        const element=document.getElementById(target);
+        if(target!=='lease-break-even')element.focus({preventScroll:true});
+        element.scrollIntoView({block:'start'});
+      });
+    },
     get radiusComparison(){
       const otherRadius=this.radius===500?1000:500;
       const row=rankTable(this.practice,otherRadius,this.basis).find(r=>r.siteId===this.scoreCard.siteId);

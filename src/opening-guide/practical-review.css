@@ -1,0 +1,74 @@
+.score-interpretation {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.score-parts > .practice-key-row,
+.decision-points > .practice-key-row {
+  background: #29271b;
+  border-inline-start: 3px solid #d79e21;
+  padding-inline: 9px;
+}
+.practice-key {
+  display: inline-block;
+  margin: 0 6px 2px 0;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: #281e06;
+  background: #efbb45;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.practice-review {
+  margin: 14px 0;
+  border-top: 2px solid #be922e;
+  padding-top: 10px;
+  scroll-margin-block-start: 12px;
+}
+.practice-review h4 {color: #f0ca68; font-size: 16px}
+.practice-review > p, .practice-check small, .practice-check p {color: var(--muted); font-size: 12px}
+.practice-review > p {margin: 3px 0 8px}
+.practice-check {border-top: 1px solid var(--line)}
+.practice-check summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 9px;
+  align-items: center;
+  padding: 8px 0;
+  min-height: 44px;
+  color: #eee3bd;
+  cursor: pointer;
+  font-size: 13px;
+  list-style: none;
+}
+.practice-check summary::-webkit-details-marker {display: none}
+.practice-check summary::after {
+  content: '';
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 4px;
+  border: solid #dab95e;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.practice-check[open] summary::after {transform: rotate(225deg)}
+.practice-check small {grid-column: 1; line-height: 1.5; overflow-wrap: anywhere}
+.practice-check summary:focus-visible {outline: 2px solid var(--mint); outline-offset: 2px}
+.practice-check > div {padding: 0 0 8px}
+.practice-check a, .review-evidence, .practice-jump {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: #ecd080;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 12px;
+}
+.review-evidence {color: var(--muted)}
+@media (max-width: 740px) {
+  .practice-check a, .review-evidence, .practice-jump {min-height: 44px}
+  .decision-points > .practice-key-row, .score-parts > .practice-key-row {padding-inline: 6px}
+}
