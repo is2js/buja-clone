@@ -13,13 +13,16 @@ import {decisionPanel} from './decision-panel.js';
 import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
 import './linked-map.js';
-import {clinicPreviewLines, clinicPreviewText, renderClinicPreview, is2026ClinicOpening} from '../clinic-marker-label.js';
+import {is2026ClinicOpening} from '../clinic-marker-label.js';
+import './distribution-plot.js';
 import {visitRooms} from './visit-rooms.js';
 import {firstShopStop} from './first-shop-stop.js';
 import './field-walk.js';
-import {companionBrief, tourNeighbors} from './companion-tour.js';
+import './apartment-list.js';
+import {companionBrief} from './companion-tour.js';
 import './visit-survey.css';
 import './style.css';
+import './distribution-plot.css';
 import {catalogLineColors, catalogLines, compactOpeningMonth} from './catalog.js';
 import './catalog.css';
 import {helpLink} from './help-links.js';
@@ -45,9 +48,6 @@ function rankTable(practice,radius,basis) {
 }
 const stops = diagramStops(candidates);
 const listBatch = 25;
-function coordValid(point) {
-  return Array.isArray(point) && point.length===2 && point.every(Number.isFinite);
-}
 function category(row) {
   if (!row) return '';
   if (row.kind==='koreanClinic') return 'oriental';
@@ -58,80 +58,6 @@ function category(row) {
   return row.pain ? 'pain' : 'clinic';
 }
 const pointNames={oriental:'한의원',ortho:'정형외과 신고 의원',pain:'마취통증의학과 신고 의원',both:'정형·통증 모두 신고한 의원',clinic:'기타 의원',koreanHospital:'한방병원',hospital:'병원급'};
-const pointColors={oriental:'#76d7bd',ortho:'#de9583',pain:'#b6a4dd',both:'#e2c367',clinic:'#d8cfc1',koreanHospital:'#71b7d2',hospital:'#8ca6d7'};
-const circleCenter = [130,120], plotRadius = 101;
-function renderDistribution(svg, site, rows, radius, selectedIndex) {
-  if (!svg) return;
-  const ns='http://www.w3.org/2000/svg';
-  const node = (tag,attributes,content) => {
-    const item=document.createElementNS(ns,tag);
-    for(const [key,value] of Object.entries(attributes)) item.setAttribute(key,String(value));
-    if(content!=null) item.textContent=content;
-    return item;
-  };
-  const frag=document.createDocumentFragment();
-  const frame=svg.parentElement, tooltip=frame.querySelector('.distribution-tooltip');
-  tooltip.hidden=true;
-  const [cx,cy]=circleCenter;
-  const add=(tag,attrs,text)=>frag.append(node(tag,attrs,text));
-  for(const share of [.5,1]) add('circle',{cx,cy,r:share*plotRadius,class:'plot-ring'});
-  add('path',{d:'M24 120H236 M130 14V226', class:'plot-axes'});
-  add('text',{x:130,y:12,'text-anchor':'middle',class:'plot-caption'},'북');
-  add('text',{x:240,y:123,class:'plot-caption'},'동');
-  add('text',{x:228,y:222,'text-anchor':'end',class:'plot-caption'},radius===500?'500m':'1km');
-  if(coordValid(site.coordinate)) {
-    const [lng,lat]=site.coordinate;
-    const latScale=6371008.8*Math.PI/180;
-    const lonScale=latScale*Math.cos(lat*Math.PI/180);
-    const project=([x,y])=>[cx+(x-lng)*lonScale/radius*plotRadius,cy-(y-lat)*latScale/radius*plotRadius];
-    const locations=new Map();
-    for (const [i,place] of rows.entries()) {
-      if (!coordValid(place.coordinate)) continue;
-      const key=place.coordinate.join(',');
-      if (!locations.has(key)) locations.set(key,[]);
-      locations.get(key).push({place,index:i});
-    }
-    // Put padded targets behind every visible dot so a neighbour's padding
-    // cannot cover the clinic under the cursor on a dense map.
-    const hitLayer=node('g',{'aria-hidden':'true'});
-    frag.append(hitLayer);
-    for (const group of locations.values()) {
-      const {place}=group[0], [x,y]=project(place.coordinate);
-      const lines=clinicPreviewLines(group.map(item=>item.place));
-      const label=clinicPreviewText(lines);
-      const marker=node('g',{class:'distribution-point',tabindex:0,role:'button','aria-label':label});
-      const hit=node('circle',{cx:x,cy:y,r:8,fill:'transparent',cursor:'pointer'});
-      hitLayer.append(hit);
-      const dot=node('circle',{class:'distribution-dot',cx:x,cy:y,r:3.4,fill:pointColors[category(place)],stroke:'#09191c','stroke-width':.95});
-      marker.append(dot);
-      const show=()=>{
-        renderClinicPreview(tooltip,lines);
-        tooltip.hidden=false;
-        const box=frame.getBoundingClientRect(), point=dot.getBoundingClientRect();
-        const left=point.left+point.width/2-box.left-tooltip.offsetWidth/2;
-        tooltip.style.left=Math.max(4,Math.min(left,box.width-tooltip.offsetWidth-4))+'px';
-        const above=point.top-box.top-tooltip.offsetHeight-6;
-        tooltip.style.top=(above>=0?above:point.bottom-box.top+6)+'px';
-      };
-      const hide=()=>{tooltip.hidden=true;};
-      for (const target of [hit,marker]) {
-        target.addEventListener('pointerenter',show);
-        target.addEventListener('pointerleave',hide);
-        target.addEventListener('click',show);
-      }
-      marker.addEventListener('focus',show);
-      marker.addEventListener('blur',hide);
-      marker.addEventListener('keydown',event=>{
-        if (event.key==='Escape') hide();
-        if (event.key==='Enter'||event.key===' ') {event.preventDefault();show();}
-      });
-      frag.append(marker);
-      if (group.some(item=>item.index===selectedIndex)) add('circle',{cx:x,cy:y,r:6.3,fill:'none',stroke:'#fff3d3','stroke-width':1.7,'pointer-events':'none'});
-    }
-  }
-  add('path',{d:'M130 114L136 120L130 126L124 120Z',fill:'#ffda80',stroke:'#142225','stroke-width':1.5,'pointer-events':'none'});
-  svg.replaceChildren(frag);
-}
 
 const siteReports = new Map();
 function getSiteReport(siteId, practice, radius, basis) {
@@ -167,7 +93,7 @@ Alpine.data('openingGuide',()=>{
     playbook:fieldPlaybook, dates:sourceDates, rankingMethod, reportedRevenue, painFieldChecks, categoryLabels:pointNames,
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
     city:'', siteId:initialSite.id, practice:initialPractice, basis:initialBasis, scoreId:initialSite.id, rankExpanded:false, rankingOpen:false,
-    radius:initialRadius, pointIndex:-1, selectedHousing:null, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
+    radius:initialRadius, pointIndex:-1, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
     init(){this.updateSection(); this.$nextTick(()=>this.draw());},
     updateSection(){
       const target=location.hash.slice(1);
@@ -187,7 +113,6 @@ Alpine.data('openingGuide',()=>{
     get ranks(){return rankTable(this.practice,this.radius,this.basis);},
     get basisLabel(){return this.basis==='station'?'역세권 비교':'전체 후보 통합';},
     get firstVisits(){return this.ranks.filter(row=>row.rank!=null && row.rank <= 3);},
-    get visitOrder(){return tourNeighbors(this.ranks,this.siteId);},
     get companionBrief(){
       const otherRadius=this.radius===500 ? 1000 : 500;
       const row=this.ranks.find(r=>r.siteId===this.siteId);
@@ -295,11 +220,6 @@ Alpine.data('openingGuide',()=>{
     },
     get visibleCategories(){return [...new Set(this.nearbyRows.map(category))];},
     get activePoint(){return this.nearbyRows[this.pointIndex];},
-    get activeHousingSummary(){
-      const place=this.activePoint, housing=this.selectedHousing;
-      return place && housing && housing.name===place.name && housing.radiusM===this.radius &&
-        housing.center.every((value,i)=>value===place.coordinate?.[i]) ? housing.summary : '';
-    },
     get medicalMetrics(){
       const r=this.ring;
       return (this.practice==='korean'?
@@ -326,7 +246,7 @@ Alpine.data('openingGuide',()=>{
       if(this.basis==='station')u.searchParams.set('basis','station');else u.searchParams.delete('basis');
       history.replaceState(history.state,'',u);
     },
-    draw(){renderDistribution(this.$refs.distributionMap,this.site,this.nearbyRows,this.radius,this.pointIndex);},
+    draw(){this.$refs.distributionMap?.setData(this.site,this.nearbyRows,this.radius,this.pointIndex,category);},
     changed(){this.pointIndex=-1;this.listLimit=listBatch;this.persist();this.draw();},
     pick(id){const next=byId.get(id);if(!next)return;if(this.city && !next.area.includes(this.city))this.city='';this.scoreId=id;if(this.siteId===id)return;this.siteId=id;this.changed();},
     readSite(id,fromDiagram=false){

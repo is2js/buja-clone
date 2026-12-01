@@ -5,6 +5,7 @@ import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
 import {clinicPreviewLines, createOpeningBadge, is2026ClinicOpening, renderClinicPreview} from '../clinic-marker-label.js';
 import {catchmentGroupLabel,catchmentGroups,catchmentSvg} from '../clinic-catchment-overlay.js';
 import {FacilityCatchment,facilityCatchmentSummary} from '../clinic-catchment.js';
+import {renderApartmentRows} from './apartment-list.js';
 import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from './linked-map-view.js';
 import {trafficVolume,trafficCoverage} from './station-ridership.js';
 import {OpeningMapScene} from './linked-map-3d.js';
@@ -91,7 +92,7 @@ class OpeningLinkedMap extends HTMLElement {
           <button type="button" data-catchment-clear>기관 선택 해제</button></div>
         <p data-catchment-note></p>
         <button type="button" data-catchment-retry hidden>다시 불러오기</button>
-        <details data-catchment-list hidden><summary>반경 내 단지 보기</summary><ul></ul></details>
+        <details data-catchment-list hidden><summary>반경 내 단지 보기</summary><ul class="guide-apartment-rows" tabindex="0" aria-label="선택한 기관 주변 아파트, 가까운 순"></ul></details>
       </section>
       <facility-footfall hidden></facility-footfall>
       <field-walk data-provider hidden></field-walk>
@@ -405,7 +406,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.querySelector('field-walk[data-provider]')?.setRoute?.(this.site,this.radius,null,this.rows[this.selectedIndex]);
     const details=panel.querySelector('details');
     const changed=this.panelKey!==this.catchment.key;
-    if (changed) details.open=false;
+    if (changed) details.open=Boolean(state);
     this.panelKey=this.catchment.key;
     panel.hidden=!state;
     const summary=facilityCatchmentSummary(state);
@@ -427,11 +428,7 @@ class OpeningLinkedMap extends HTMLElement {
     details.hidden=!pins.length;
     const list=details.querySelector('ul');
     if (this.panelResult!==result || changed) {
-      list.replaceChildren(...pins.map(row=>{
-        const item=document.createElement('li');
-        item.textContent=catchmentGroupLabel([row]);
-        return item;
-      }));
+      renderApartmentRows(list,pins);
       this.panelResult=result;
     }
     const fit=this.querySelector('[data-fit]');

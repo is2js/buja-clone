@@ -47,7 +47,6 @@ button.olmap-survey-pin:is(.room-unverified,.room-ledger,.room-review,.room-veri
 .olmap-catchment{margin:8px 0;padding:10px 12px;border:1px solid #776185;border-radius:6px;background:#30263c;color:#f3e9ff;font-size:13px;line-height:1.6}
 .olmap-catchment>div{display:flex;align-items:baseline;gap:6px}.olmap-house-icon{font:700 19px/1 system-ui;color:#e3bfff}
 .olmap-catchment p{color:#dacde3;font-size:12px}.olmap-catchment p:empty{display:none}
-.olmap-catchment li{list-style:disc;margin-left:18px}.olmap-catchment ul{max-height:12rem;overflow:auto}
 .olmap-catchment summary,.olmap-catchment button{width:fit-content;min-height:40px;align-content:center;cursor:pointer;color:#f4dfff}
 .olmap-catchment [data-catchment-clear]{margin-left:auto;flex:none;padding:0 4px;font-size:12px;text-decoration:underline;text-underline-offset:3px}
 .olmap-picking-room .olmap-surface,.olmap-picking-room canvas{cursor:crosshair!important}

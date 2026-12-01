@@ -1,15 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {companionBrief,tourNeighbors} from '../src/opening-guide/companion-tour.js';
+import {companionBrief} from '../src/opening-guide/companion-tour.js';
+import {readFile} from 'node:fs/promises';
 import {providerPedestrianContext} from '../src/clinic-trade-footfall.js';
 import sales from '../src/clinic-market-sales-data.json' with {type:'json'};
 
-test('companion navigation follows the displayed rank order including ties and skips unranked sites',()=>{
-  const ranks=[{siteId:'a',rank:1},{siteId:'b',rank:2},{siteId:'c',rank:2},{siteId:'z',rank:null}];
-  assert.equal(tourNeighbors(ranks,'b').next.siteId,'c');
-  assert.equal(tourNeighbors(ranks,'c').previous.siteId,'b');
-  assert.ok(!tourNeighbors(ranks,'c').next);
-  assert.deepEqual(tourNeighbors(ranks,'z'),{first:ranks[0],previous:null,next:null});
+test('the guide presents housing, the companion tour, traffic, the rationale and broker contacts in field visit order',async()=>{
+  const html=await readFile(new URL('../opening-guide/index.html',import.meta.url),'utf8');
+  const sections=['id="market-context"','id="companion-tour"','<div class="station-traffic-lines">','<h3>이곳을 검토하는 이유</h3>','id="site-premises"'];
+  let previous=-1;
+  for(const section of sections){
+    const position=html.indexOf(section);
+    assert.ok(position>previous,section);
+    previous=position;
+  }
+  assert.doesNotMatch(html,/class="tour-nav"/);
 });
 
 test('the tour distinguishes zero clinic staff from an incomplete staffing report',()=>{

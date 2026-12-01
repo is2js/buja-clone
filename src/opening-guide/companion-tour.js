@@ -27,12 +27,6 @@ const opinions = {
   seongnam:'성남역에서는 GTX와 경강선 환승이 실제로 어느 출구의 지상 보행으로 이어지는지 보겠어요. 인접 단지에서 후보 건물로 오는 길이 더 편하다면 그 주거 동선에 무게를 두겠어요.',
 };
 
-export function tourNeighbors(ranks, siteId) {
-  const ordered = ranks.filter(row=>row.rank!=null);
-  const i = ordered.findIndex(row=>row.siteId===siteId);
-  return {first:ordered[0], previous:i>0 ? ordered[i-1] : null, next:i>=0 ? ordered[i+1] : null};
-}
-
 export function companionBrief(site, radius, practice, row, alternate, rankedSites) {
   const ring=site.rings[radius], staff=site.staffing?.[radius]?.korean;
   const subject=practice==='korean' ? '한의원' : '정형·통증 신고 의원';

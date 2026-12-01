@@ -1,0 +1,43 @@
+opening-apartment-list {
+  display: block;
+  flex: 1 0 100%;
+  min-width: 0;
+  width: 100%;
+  margin-block: .6rem;
+  color: #e7d8ee;
+}
+opening-apartment-list[compact] { color: #c2dfd8; }
+opening-apartment-list[hidden], opening-apartment-list [hidden] { display: none; }
+opening-apartment-list .apartment-list-status { margin: 0 0 .35rem; color: inherit; font-size: .82rem; line-height: 1.6; }
+opening-apartment-list .apartment-list-source { margin: .35rem 0 0; font-size: .73rem; color: #c9b8ce; }
+opening-apartment-list button { min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+.guide-apartment-rows {
+  display: block;
+  margin: 0;
+  padding: 0 .65rem;
+  max-block-size: 10rem;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  scrollbar-color: #627b81 transparent;
+  border: 1px solid #3d5357;
+  border-radius: .3rem;
+  background: #0d1b1d;
+}
+.guide-apartment-rows:focus-visible { outline: 2px solid #e6c776; outline-offset: 2px; }
+.guide-apartment-rows li {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: .05rem .55rem;
+  margin: 0;
+  padding: .45rem 0;
+  color: #e3eeec;
+  font-size: .8rem;
+  line-height: 1.35;
+}
+.guide-apartment-rows li + li { border-top: 1px solid #304245; }
+.guide-apartment-rows strong { grid-area: 1/1; overflow-wrap: anywhere; color: inherit; }
+.guide-apartment-rows li span { grid-area: 1/2/3/3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.guide-apartment-rows small { grid-area: 2/1; color: #adc5c1; font-size: .72rem; }

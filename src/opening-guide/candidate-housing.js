@@ -13,3 +13,9 @@ export function housingCoverage(housing) {
   const counts = '반경에 포함된 단지 ' + number.format(housing.complexCount) + '곳' + missing + '.';
   return housing.status === 'partial' ? counts + ' 누락 가능성이 있어 확인된 단지만 표시합니다.' : counts;
 }
+
+export function sameHousingSnapshot(summary,result) {
+  return !!summary && summary.status===result.status && summary.households===result.households &&
+    summary.complexCount===result.complexes.length && summary.missingCount===result.missingCount &&
+    summary.source===result.source && summary.asOf===result.asOf;
+}

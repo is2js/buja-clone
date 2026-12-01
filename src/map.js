@@ -517,7 +517,7 @@ export function createMapController() {
 }
 
 // Share drag, touch pinch and cursor-anchored zoom with the field guide.
-export function createMapNavigation() {
+export function createMapNavigation(zoomView = zoomMapView) {
   return {
     mapDrag: null, mapPointers: {}, mapDidDrag: false,
     onMapPointerDown(event) {
@@ -555,7 +555,7 @@ export function createMapNavigation() {
       if(points.length===2) {
         const distance=ps=>Math.hypot(ps[1].x-ps[0].x,ps[1].y-ps[0].y);
         const before=distance(points),after=distance(current);
-        if(before>0 && after>0) next=zoomMapView(view,before/after,{x:(start.x-rect.left)/rect.width,y:(start.y-rect.top)/rect.height});
+        if(before>0 && after>0) next=zoomView(view,before/after,{x:(start.x-rect.left)/rect.width,y:(start.y-rect.top)/rect.height});
       }
       this.mapView={...next,x:next.x-dx*next.w/rect.width,y:next.y-dy*next.w*viewRatio(next)/rect.height};
       this.renderMap();
@@ -580,7 +580,7 @@ export function createMapNavigation() {
       const rect=event.currentTarget.getBoundingClientRect();
       if(!(rect.width>0) || !(rect.height>0)) return;
       const anchor={x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))};
-      this.mapView=zoomMapView(this.mapView,event.deltaY<0?.8:1.25,anchor);
+      this.mapView=zoomView(this.mapView,event.deltaY<0?.8:1.25,anchor);
       this.renderMap();
     },
   };

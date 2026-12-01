@@ -98,7 +98,7 @@
         </div>
       </div>
       <details class="rank-method"><summary>배점 기준과 해석</summary><ul><template x-for="line in rankingMethod" :key="line"><li x-text="line"></li></template></ul></details>
-      <div class="visit-queue"><b>이번에 먼저 걸어볼 곳</b><div><a class="tour-start" href="#companion-tour" x-show="visitOrder.first" @click.prevent="openTour(visitOrder.first?.siteId)">1위부터 함께 둘러보기 →</a><template x-for="row in firstVisits" :key="row.siteId"><a href="#field-map" @click="pick(row.siteId)"><small x-text="rankLabel(row)"></small><span x-text="row.siteName"></span> ↗</a></template><a href="#analysis" x-show="!firstVisits.length">전체 순위 보류 · 후보지 직접 비교 ↓</a></div></div>
+      <div class="visit-queue"><b>이번에 먼저 걸어볼 곳</b><div><a class="tour-start" href="#companion-tour" x-show="firstVisits.length" @click.prevent="openTour(firstVisits[0]?.siteId)">1위부터 함께 둘러보기 →</a><template x-for="row in firstVisits" :key="row.siteId"><a href="#field-map" @click="pick(row.siteId)"><small x-text="rankLabel(row)"></small><span x-text="row.siteName"></span> ↗</a></template><a href="#analysis" x-show="!firstVisits.length">전체 순위 보류 · 후보지 직접 비교 ↓</a></div></div>
       </div>
     </section>
     <section id="analysis" class="analysis" aria-label="후보 분석" x-cloak>
@@ -158,9 +158,83 @@
         </div>
         <div class="reader-body">
           <div class="controls">
-            <fieldset><legend>개원 유형</legend><div class="seg"><button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button><button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button></div></fieldset>
+            <fieldset><legend>개원 유형</legend><div class="seg"><button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button><button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button></div></fieldset>
             <fieldset><legend>기준점 반경</legend><div class="seg"><button type="button" :aria-pressed="radius===500" @click="setRadius(500)">500m</button><button type="button" :aria-pressed="radius===1000" @click="setRadius(1000)">1km</button></div></fieldset>
           </div>
+          <div class="reader-section" id="nearby-institutions" tabindex="-1">
+            <div class="section-head"><h3>주변 의료기관</h3><span x-text="radiusLabel+' 직선거리'"></span></div>
+            <div class="metrics"><template x-for="metric in medicalMetrics" :key="metric.label"><div class="metric"><span x-text="metric.label"></span><strong x-text="number(metric.value)"></strong><small x-text="metric.value==null?'자료 없음':'곳'"></small></div></template></div>
+            <p class="fine" x-text="medicalNote"></p>
+            <p class="specialist" x-show="practice==='western'"><strong>전문의 보유 기관</strong> 정형외과 <b x-text="unit(ring.orthoSpecialist,'곳')"></b> · 마취통증의학과 <b x-text="unit(ring.painSpecialist,'곳')"></b></p>
+            <p class="data-date" x-text="'심평원 기관·약국 기준 '+dates.hira"></p>
+            <div class="directory-controls"><label>표시 기관 <select :value="directoryScope" @change="setScope($event.target.value)"><option value="pain">한의원 + 정형·통증 의원</option><option value="practice">선택한 개원 유형</option><option value="all">병·의원 전체 (치과 제외)</option></select></label>
+              <label>정렬 <select :value="pointOrder" @change="setOrder($event.target.value)"><option value="distance">가까운 순</option><option value="opened">최근 개설 순</option></select></label>
+            </div><p class="fine" x-text="openingSummary"></p>
+            <div class="distribution">
+              <clinic-distribution class="map-frame" x-ref="distributionMap" @distribution-select="selectPoint($event.detail.index)">
+                <div class="map-legend"><template x-for="key in visibleCategories" :key="key"><span :class="key" x-text="categoryLabels[key]"></span></template></div>
+                <div class="plot-tools" role="group" aria-label="의료기관 분포도 확대·축소">
+                  <button type="button" data-plot-zoom="out" aria-label="분포도 축소" disabled>−</button><output data-plot-level>1배</output><button type="button" data-plot-zoom="in" aria-label="분포도 확대">+</button>
+                  <button type="button" data-plot-zoom="reset" disabled>전체 보기</button>
+                </div>
+                <svg class="distribution-map" viewBox="0 0 260 240" tabindex="0" role="group" :aria-label="site.name+' 중심 '+radiusLabel+' 의료기관 분포도. 확대 후 끌거나 방향키로 이동'"></svg>
+                <div class="distribution-tooltip" aria-hidden="true" hidden @pointerdown.window="if (!$event.target.closest('.distribution-map')) $el.hidden=true"></div>
+                <div class="plot-picker" data-plot-picker hidden><div><b></b><button type="button" data-plot-close aria-label="같은 위치의 의료기관 목록 닫기">닫기</button></div><div data-plot-members></div></div>
+                <div class="map-foot"><span><i></i> 기준점</span><b x-text="site.anchorName || site.name"></b></div>
+              </clinic-distribution>
+              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설 순':'기준점 가까운 순'"></span> <small x-text="nearbyRows.length+'곳'"></small></b><small class="opening-column-label">개설 연월</small></header>
+                <p class="empty" x-show="!nearbyRows.length">선택한 반경과 유형에 해당하는 기관이 없습니다. 1km로 넓히거나 표시 기관을 바꿔 보세요.</p>
+                <div class="nearby-list"><template x-for="(row,i) in nearbyRows.slice(0,listLimit)" :key="i">
+                  <button class="provider-row" type="button" :aria-pressed="pointIndex===i" @click="selectPoint(i)">
+                    <i :class="pointClass(row)" aria-hidden="true"></i>
+                    <b class="provider-name"><span x-text="row.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(row)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span></b>
+                    <small class="provider-kind" x-text="pointLabel(row)"></small>
+                    <small class="opening-date" :title="openedLabel(row)"><span class="opening-short" aria-hidden="true" x-text="compactOpeningMonth(row.openedOn)"></span><span class="opening-full" x-text="openedLabel(row)"></span></small>
+                    <em class="provider-distance" x-text="distance(row.meters)"></em>
+                  </button>
+                </template><button class="show-more" type="button" x-show="nearbyRows.length>listLimit" @click="moreInstitutions()">기관 더 보기</button></div>
+              </div>
+            </div>
+            <div class="point-detail" x-show="activePoint"><span><b x-text="activePoint?.name"></b> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span> · <span x-text="pointLabel(activePoint)"></span></span><span x-text="openedLabel(activePoint)"></span><a href="#field-map">아래 임장 지도 ↓</a>
+              <opening-apartment-list x-effect="$el.setPlace(activePoint,radius)"></opening-apartment-list>
+              <facility-footfall hidden x-effect="$el.facility=activePoint"></facility-footfall>
+              <field-walk data-provider hidden x-effect="$el.setRoute(site,radius,practice,activePoint)"></field-walk></div>
+          </div>
+          <div class="reader-section" id="market-context" tabindex="-1">
+            <div class="section-head"><h3>상권과 배후 세대</h3></div>
+            <div class="context-grid"><div><h4 x-text="'반경 '+radiusLabel+' 상권'"></h4><dl><dt>등록 업소</dt><dd x-text="unit(ring.shops,'곳')"></dd><dt>약국</dt><dd x-text="unit(ring.pharmacies,'곳')"></dd></dl>
+              <ul class="shop-mix" x-show="ring.shopMix?.length"><template x-for="mix in (ring.shopMix || []).slice(0,3)" :key="mix.name"><li><span x-text="mix.name"></span><span x-text="unit(mix.count,'곳')"></span></li></template></ul></div>
+              <div><h4 x-text="site.name+' 반경 '+radiusLabel+' 아파트'"></h4><dl><dt>배후세대</dt><dd x-text="housingText(housing)"></dd></dl><p class="fine" x-text="housingCoverage(housing)"></p></div></div>
+            <opening-apartment-list compact x-effect="$el.setPlace(site,radius)"></opening-apartment-list>
+            <p class="fine">단지 좌표까지의 직선거리로 집계합니다. 경기 일부 단지는 같은 필지의 놀이시설을 위치로 사용합니다. 지도에서 병·의원을 누르면 그 기관 주변 단지를 볼 수 있습니다.</p>
+            <p class="data-date" x-text="'상가 '+dates.shops+(housing?.source?' · '+housing.source+' '+housing.asOf:'')"></p>
+          </div>
+          <section class="reader-section companion-tour" id="companion-tour" aria-labelledby="tour-title">
+            <div class="section-head"><h3 id="tour-title" tabindex="-1">동행 설명 시나리오</h3><a :href="usageGuide('companion','companion-tour')">가이드 ↗</a></div>
+            <p class="tour-brief" x-text="companionBrief.opening"></p>
+            <p x-text="companionBrief.qualifications"></p>
+            <h4>상가 입지 검토 의견</h4><blockquote x-text="'“'+companionBrief.opinion+'”'"></blockquote>
+            <details><summary>두 사람이 현장에서 볼 순서</summary>
+              <ol><li><b>출발 전에</b> <span x-text="'지금 보는 반경의 배후 아파트는 '+companionBrief.housing+'입니다. 지도에서 단지 정문과 후보 상가가 같은 쪽 보도에 있는지 짚어보세요.'"></span></li>
+                <li><b x-text="site.anchorType==='bus'?'정류장에서 상가까지':'역에서 상가까지'"></b> 한 분은 시간을 재고 다른 한 분은 신호·계단·우회 지점을 기록하세요. <a href="#first-walk-route">첫 방문 상권 경로 보기 ↓</a></li>
+                <li><b>상가 입구에서 15분</b> 한 분은 문 앞을 지나는 횟수와 건물에 들어가는 횟수를 나눠 세고, 다른 한 분은 진료층까지 올라가 간판·승강기·주차를 확인하세요. <a href="#room-notebook">호실 수첩 ↓</a></li>
+                <li><b>다음 후보로 떠나기 전</b> “다시 올 이유 한 가지와 계약을 보류할 조건 한 가지가 뭐였지?” 서로 먼저 답해 보고, 같은 면적의 다음 호실과 월 고정비를 비교하세요.</li>
+              </ol>
+            </details>
+          </section>
+          <div class="reader-section">
+            <div class="section-head"><h3 x-text="site.anchorType==='bus'?'정류장 주변 통행':'역세권 유동'"></h3><strong x-text="trafficVolume(site.traffic)"></strong></div>
+            <p class="data-date" x-show="site.traffic.status!=='not-applicable'" x-text="trafficCoverage(site.traffic)"></p>
+            <div class="station-traffic-lines"><template x-for="line in site.traffic.lines" :key="line.name"><span x-text="line.name+' '+number(line.dailyEvents)+'건/일'"></span></template></div>
+            <p class="data-date" x-show="site.traffic.lines.length > 1 && site.traffic.lines.reduce((sum, line) => sum + line.dailyEvents, 0) !== site.traffic.dailyEvents">노선별 일평균과 역 전체 일평균을 각각 반올림해 합계에 차이가 있습니다.</p>
+            <p class="fine" x-text="site.traffic.status==='not-applicable'?'정류장에서 생활상가까지 출퇴근·토요일 보행량을 직접 세어 보세요.':'승차와 하차를 더한 이용 건수입니다. 같은 사람의 왕복·환승이 포함될 수 있습니다. 출구에서 후보 호실로 이어지는 통행량은 현장에서 확인하세요.'"></p>
+            <details class="station-traffic-sources" x-show="site.traffic.sources.length"><summary>승하차 자료 출처</summary><template x-for="s in site.traffic.sources" :key="s.id"><div><a :href="s.url" x-text="s.label+' ↗'" target="_blank" rel="noopener"></a><p x-show="s.note" x-text="s.note"></p></div></template></details>
+          </div>
+          <section class="reader-section commentary"><div class="section-head"><h3>이곳을 검토하는 이유</h3></div>
+            <p x-text="prose(advice.rationale)"></p><div class="practice-note"><h4 x-text="practice==='western'?'정형외과·마취통증의학과 관점':'한의원 관점'"></h4><p x-text="prose(advice.profiles?.[practice])"></p></div>
+            <h4>판단이 달라지는 조건</h4><p x-text="prose(advice.risk)"></p>
+            <h4 x-show="advice.checks?.length">이 후보지에서 확인할 점</h4><ul class="check-list" x-show="advice.checks?.length"><template x-for="check in advice.checks || []" :key="check"><li x-text="check"></li></template></ul>
+          </section>
           <section class="reader-section site-premises" id="site-premises" tabindex="-1" aria-labelledby="premises-title" x-data="sitePremises"
             @guide-broker.window="reflectSelection('broker',$event.detail)" @guide-building-use.window="reflectSelection('building',$event.detail)">
             <div class="section-head"><h3 id="premises-title">상가 용도와 중개사 연락처</h3><span x-text="site.name+' 기준 직선 '+radiusLabel"></span></div>
@@ -204,74 +278,6 @@
               </section>
             </div>
           </section>
-          <section class="reader-section companion-tour" id="companion-tour" aria-labelledby="tour-title">
-            <div class="section-head"><h3 id="tour-title" tabindex="-1">동행 설명 시나리오</h3><a :href="usageGuide('companion','companion-tour')">가이드 ↗</a></div>
-            <p class="tour-brief" x-text="companionBrief.opening"></p>
-            <p x-text="companionBrief.qualifications"></p>
-            <h4>상가 입지 검토 의견</h4><blockquote x-text="'“'+companionBrief.opinion+'”'"></blockquote>
-            <details><summary>두 사람이 현장에서 볼 순서</summary>
-              <ol><li><b>출발 전에</b> <span x-text="'지금 보는 반경의 배후 아파트는 '+companionBrief.housing+'입니다. 지도에서 단지 정문과 후보 상가가 같은 쪽 보도에 있는지 짚어보세요.'"></span></li>
-                <li><b x-text="site.anchorType==='bus'?'정류장에서 상가까지':'역에서 상가까지'"></b> 한 분은 시간을 재고 다른 한 분은 신호·계단·우회 지점을 기록하세요. <a href="#first-walk-route">첫 방문 상권 경로 보기 ↓</a></li>
-                <li><b>상가 입구에서 15분</b> 한 분은 문 앞을 지나는 횟수와 건물에 들어가는 횟수를 나눠 세고, 다른 한 분은 진료층까지 올라가 간판·승강기·주차를 확인하세요. <a href="#room-notebook">호실 수첩 ↓</a></li>
-                <li><b>다음 후보로 떠나기 전</b> “다시 올 이유 한 가지와 계약을 보류할 조건 한 가지가 뭐였지?” 서로 먼저 답해 보고, 같은 면적의 다음 호실과 월 고정비를 비교하세요.</li>
-              </ol>
-            </details>
-            <nav class="tour-nav" aria-label="답사 우선순위대로 이동"><button type="button" x-show="visitOrder.previous" @click="openTour(visitOrder.previous?.siteId)" x-text="'← 이전 · '+(visitOrder.previous?.siteName || '')"></button><button type="button" x-show="!visitOrder.previous && visitOrder.first && visitOrder.first.siteId!==siteId" @click="openTour(visitOrder.first.siteId)">1위부터 시작</button><button type="button" x-show="visitOrder.next" @click="openTour(visitOrder.next?.siteId)" x-text="'다음 후보 · '+(visitOrder.next?.siteName || '')+' →'"></button></nav>
-          </section>
-          <div class="reader-section" id="nearby-institutions" tabindex="-1">
-            <div class="section-head"><h3>주변 의료기관</h3><span x-text="radiusLabel+' 직선거리'"></span></div>
-            <div class="metrics"><template x-for="metric in medicalMetrics" :key="metric.label"><div class="metric"><span x-text="metric.label"></span><strong x-text="number(metric.value)"></strong><small x-text="metric.value==null?'자료 없음':'곳'"></small></div></template></div>
-            <p class="fine" x-text="medicalNote"></p>
-            <p class="specialist" x-show="practice==='western'"><strong>전문의 보유 기관</strong> 정형외과 <b x-text="unit(ring.orthoSpecialist,'곳')"></b> · 마취통증의학과 <b x-text="unit(ring.painSpecialist,'곳')"></b></p>
-            <p class="data-date" x-text="'심평원 기관·약국 기준 '+dates.hira"></p>
-            <div class="directory-controls"><label>표시 기관 <select :value="directoryScope" @change="setScope($event.target.value)"><option value="pain">한의원 + 정형·통증 의원</option><option value="practice">선택한 개원 유형</option><option value="all">병·의원 전체 (치과 제외)</option></select></label>
-              <label>정렬 <select :value="pointOrder" @change="setOrder($event.target.value)"><option value="distance">가까운 순</option><option value="opened">최근 개설 순</option></select></label>
-            </div><p class="fine" x-text="openingSummary"></p>
-            <div class="distribution">
-              <div class="map-frame"><div class="map-legend"><template x-for="key in visibleCategories" :key="key"><span :class="key" x-text="categoryLabels[key]"></span></template></div>
-                <svg x-ref="distributionMap" class="distribution-map" viewBox="0 0 260 240" role="group" :aria-label="site.name+' 중심 '+radiusLabel+' 의료기관 방향·거리 분포도'"></svg>
-                <div class="distribution-tooltip" aria-hidden="true" hidden @pointerdown.window="if (!$event.target.closest('.distribution-map')) $el.hidden=true"></div>
-                <div class="map-foot"><span><i></i> 기준점</span><b x-text="site.anchorName || site.name"></b></div>
-              </div>
-              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설 순':'기준점 가까운 순'"></span> <small x-text="nearbyRows.length+'곳'"></small></b><small class="opening-column-label">개설 연월</small></header>
-                <p class="empty" x-show="!nearbyRows.length">선택한 반경과 유형에 해당하는 기관이 없습니다. 1km로 넓히거나 표시 기관을 바꿔 보세요.</p>
-                <div class="nearby-list"><template x-for="(row,i) in nearbyRows.slice(0,listLimit)" :key="i">
-                  <button class="provider-row" type="button" :aria-pressed="pointIndex===i" @click="selectPoint(i)">
-                    <i :class="pointClass(row)" aria-hidden="true"></i>
-                    <b class="provider-name"><span x-text="row.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(row)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span></b>
-                    <small class="provider-kind" x-text="pointLabel(row)"></small>
-                    <small class="opening-date" :title="openedLabel(row)"><span class="opening-short" aria-hidden="true" x-text="compactOpeningMonth(row.openedOn)"></span><span class="opening-full" x-text="openedLabel(row)"></span></small>
-                    <em class="provider-distance" x-text="distance(row.meters)"></em>
-                  </button>
-                </template><button class="show-more" type="button" x-show="nearbyRows.length>listLimit" @click="moreInstitutions()">기관 더 보기</button></div>
-              </div>
-            </div>
-            <div class="point-detail" x-show="activePoint"><span><b x-text="activePoint?.name"></b> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span> · <span x-text="pointLabel(activePoint)"></span></span><span x-text="openedLabel(activePoint)"></span><a href="#field-map">아래 임장 지도 ↓</a>
-              <p class="point-housing" x-show="activeHousingSummary" x-text="activeHousingSummary" aria-live="polite"></p>
-              <facility-footfall hidden x-effect="$el.facility=activePoint"></facility-footfall>
-              <field-walk data-provider hidden x-effect="$el.setRoute(site,radius,practice,activePoint)"></field-walk></div>
-          </div>
-          <div class="reader-section" id="market-context" tabindex="-1">
-            <div class="section-head"><h3>상권과 배후 세대</h3></div>
-            <div class="context-grid"><div><h4 x-text="'반경 '+radiusLabel+' 상권'"></h4><dl><dt>등록 업소</dt><dd x-text="unit(ring.shops,'곳')"></dd><dt>약국</dt><dd x-text="unit(ring.pharmacies,'곳')"></dd></dl>
-              <ul class="shop-mix" x-show="ring.shopMix?.length"><template x-for="mix in (ring.shopMix || []).slice(0,3)" :key="mix.name"><li><span x-text="mix.name"></span><span x-text="unit(mix.count,'곳')"></span></li></template></ul></div>
-              <div><h4 x-text="site.name+' 반경 '+radiusLabel+' 아파트'"></h4><dl><dt>배후세대</dt><dd x-text="housingText(housing)"></dd></dl><p class="fine" x-text="housingCoverage(housing)"></p></div></div>
-            <p class="fine">단지 좌표까지의 직선거리로 집계합니다. 경기 일부 단지는 같은 필지의 놀이시설을 위치로 사용합니다. 지도에서 병·의원을 누르면 그 기관 주변 단지를 볼 수 있습니다.</p>
-            <p class="data-date" x-text="'상가 '+dates.shops+(housing?.source?' · '+housing.source+' '+housing.asOf:'')"></p>
-          </div>
-          <div class="reader-section">
-            <div class="section-head"><h3 x-text="site.anchorType==='bus'?'정류장 주변 통행':'역세권 유동'"></h3><strong x-text="trafficVolume(site.traffic)"></strong></div>
-            <p class="data-date" x-show="site.traffic.status!=='not-applicable'" x-text="trafficCoverage(site.traffic)"></p>
-            <div class="station-traffic-lines"><template x-for="line in site.traffic.lines" :key="line.name"><span x-text="line.name+' '+number(line.dailyEvents)+'건/일'"></span></template></div>
-            <p class="data-date" x-show="site.traffic.lines.length > 1 && site.traffic.lines.reduce((sum, line) => sum + line.dailyEvents, 0) !== site.traffic.dailyEvents">노선별 일평균과 역 전체 일평균을 각각 반올림해 합계에 차이가 있습니다.</p>
-            <p class="fine" x-text="site.traffic.status==='not-applicable'?'정류장에서 생활상가까지 출퇴근·토요일 보행량을 직접 세어 보세요.':'승차와 하차를 더한 이용 건수입니다. 같은 사람의 왕복·환승이 포함될 수 있습니다. 출구에서 후보 호실로 이어지는 통행량은 현장에서 확인하세요.'"></p>
-            <details class="station-traffic-sources" x-show="site.traffic.sources.length"><summary>승하차 자료 출처</summary><template x-for="s in site.traffic.sources" :key="s.id"><div><a :href="s.url" x-text="s.label+' ↗'" target="_blank" rel="noopener"></a><p x-show="s.note" x-text="s.note"></p></div></template></details>
-          </div>
-          <section class="reader-section commentary"><div class="section-head"><h3>이곳을 검토하는 이유</h3></div>
-            <p x-text="prose(advice.rationale)"></p><div class="practice-note"><h4 x-text="practice==='western'?'정형외과·마취통증의학과 관점':'한의원 관점'"></h4><p x-text="prose(advice.profiles?.[practice])"></p></div>
-            <h4>판단이 달라지는 조건</h4><p x-text="prose(advice.risk)"></p>
-            <h4 x-show="advice.checks?.length">이 후보지에서 확인할 점</h4><ul class="check-list" x-show="advice.checks?.length"><template x-for="check in advice.checks || []" :key="check"><li x-text="check"></li></template></ul>
-          </section>
         </div>
       </article>
     </section>
@@ -295,7 +301,7 @@
       <div class="map-help-row"><p class="section-copy" x-text="site.name+' · '+scopeLabel+' '+nearbyRows.length+'곳'"></p>
         <a href="#site-premises">상가·중개사 정보 ↑</a><a href="./help/?guide=map" :href="usageGuide('map','field-map')">지도 사용법</a></div>
       <div x-data="visitRooms" @storage.window="reloadRooms()" @guide-room-picked="newRoom($event.detail.coordinate)" @guide-room-open="editRoom($event.detail.id)">
-        <opening-linked-map id="survey-map" x-effect="$el.setSelection(site, nearbyRows, radius, pointIndex)" x-init="$el.stationCandidates=allSites.filter(s=>s.anchorType==='station'); $watch('rooms', rows => $el.setRooms(rows)); $nextTick(() => $el.setRooms(rooms))" @guide-place="selectPoint($event.detail.index)" @guide-catchment="selectedHousing=$event.detail"></opening-linked-map>
+        <opening-linked-map id="survey-map" x-effect="$el.setSelection(site, nearbyRows, radius, pointIndex)" x-init="$el.stationCandidates=allSites.filter(s=>s.anchorType==='station'); $watch('rooms', rows => $el.setRooms(rows)); $nextTick(() => $el.setRooms(rooms))" @guide-place="selectPoint($event.detail.index)"></opening-linked-map>
         <div class="visit-notebook" id="room-notebook">
           <div class="walk-heading"><h3>후보 호실 수첩</h3><small>이 브라우저에 저장</small></div>
           <p x-show="!rooms.length && !draft">지도에서 ‘후보 호실 찍기’를 누르고 건물 위치를 선택하세요. 같은 건물의 호실도 따로 기록할 수 있습니다.</p>

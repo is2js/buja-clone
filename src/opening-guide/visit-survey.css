@@ -31,4 +31,4 @@
 .companion-tour blockquote{border-left:3px solid var(--mint);margin:0 0 12px;padding:4px 12px;color:var(--ink);font-size:15px;line-height:1.75}
 .companion-tour summary{cursor:pointer;color:var(--mint);font-weight:650}
 .companion-tour ol{padding-inline-start:22px}.companion-tour li{margin-block:8px}
-.tour-nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tour-nav button{font:inherit;font-size:13px;min-height:44px;padding:5px 12px;background:transparent;color:var(--ink);border:1px solid var(--line-light);cursor:pointer}.visit-queue .tour-start{color:var(--mint)}
+.visit-queue .tour-start{color:var(--mint)}
