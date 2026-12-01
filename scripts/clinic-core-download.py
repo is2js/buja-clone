@@ -11,7 +11,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTAL = 'https://www.data.go.kr'
-SOURCES = {'hira':'15051059', 'pop-admin':'15097972', 'pop-legal':'15099158', 'shops':'15083033'}
+SOURCES = {'hira':'15051059', 'pop-admin':'15097972', 'pop-legal':'15099158', 'shops':'15083033',
+           'households-legal':'15099159'}
 
 
 def download(source, directory):
@@ -57,7 +58,7 @@ def download(source, directory):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('sources', nargs='*', help='hira, shops, pop-admin, pop-legal')
+    parser.add_argument('sources', nargs='*', help=', '.join(SOURCES))
     parser.add_argument('--output', type=Path, default=ROOT/'work'/'clinic-input')
     arguments = parser.parse_args()
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:

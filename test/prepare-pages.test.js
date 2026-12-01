@@ -33,6 +33,7 @@ async function fixture(t) {
     'index.html':'<html>public application</html>',
     'assets/app.js':'console.log("public");',
     'data/geo.json':'{}','data/legal.json':'{}','data/gtx-public.json':'{}','data/gtx-coordinates.json':'{}','data/clinic-metro.json':'{}','data/sample-3d.json':'{}',
+    'opening-guide/index.html':'<main>개원 후보지 분석</main>',
     'data/SOURCES.md':'Independent source notices','data/real/businesses.json':'{"businessesByRegion":{}}',
     'data/buildings/manifest.json':'{"source":{"license":"ODbL-1.0"}}',
     'data/walking/seoul-hanam.json':'{"source":{"license":"ODbL-1.0"}}',
@@ -63,9 +64,11 @@ test('public artifact withholds local transactions and excludes unknown/private 
     assert.equal(value.status,'withheld');assert.equal(value.publicProfile,PUBLIC_PROFILE);assert.equal(value.asOf,null);assert.deepEqual(value.byRegion,{});assert.deepEqual(value.months,[]);
   }
   assert.match(await fs.readFile(path.join(root,'dist/data/real/transactions.json'),'utf8'),/987654321/);
+  assert.match(await fs.readFile(path.join(out,'opening-guide/index.html'),'utf8'),/개원 후보지 분석/);
   await assert.rejects(fs.access(path.join(out,'.env.local')));
   await assert.rejects(fs.access(path.join(out,'data/demo.json')));
   assert.match(await fs.readFile(path.join(out,'DATA-LICENSES.md'),'utf8'),/opendatacommons\.org\/licenses\/odbl\/1-0/);
+  assert.match(await fs.readFile(path.join(out,'DATA-LICENSES.md'),'utf8'),/15099159/);
   assert.equal(JSON.parse(await fs.readFile(path.join(out,'release-profile.json'),'utf8')).transactionsWithheld,true);
   const pointer=JSON.parse(await fs.readFile(path.join(root,'work/pages-output.json'),'utf8'));
   assert.equal(path.resolve(root,pointer.outputDir),out);assert.equal(pointer.profile,PUBLIC_PROFILE);
