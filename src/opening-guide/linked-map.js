@@ -76,6 +76,7 @@ class OpeningLinkedMap extends HTMLElement {
         <button type="button" data-catchment-retry hidden>다시 불러오기</button>
         <details data-catchment-list hidden><summary>반경 내 단지 보기</summary><ul></ul></details>
       </section>
+      <facility-footfall hidden></facility-footfall>
       <p class="olmap-survey-key"><span data-shop-legend><i class="shop-sign">▤</i> 100m 격자 업소 묶음 · <i class="outline-sign"></i> 확대 시 OSM 상업·판매 건물</span>
         <span><i class="room-unverified">?</i> 용도 미확인</span><span><i class="room-ledger">✓</i> 대장 열람 기록</span><span><i class="room-review">!</i> 변경·추가 확인</span></p>
       <p class="olmap-source" data-survey-source>가게 표식은 격자 안 업소의 평균 위치입니다. 건물색은 화면 내 OSM 분류를 따릅니다. 공실과 층·호별 허가 용도는 해당 매물과 건축물대장에서 확인하세요.</p>
@@ -332,6 +333,7 @@ class OpeningLinkedMap extends HTMLElement {
     const panel=this.querySelector('[data-catchment-panel]');
     if (!panel) return;
     const state=this.catchment.state, result=state?.result;
+    this.querySelector('facility-footfall').facility=this.rows[this.selectedIndex];
     const details=panel.querySelector('details');
     const changed=this.panelKey!==this.catchment.key;
     if (changed) details.open=false;

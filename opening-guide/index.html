@@ -168,7 +168,8 @@
               </div>
             </div>
             <div class="point-detail" x-show="activePoint"><span><b x-text="activePoint?.name"></b> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span> · <span x-text="pointLabel(activePoint)"></span></span><span x-text="openedLabel(activePoint)"></span><a href="#field-map">아래 임장 지도 ↓</a>
-              <p class="point-housing" x-show="activeHousingSummary" x-text="activeHousingSummary" aria-live="polite"></p></div>
+              <p class="point-housing" x-show="activeHousingSummary" x-text="activeHousingSummary" aria-live="polite"></p>
+              <facility-footfall hidden x-effect="$el.facility=activePoint"></facility-footfall></div>
           </div>
           <div class="reader-section">
             <div class="section-head"><h3>상권과 배후 세대</h3></div>

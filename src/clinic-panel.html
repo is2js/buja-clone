@@ -27,7 +27,13 @@
       <p x-show="clinicShopGroups.length" class="clinic-muted"><b>주요 업종</b> <span x-text="clinicShopGroups.slice(0,3).map(([name,n])=>name+' '+n.toLocaleString()+'곳').join(' · ')"></span></p>
       <details><summary>동 전체 업종 구성</summary><p x-show="!clinicShopGroups.length">집계 자료 없음</p><div class="clinic-counts"><template x-for="[name,n] in clinicShopGroups" :key="name"><p><span x-text="name"></span><b x-text="n.toLocaleString()+'곳'"></b></p></template></div><small x-text="clinicDong.businesses?.asOf"></small></details>
       <details @toggle="if($el.open && clinicDong?.kind==='dong') clinicLoadContext()"><summary>시간대별 유동인구</summary>
-        <template x-if="clinicFlow"><div><p x-text="clinicFlow.period+' · 행정동 전체 · '+(clinicFlow.unit || '명')"></p><div class="clinic-counts"><template x-for="band in clinicFlow.bands" :key="band.label"><p><span x-text="band.label"></span><b x-text="band.value.toLocaleString()"></b></p></template></div></div></template>
+        <template x-if="clinicFlow"><div>
+          <p x-text="clinicFlow.period+' · '+(clinicFlowRepeated?'해당 동 개별 유동인구 미확인':'행정동 전체 · '+(clinicFlow.unit || '명'))"></p>
+          <details :open="!clinicFlowRepeated"><summary x-text="clinicFlowRepeated?'같은 구의 여러 동에 반복된 원천값 보기':'시간대별 추정치 보기'"></summary>
+            <small x-show="clinicFlowRepeated">경기도 원천에 구 안의 모든 동이 동일한 값으로 수록돼 있습니다. TZ01~TZ10과 실제 시각의 대응은 미확인입니다.</small>
+            <div class="clinic-counts"><template x-for="band in clinicFlow.bands" :key="band.label"><p><span x-text="band.label"></span><b x-text="band.value.toLocaleString()+'명'"></b></p></template></div>
+          </details>
+        </div></template>
         <p x-show="!clinicFlow" x-text="clinicDong.kind==='legal'?'행정동을 선택하면 해당 동 기준 자료를 확인할 수 있어요.':clinicContextState==='loading'?'행정동 유동인구를 불러오는 중입니다.':clinicContextState==='error'?'유동인구 조회 실패':'이 행정동에 연결된 시간대별 자료가 없습니다.'"></p><button type="button" x-show="clinicDong.kind==='dong' && clinicContextState==='error'" @click="clinicLoadContext()">다시 조회</button>
       </details>
     </div></template>
@@ -87,7 +93,7 @@
   </div></template>
   <details class="clinic-files"><summary>기록 내보내기·가져오기</summary><p>개인 기록은 이 브라우저에 저장됩니다. 다른 기기로 옮길 때 파일을 사용하세요.</p><div class="clinic-actions"><button type="button" @click="clinicExport()">JSON 내보내기</button><label class="clinic-file">JSON 가져오기 <input type="file" accept=".json,application/json" @change="clinicReadImport($event.target)"></label></div><div x-show="clinicImport"><p x-text="'기존 기록을 파일의 후보 '+(clinicImport?.candidates.length||0)+'곳으로 교체합니다.'"></p><button type="button" @click="clinicConfirmImport()">가져온 기록으로 교체</button> <button type="button" @click="clinicImport=null">취소</button></div></details>
   <details class="clinic-sources" @toggle="if($el.open) clinicLoadContext()"><summary>자료 출처와 기준일</summary>
-    <template x-for="[id,s] in Object.entries(clinicSources)" :key="id"><p><a :href="s.url" target="_blank" rel="noopener noreferrer" x-text="s.label || id"></a> <span x-text="[s.asOf,s.status==='partial'?'일부 자료':s.status==='unavailable'?'자료 없음':'',s.note||s.notice].filter(Boolean).join(' · ')"></span></p></template>
+    <template x-for="[id,s] in Object.entries(clinicSources)" :key="id"><p><a :href="s.url" target="_blank" rel="noopener noreferrer" x-text="s.label || id"></a> <span x-text="[s.asOf,s.status==='partial'?'일부 자료':s.status==='unavailable'?'자료 없음':'',id==='gyeonggiFlow' && s.asOf==='2025-06'?'같은 시군구의 여러 동에 동일한 수치가 반복됩니다. TZ 구간의 실제 시각은 미확인입니다.':s.note||s.notice].filter(Boolean).join(' · ')"></span></p></template>
     <p>등록 현황과 기준기간의 통계입니다. 현 시점의 영업 여부는 확인이 필요합니다. 서울·경기 유동인구는 지역별 원천 기준을 따릅니다.</p><a href="https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1032850617" target="_blank" rel="noopener noreferrer">의료법 제33조 · 개설 절차</a>
   </details>
 </section>

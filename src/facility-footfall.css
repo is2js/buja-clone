@@ -1,0 +1,12 @@
+facility-footfall { display:block; width:100%; min-width:0; font-size:12px; }
+facility-footfall[hidden], facility-footfall [hidden] { display:none; }
+facility-footfall > section { margin-top:6px; padding:5px 0 3px 9px; border-inline-start:2px solid #528d85; }
+facility-footfall > section > small, facility-footfall > section > strong { display:block; color:inherit; }
+facility-footfall > section > small { opacity:.8; font-size:11px; }
+facility-footfall > section > strong { margin-top:2px; font-size:12px; font-weight:650; }
+facility-footfall details { margin-top:3px; }
+facility-footfall summary { width:fit-content; cursor:pointer; font-size:11px; }
+facility-footfall details p { margin:.3em 0; }
+facility-footfall details ul { list-style:none; margin:0; padding:0; }
+facility-footfall details a { display:inline-block; margin-right:.7em; text-decoration:underline; }
+.olmap-detail + facility-footfall, .olmap-catchment + facility-footfall { padding:8px 12px; }

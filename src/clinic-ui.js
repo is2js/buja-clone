@@ -191,6 +191,8 @@ export function createClinicController() {
     get clinicDong() {return this.clinicPilot && this.selectedDong ? this.mapSelectedRegion : null;},
     get clinicStats(){void this.clinicRevision; return regions[regionKey(this.clinicDong)] || null;},
     get clinicFlow(){void this.clinicRevision; return this.clinicDong?.kind==='dong' ? context?.flowByAdmin?.[this.clinicDong.code] : null;},
+    get clinicFlowRepeated(){return this.clinicFlow?.source==='gyeonggiFlow' && this.clinicFlow.period==='2025-06'
+      && ['41131','41133','41135'].includes(this.clinicDong?.code?.slice(0,5));},
     get clinicAddressRows(){void this.clinicRevision;const r=this.clinicDong; if(!r)return []; const k=r.kind==='legal'?'legalCode':'adminCode';return addressOnly.filter(x=>x[k]===(r.sourceCode || r.code) && x.kind===this.clinicKind);},
     get clinicGroupCounts(){return Object.entries(CLINIC_KINDS).map(([kind,label])=>({kind,label,value:this.clinicStats?.facilities ? countLabel(this.clinicStats.facilities[kind],this.clinicSources.facilities):'자료 없음'}));},
     get clinicShopGroups(){return Object.entries(this.clinicDong?.businesses?.categories || {}).sort((a,b)=>b[1]-a[1]);},
@@ -273,6 +275,7 @@ export function createClinicController() {
       this.clinicRedraw();
     },
     clinicInspectApartments(group){if(group?.length)this.clinicCatchmentPin=catchmentGroupLabel(group);},
+    clinicCatchmentRowLabel(row){return catchmentGroupLabel([row]);},
     get clinicCatchmentSummary(){return facilityCatchmentSummary(this.clinicCatchment);},
     clinicDismiss(){this.clinicCard=null;this.clinicPinned=false;this.clinicStationCard=null;this.clinicClearCatchment();},
     clinicDistance(row) {

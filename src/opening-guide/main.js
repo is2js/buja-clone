@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import '../facility-footfall.js';
 import guideData from '../opening-guide-data.json';
 import catchments from './candidate-catchments.json';
 import trafficData from './station-traffic.json';

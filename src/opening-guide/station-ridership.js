@@ -1,3 +1,6 @@
+import {validCoordinate} from '../clinic-notebook.js';
+import {distanceMeters} from '../walking.js';
+
 const number = new Intl.NumberFormat('ko-KR', {maximumFractionDigits:1});
 
 export function stationTrafficFor(site, dataset) {
@@ -22,4 +25,18 @@ export function trafficCoverage(traffic) {
   const lines = (traffic.lines || []).map(line => line.name).join('·');
   return [traffic.period, lines && '집계 '+lines,
     traffic.missingLines?.length && '미확인 '+traffic.missingLines.join('·')].filter(Boolean).join(' / ');
+}
+
+export function nearestObservedStation(coordinate, dataset) {
+  if (!validCoordinate(coordinate)) return null;
+  let nearest = null;
+  for (const [id, row] of Object.entries(dataset.sites)) {
+    if (!['available', 'partial'].includes(row.status) || !validCoordinate(row.coordinate) ||
+        !Number.isFinite(row.dailyEvents) || row.dailyEvents < 0) continue;
+    const meters = distanceMeters(coordinate, row.coordinate);
+    if (meters <= 1000 && (!nearest || meters < nearest.meters)) {
+      nearest = {...stationTrafficFor({id}, dataset), meters};
+    }
+  }
+  return nearest;
 }

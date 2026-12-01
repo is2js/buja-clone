@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import './facility-footfall.js';
 import { loadData } from './data.js';
 import { loadLegalData } from './legal.js';
 import { indexRegionChoices } from './region-index.js';

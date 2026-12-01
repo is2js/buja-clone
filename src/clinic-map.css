@@ -58,6 +58,9 @@ button.catchment-scene-pin { z-index:4;display:grid;place-items:center;width:24p
 .clinic-catchment-box select { min-height:30px; background:white; border-radius:4px; padding:0 4px; }
 .clinic-catchment-box strong { color:#4d2879; font-size:13px; }
 .clinic-catchment-box small { white-space:pre-line; }
+.clinic-catchment-box details small { display:block; }
+.clinic-catchment-list { margin:3px 0; padding:0; list-style:none; font-size:12px; line-height:1.45; }
+.clinic-catchment-list li { padding:3px 0; border-top:1px solid #7140ae28; }
 .clinic-catchment-open,.clinic-catchment-box button { color:#573086; text-decoration:underline; min-height:34px; font-size:12px; }
 .clinic-visit-card.is-hover .clinic-visit-place { padding:3px 0; }
 .clinic-visit-card.is-hover .clinic-visit-place:last-of-type { border-bottom:0; }

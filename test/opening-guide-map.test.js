@@ -61,7 +61,8 @@ test('coincident complexes have one safe SVG marker and retain individual counts
   assert.equal(catchmentGroups(state).length,1);
   assert.equal(markup.match(/data-catchment-pin=/g)?.length,1);
   assert.match(markup,/class="catchment-ring"/);assert.match(markup,/A&lt;단지&gt; · 321세대/);assert.match(markup,/B단지 · 세대수 미확인/);
-  assert.match(facilityCatchmentSummary(state),/확인분 321세대 · 단지 2곳 \(세대수 미확인 1곳\)/);
+  assert.match(facilityCatchmentSummary(state),/의원 중심 직선 500m · 배후 아파트 등록 321세대 · 단지 2곳 중 1곳 세대수 확인 · 부분 집계/);
+  assert.match(facilityCatchmentSummary({...state,result:{...state.result,households:null,missingCount:2}}),/등록 세대수 미확인 · 단지 2곳 중 0곳 세대수 확인 · 부분 집계/);
   assert.match(facilityCatchmentSummary({...state,result:{status:'available',households:0,complexes:[]}}),/0세대 · 단지 0곳/);
   assert.equal(catchmentSvg(null,view,mapProjection),'');
 });

@@ -43,7 +43,9 @@ export function facilityCatchmentSummary(state) {
   if (!result?.complexes.length) {
     return start+(result?.status==='available' && result.households===0 ? '0세대 · 단지 0곳' : '반경 내 위치가 확인된 아파트 자료 없음');
   }
-  const homes=Number.isFinite(result.households) ? (result.status==='partial' ? '확인분 ' : '')+number.format(result.households)+'세대' : '세대수 미확인';
-  return start+homes+' · 단지 '+number.format(result.complexes.length)+'곳'+
-    (result.missingCount ? ' (세대수 미확인 '+number.format(result.missingCount)+'곳)' : '');
+  const total=result.complexes.length;
+  const homes=Number.isFinite(result.households) ? '등록 '+number.format(result.households)+'세대' : '등록 세대수 미확인';
+  const counted=result.missingCount ? '단지 '+number.format(total)+'곳 중 '+number.format(total-result.missingCount)+'곳 세대수 확인'
+    : '단지 '+number.format(total)+'곳';
+  return [start+'배후 아파트 '+homes,counted,result.status==='partial' ? '부분 집계' : ''].filter(Boolean).join(' · ');
 }

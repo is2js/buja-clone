@@ -18,6 +18,11 @@
   ],
   "sites": {
     "gwanggyo": {
+      "name": "광교역",
+      "coordinate": [
+        127.044856,
+        37.301735
+      ],
       "status": "available",
       "dailyEvents": 7173,
       "lines": [
@@ -31,6 +36,11 @@
       "missingLines": []
     },
     "gwanggyo-jungang": {
+      "name": "광교중앙역",
+      "coordinate": [
+        127.052625,
+        37.287738
+      ],
       "status": "available",
       "dailyEvents": 25127,
       "lines": [
@@ -44,6 +54,11 @@
       "missingLines": []
     },
     "sanghyeon": {
+      "name": "상현역",
+      "coordinate": [
+        127.06958,
+        37.298685
+      ],
       "status": "available",
       "dailyEvents": 18495,
       "lines": [
@@ -57,6 +72,11 @@
       "missingLines": []
     },
     "seongbok": {
+      "name": "성복역",
+      "coordinate": [
+        127.080758,
+        37.314043
+      ],
       "status": "available",
       "dailyEvents": 32649,
       "lines": [
@@ -70,6 +90,11 @@
       "missingLines": []
     },
     "suji-gu-office": {
+      "name": "수지구청역",
+      "coordinate": [
+        127.095581,
+        37.323009
+      ],
       "status": "available",
       "dailyEvents": 28594,
       "lines": [
@@ -83,6 +108,11 @@
       "missingLines": []
     },
     "dongcheon": {
+      "name": "동천역",
+      "coordinate": [
+        127.102794,
+        37.338684
+      ],
       "status": "available",
       "dailyEvents": 18631,
       "lines": [
@@ -96,6 +126,11 @@
       "missingLines": []
     },
     "migeum": {
+      "name": "미금역",
+      "coordinate": [
+        127.108903,
+        37.351183
+      ],
       "status": "available",
       "dailyEvents": 58547,
       "lines": [
@@ -114,6 +149,11 @@
       "missingLines": []
     },
     "jeongja": {
+      "name": "정자역",
+      "coordinate": [
+        127.108091,
+        37.366037
+      ],
       "status": "available",
       "dailyEvents": 53852,
       "lines": [
@@ -132,6 +172,11 @@
       "missingLines": []
     },
     "pangyo": {
+      "name": "판교역",
+      "coordinate": [
+        127.111135,
+        37.394798
+      ],
       "status": "available",
       "dailyEvents": 77618,
       "lines": [
@@ -150,6 +195,11 @@
       "missingLines": []
     },
     "cheonggyesan": {
+      "name": "청계산입구역",
+      "coordinate": [
+        127.05434,
+        37.448715
+      ],
       "status": "available",
       "dailyEvents": 10348,
       "lines": [
@@ -163,6 +213,11 @@
       "missingLines": []
     },
     "yangjae-forest": {
+      "name": "양재시민의숲역",
+      "coordinate": [
+        127.03842,
+        37.470964
+      ],
       "status": "available",
       "dailyEvents": 27599,
       "lines": [
@@ -176,6 +231,11 @@
       "missingLines": []
     },
     "yangjae": {
+      "name": "양재역",
+      "coordinate": [
+        127.034099,
+        37.484454
+      ],
       "status": "available",
       "dailyEvents": 94273,
       "lines": [
@@ -194,6 +254,11 @@
       "missingLines": []
     },
     "gangnam": {
+      "name": "강남역",
+      "coordinate": [
+        127.027879,
+        37.497385
+      ],
       "status": "available",
       "dailyEvents": 194380,
       "lines": [
@@ -212,6 +277,11 @@
       "missingLines": []
     },
     "sinnonhyeon": {
+      "name": "신논현역",
+      "coordinate": [
+        127.024417,
+        37.504444
+      ],
       "status": "available",
       "dailyEvents": 85294,
       "lines": [
@@ -230,6 +300,11 @@
       "missingLines": []
     },
     "nonhyeon": {
+      "name": "논현역",
+      "coordinate": [
+        127.021366,
+        37.511115
+      ],
       "status": "available",
       "dailyEvents": 47100,
       "lines": [
@@ -248,6 +323,11 @@
       "missingLines": []
     },
     "sinsa": {
+      "name": "신사역",
+      "coordinate": [
+        127.019761,
+        37.516125
+      ],
       "status": "available",
       "dailyEvents": 68475,
       "lines": [
@@ -266,12 +346,22 @@
       "missingLines": []
     },
     "daejang": {
+      "name": "판교대장동",
+      "coordinate": [
+        127.06995,
+        37.370417
+      ],
       "status": "not-applicable",
       "dailyEvents": null,
       "lines": [],
       "missingLines": []
     },
     "ori": {
+      "name": "오리역",
+      "coordinate": [
+        127.108985,
+        37.339832
+      ],
       "status": "available",
       "dailyEvents": 20422,
       "lines": [
@@ -284,6 +374,11 @@
       "missingLines": []
     },
     "sunae": {
+      "name": "수내역",
+      "coordinate": [
+        127.114216,
+        37.378435
+      ],
       "status": "available",
       "dailyEvents": 23931,
       "lines": [
@@ -296,6 +391,11 @@
       "missingLines": []
     },
     "seohyeon": {
+      "name": "서현역",
+      "coordinate": [
+        127.123249,
+        37.384931
+      ],
       "status": "available",
       "dailyEvents": 47499,
       "lines": [
@@ -308,6 +408,11 @@
       "missingLines": []
     },
     "imae": {
+      "name": "이매역",
+      "coordinate": [
+        127.127048,
+        37.394736
+      ],
       "status": "available",
       "dailyEvents": 13045,
       "lines": [
@@ -325,6 +430,11 @@
       "missingLines": []
     },
     "jukjeon": {
+      "name": "죽전역",
+      "coordinate": [
+        127.107385,
+        37.324575
+      ],
       "status": "available",
       "dailyEvents": 29695,
       "lines": [
@@ -337,6 +447,11 @@
       "missingLines": []
     },
     "seongnam": {
+      "name": "성남역",
+      "coordinate": [
+        127.11949,
+        37.394709
+      ],
       "status": "available",
       "dailyEvents": 6394,
       "lines": [

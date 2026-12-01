@@ -104,7 +104,12 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
   await fs.writeFile(path.join(stage,'release-profile.json'),JSON.stringify(profile,null,2)+'\n');
   const railCredits='- 국가철도공단 [도시철도 역사](https://www.data.go.kr/data/15013205/standard.do) 및 [노선 순서](https://www.data.go.kr/data/15013203/standard.do) · 이용허락범위 제한 없음. 서울특별시 [역사 좌표 자료](https://www.data.go.kr/data/15171250/fileData.do) · 공공누리 제1유형. 서울특별시 [수도권 노선도](https://english.seoul.go.kr/wp-content/uploads/2025/09/route-map.pdf)와 대조한 역 간 직선 개략도입니다.';
   const clinicCredits=[railCredits,...clinic.sourceFiles.map(s=>`- [${s.label}](${s.url}) · ${s.license} · 자료 기준 ${s.asOf || '미상'}`)].join('\n');
-  const guideCredits = openingGuide.sources.map(s => `- [${s.label}](${s.url}) · ${s.license}`).join('\n');
+  const guideCredits = [
+    ...openingGuide.sources.map(s => `- [${s.label}](${s.url}) · ${s.license}`),
+    '- 서울신용보증재단·서울특별시 [길단위인구-상권](https://data.seoul.go.kr/dataList/OA-15568/S/1/datasetView.do) 및 [상권 영역](https://data.seoul.go.kr/dataList/OA-15560/F/1/datasetView.do) · 이용허락범위 제한 없음. 의료기관 위치가 속한 상권의 분기 추정치를 표시합니다.',
+    '- 경기도 [시군구 행정동별 시간대별 유동인구](https://www.data.go.kr/data/15151641/fileData.do) · 공공누리 제1유형. 같은 값이 여러 동에 반복되는 지역은 원천의 한계를 표시합니다.',
+    '- 서울특별시 [역별 승하차](https://data.seoul.go.kr/dataList/OA-12914/F/1/datasetView.do) · 국토교통부 [정류장별 이용량](https://www.data.go.kr/data/15071607/fileData.do) · 이용허락범위 제한 없음. 같은 기간의 관측분을 역별 일평균으로 집계했습니다.',
+  ].join('\n');
   await fs.writeFile(path.join(stage,'DATA-LICENSES.md'),LICENSE_NOTICE+'\n## 서울·성남 개업 임장\n\n기관 기본정보·인구·업종 좌표·교통·시간대별 통계를 지도 비교용으로 가공했습니다. 각 자료의 기준일 및 적용 지역은 데이터 출처 카드에 표시합니다. 후보지와 현장 기록은 사용자의 기기에 저장됩니다.\n\n'+clinicCredits+'\n\n## 광교–판교 개원 후보지 분석\n\n기관 위치·업종·지역통계를 후보지별로 재집계했습니다. 항목별 기준일과 방법은 [전용 페이지](opening-guide/#sources)에서 확인할 수 있습니다.\n\n'+guideCredits+'\n');
   await fs.writeFile(path.join(stage,'.nojekyll'),'');
   // Preserve an old verified artifact as a reversible sibling before replacing it.

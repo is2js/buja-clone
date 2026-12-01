@@ -179,7 +179,8 @@ def build(sites, dates, counts):
             fields = {k: v for k, v in observation.items() if k != 'count'}
             lines.append({'name': line, 'dailyEvents': mean(observation['count']), **fields})
         state = 'not-applicable' if not site['lines'] else 'unavailable' if not lines else 'partial' if missing else 'available'
-        output['sites'][site['id']] = {'status': state, 'dailyEvents': mean(total) if lines else None,
+        output['sites'][site['id']] = {'name': site['name'], 'coordinate': site['coordinate'],
+                                      'status': state, 'dailyEvents': mean(total) if lines else None,
                                       'lines': lines, 'missingLines': missing}
     return output
 
