@@ -1,5 +1,6 @@
 import { CLINIC_KINDS, isFieldFacility } from './clinic-notebook.js';
 import { metroSvg, metroStationName, metroColor } from './clinic-metro-map.js';
+import { clinicMarkerLabel, compactOpeningMonth } from './clinic-marker-label.js';
 
 // Both renderers use the same point grid and geographic radius. The grid only
 // reduces the number of drawn symbols. Analytics always use the original rows.
@@ -35,7 +36,7 @@ async function clinicCopyText(value,label) {
 }
 
 export const clinicMapTools = {
-  clinicMarkers, clinicDirectionsUrl, clinicCopyText, metroStationName, metroColor,
+  clinicMarkers, clinicDirectionsUrl, clinicCopyText, compactOpeningMonth, metroStationName, metroColor,
   clinicStationCard:null,
   clinicOpenStation(station) {
     this.clinicDismiss();
@@ -99,22 +100,28 @@ export function clinicGroups(points, {width,height,bounds,project,near=false}) {
     const kind = type === 'pharmacy' ? '약국' : CLINIC_KINDS[type];
     const mixed = count > 1 && rows.some(row=>row.kind !== rows[0].kind);
     const zoomable = count > 1 && !same && !near;
-    const label = count === 1 ? rows[0].name + ' · ' + kind :
+    const previewLines = rows.slice(0,3).map(row => row.kind === 'pharmacy'
+      ? row.name + ' · 약국' : clinicMarkerLabel(row.name,row.openedOn));
+    if (count > previewLines.length) previewLines.push('외 ' + (count - previewLines.length) + '곳');
+    const preview = previewLines.join('\n');
+    const label = count === 1 ? preview :
       (same ? '같은 좌표 ' : '주변 ') + (mixed ? '기관 ' : kind + ' ') + count + '곳' + (zoomable ? ' · 확대' : ' · 목록 보기');
-    return {rows,coordinate:same ? rows[0].coordinate : sum.map(n=>n/count),zoomable,label,
+    return {rows,coordinate:same ? rows[0].coordinate : sum.map(n=>n/count),zoomable,label,preview,
       style:mixed ? 'cluster' : style, symbol:count === 1 ? symbol : count > 99 ? '99+' : String(count)};
   });
 }
 
-function svgSymbol(coordinate, {attribute,style,symbol,label,selected=false}, view, project) {
+function svgSymbol(coordinate, {attribute,style,symbol,label,preview,selected=false}, view, project) {
   const [x,y] = project(...coordinate), scale = view.w / view.pixelWidth;
   const candidate = style === 'candidate';
   let shape = '<circle class="clinic-glyph" r="11"/>';
   if (candidate) shape = '<path class="clinic-glyph" d="M0 0Q-12 -13 -12 -20a12 12 0 1 1 24 0Q12 -13 0 0Z"/>';
   else if (style === 'pharmacy') shape = '<rect class="clinic-glyph" x="-10" y="-10" width="20" height="20" rx="4"/>';
   else if (style.endsWith('hospital')) shape = '<rect class="clinic-glyph" x="-13" y="-10" width="26" height="20" rx="6"/>';
-  return '<g class="clinic-map-symbol clinic-'+style+(selected?' is-selected':'')+'" '+attribute+' role="button" tabindex="0" aria-label="'+escape(label)+'" transform="translate('+x+' '+y+') scale('+scale+')">' +
-    '<title>'+escape(label)+'</title><circle class="clinic-hit-area" cy="'+(candidate ? -18 : 0)+'" r="17"/>'+shape+
+  const previewAttribute = preview ? ' data-clinic-preview="'+escape(preview)+'"' : '';
+  const title = preview && preview !== label ? label+'\n'+preview : label;
+  return '<g class="clinic-map-symbol clinic-'+style+(selected?' is-selected':'')+'" '+attribute+previewAttribute+' role="button" tabindex="0" aria-label="'+escape(label)+'" transform="translate('+x+' '+y+') scale('+scale+')">' +
+    '<title>'+escape(title)+'</title><circle class="clinic-hit-area" cy="'+(candidate ? -18 : 0)+'" r="17"/>'+shape+
     '<text aria-hidden="true" y="'+(candidate ? -19 : 0)+'">'+escape(symbol)+'</text></g>';
 }
 

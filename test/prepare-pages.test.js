@@ -81,6 +81,23 @@ test('public artifact withholds local transactions and excludes unknown/private 
   await assert.rejects(fs.access(path.join(out,'data/clinic/core/v-ffffffffffffff/regions.json')));
 });
 
+test('clinic release accepts a registered opening date and rejects impossible or post-snapshot dates',async t=>{
+  const root=await fixture(t);
+  const dir=path.join(root,'dist/data/clinic/core');
+  const record={id:'0123456789abcdef0123',name:'예시의원',address:'',kind:'clinic',typeLabel:'의원',
+    coordinate:null,departments:[],legalCode:null,adminCode:null};
+  const save=openedOn=>fs.writeFile(path.join(dir,clinicIndex.unlocatedFile),JSON.stringify([{...record,openedOn}]));
+  await fs.writeFile(path.join(dir,'index.json'),JSON.stringify({...clinicIndex,unlocatedCount:1}));
+  await save('2026-03-18');
+  const {outputDir}=await preparePages({projectRoot:root});
+  const published=JSON.parse(await fs.readFile(path.join(outputDir,'data/clinic/core',clinicIndex.unlocatedFile),'utf8'));
+  assert.equal(published[0].openedOn,'2026-03-18');
+  for (const date of ['2026-02-30','2026-10-01']) {
+    await save(date);
+    await assert.rejects(preparePages({projectRoot:root}),/심평원 등록 개설일/);
+  }
+});
+
 test('public clinic release rejects a dental hospital formerly pooled with medical hospitals',async t=>{
   const root=await fixture(t);
   const core=path.join(root,'dist/data/clinic/core');

@@ -5,6 +5,7 @@ opening-linked-map{display:block;margin-top:10px;min-width:0}
 .olmap-tools button,.olmap-detail button{min-height:44px;min-width:44px;border:1px solid var(--line,#35524f);background:#102426;color:#e5f2ea;font:inherit;cursor:pointer}
 .olmap-tools button{padding:3px 8px;font-size:16px}.olmap-tools [data-fit]{font-size:13px}
 .olmap-frame{position:relative;border:1px solid var(--line,#35524f)}
+.olmap-marker-preview{position:absolute;z-index:10;pointer-events:none;width:max-content;max-width:min(330px,calc(100% - 12px));box-sizing:border-box;padding:7px 10px;border:1px solid #b8d1c6;border-radius:7px;background:#fff;color:#163d34;box-shadow:0 2px 10px #122c2833;font:650 12px/1.55 system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere}
 .olmap-surface{width:100%;height:clamp(290px,48vh,450px);display:block;background:#e6eeea;cursor:grab;touch-action:none;user-select:none}
 .olmap-surface:active{cursor:grabbing}
 .olmap-surface [data-highlight],.olmap-surface [data-ring],.olmap-surface [data-anchor]{pointer-events:none}

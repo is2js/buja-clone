@@ -31,11 +31,12 @@
 .clinic-map-key i { min-width:17px; height:17px; border-radius:4px; }
 .clinic-map-key button[aria-pressed=false] i { background:white; color:var(--clinic-ink); border:1px solid var(--clinic-ink); }
 .clinic-visit-card { width:min(310px,calc(100% - 66px)); max-height:76%; overscroll-behavior:contain; padding:0 9px 8px; }
-.clinic-visit-card.is-hover { max-height:50%; }
+.clinic-visit-card.is-hover { max-height:50%; padding:5px 9px; }
 .clinic-visit-head { position:sticky; top:0; z-index:1; min-height:22px; background:#fcfefc; padding:3px 0 0; }
 .clinic-visit-head button { min-width:40px; min-height:40px; line-height:1; font-size:20px; }
 .clinic-place-title { display:flex; gap:6px; align-items:baseline; }
 .clinic-place-title strong { color:#193b34; overflow-wrap:anywhere; }
+.clinic-place-opened { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .clinic-visit-card .clinic-place-address { margin:3px 0; font-size:12px; color:#394d48; line-height:1.45; user-select:text; }
 .clinic-place-actions { display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px; }
 .clinic-place-actions a,.clinic-place-actions button,.clinic-visit-source a { display:inline-flex; align-items:center; min-height:40px; font:600 11px/1.4 system-ui,sans-serif; padding:4px; color:#244c6e; }
@@ -43,6 +44,7 @@
 .clinic-place-actions button,.clinic-visit-source a { text-decoration:underline; text-underline-offset:2px; }
 .clinic-visit-source { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 4px; }
 .clinic-visit-card.is-hover .clinic-visit-place { padding:3px 0; }
+.clinic-visit-card.is-hover .clinic-visit-place:last-of-type { border-bottom:0; }
 .clinic-transit-controls { display:flex; flex-wrap:wrap; gap:4px 7px; align-items:center; margin:5px 0; }
 .clinic-transit-controls button { min-height:40px; border-radius:7px; padding:4px 7px; background:#fff; }
 .clinic-transit-controls button[aria-pressed=true] { border-color:#617684; background:#e6eff4; color:#263e4d; }

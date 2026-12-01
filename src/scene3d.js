@@ -396,7 +396,7 @@ export async function createSample3D({container,area,center,zoom,signal,building
     refreshActualBuildings();
     clinicOverlay = createClinicSceneOverlay(map,maplibregl.Marker,{
       onInspect:onClinicInspect, onCandidate:onClinicCandidate, onStation:onClinicStation, onPick:onClinicPick,
-      isWalkPicking:walkPicking, onWalkPoint:walkPoint, beforeSelect:()=>clearBuildingInteraction(),
+      isWalkPicking:walkPicking, onWalkPoint:walkPoint, beforeSelect:()=>clearBuildingInteraction(), onFacilityPreview:clearHover,
     });
     bindSceneMapClick(map, {isPicking, onMapPoint, isClinicActive:()=>clinicOverlay.active, onClinicMapBackground, onRegionSelect});
     const getView=()=>{const c=map.getCenter(),center=[c.lng,c.lat];return {center,zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch(),area:currentArea,viewportArea:provinceAtCoordinate(geo,center)};};

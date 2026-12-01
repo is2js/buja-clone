@@ -151,14 +151,6 @@ def catchments(sites, coordinate):
                 yield site, distance
 
 
-def registered_opening(value, snapshot_date):
-    try:
-        opening = date.fromisoformat(value.strip())
-    except ValueError:
-        return None
-    return opening.isoformat() if opening <= snapshot_date else None
-
-
 def read_providers(sites, archive, index, legal, snapshot_date):
     selected = {}
     # HIRA uses e.g. 성남분당구 for the administrative 시군구 column.
@@ -203,7 +195,7 @@ def read_providers(sites, archive, index, legal, snapshot_date):
                     if not uid or uid in selected:
                         raise ValueError("심평원 기관키 누락 또는 중복")
                     point = {"name": row["요양기관명"].strip(), "kind": kind, "typeLabel": label,
-                             "openedOn": registered_opening(row["개설일자"], snapshot_date),
+                             "openedOn": core.registered_opening(row["개설일자"], snapshot_date),
                              "coordinate": [round(c, 6) for c in coordinate]}
                     selected[uid] = (point, memberships, {})
     return selected, diagnostics

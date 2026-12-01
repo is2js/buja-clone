@@ -13,6 +13,7 @@ import re
 import shutil
 import tempfile
 import uuid
+from datetime import date
 from zipfile import ZipFile
 
 from shapely import make_valid, STRtree
@@ -169,7 +170,15 @@ def tile(coordinate):
     return tuple(round(v*1_000_000)//20_000 for v in coordinate)
 
 
-def collect_facilities(folder,regions,gu_names,legal_names,legal,admin,bounds):
+def registered_opening(value, snapshot_date):
+    try:
+        opened = date.fromisoformat((value or '').strip())
+    except ValueError:
+        return None
+    return opened.isoformat() if opened <= snapshot_date else None
+
+
+def collect_facilities(folder,regions,gu_names,legal_names,legal,admin,bounds,snapshot_date):
     used={}
     unlocated=[]
     groups=collections.defaultdict(list)
@@ -200,6 +209,7 @@ def collect_facilities(folder,regions,gu_names,legal_names,legal,admin,bounds):
                     if not source_key or source_key in used:raise ValueError('중복 또는 결측 기관 식별자')
                     record={'id':hashlib.sha256(source_key.encode()).hexdigest()[:20],
                             'name':row['요양기관명'].strip(),'kind':kind,'typeLabel':row['종별코드명'],
+                            'openedOn':registered_opening(row['개설일자'], snapshot_date),
                             'coordinate':[round(v,6) for v in coord] if coord else None,
                             'address':row['주소'].strip(),'departments':[],'legalCode':regional_legal,'adminCode':regional_admin}
                     used[source_key]=record
@@ -290,7 +300,8 @@ def run(folder,out):
     diagnostics={}
     for prefix,name,key in [('legal:','pop-legal','populationLegal'),('dong:','pop-admin','populationAdmin')]:
         diagnostics[key]=population(folder,name,prefix,regions,sources[key]['asOf'])
-    groups,missing,diagnostics['facilities']=collect_facilities(folder,regions,gu_names,legal_names,legal,admin,bounds)
+    snapshot_date = date.fromisoformat(sources['facilities']['asOf'])
+    groups,missing,diagnostics['facilities']=collect_facilities(folder,regions,gu_names,legal_names,legal,admin,bounds,snapshot_date)
     shops,categories,diagnostics['shops']=collect_shops(folder,bounds)
     out.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='buja-clinic-') as temporary:

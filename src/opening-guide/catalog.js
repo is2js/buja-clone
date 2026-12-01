@@ -12,7 +12,4 @@ export function catalogLines(site) {
   return site.lines?.length ? site.lines : ['노선 미상'];
 }
 
-export function compactOpeningMonth(date) {
-  const match = /^(\d{4})-(0[1-9]|1[0-2])-\d{2}$/.exec(date || '');
-  return match ? match[1].slice(-2) + '. ' + match[2] : '미상';
-}
+export {compactOpeningMonth} from '../clinic-marker-label.js';

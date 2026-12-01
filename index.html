@@ -169,12 +169,12 @@
           <template x-if="clinicActive && clinicCard?.length">
             <aside class="clinic-point-card clinic-visit-card" :class="{'is-hover':!clinicPinned}" aria-label="의료기관 정보" tabindex="-1"
                    x-effect="if (clinicPinned) $nextTick(()=>$el.focus({preventScroll:true}))" @keydown.escape.stop.prevent="clinicDismiss()">
-              <div class="clinic-visit-head"><small x-text="clinicCard.length>1 ? '묶음 위치 · '+clinicCard.length+'곳' : '등록 기관'"></small><button type="button" x-show="clinicPinned" @click="clinicDismiss()" aria-label="의료기관 카드 닫기">×</button></div>
-              <template x-for="item in (clinicPinned ? clinicCard : clinicCard.slice(0,2))" :key="item.id">
+              <div class="clinic-visit-head" x-show="clinicPinned || clinicCard.length>1"><small x-text="clinicCard.length>1 ? '묶음 위치 · '+clinicCard.length+'곳' : '등록 기관'"></small><button type="button" x-show="clinicPinned" @click="clinicDismiss()" aria-label="의료기관 카드 닫기">×</button></div>
+              <template x-for="item in (clinicPinned ? clinicCard : clinicCard.slice(0,3))" :key="item.id">
                 <section class="clinic-visit-place" :class="'clinic-'+clinicMarkers[item.kind].style" x-data="{copyMessage:''}">
-                  <div class="clinic-place-title"><i aria-hidden="true" x-text="clinicMarkers[item.kind].symbol"></i><strong x-text="item.name"></strong></div>
-                  <small x-text="[item.kind==='pharmacy' ? '약국' : clinicKinds[item.kind], item.kind==='hospital' ? item.typeLabel : '', clinicDistance(item)].filter(Boolean).join(' · ')"></small>
-                  <p class="clinic-place-address" x-text="item.address || '주소 자료 없음'"></p>
+                  <div class="clinic-place-title"><i aria-hidden="true" x-text="clinicMarkers[item.kind].symbol"></i><strong x-text="item.name"></strong><small class="clinic-place-opened" x-show="item.kind!=='pharmacy'" x-text="'개설일 '+compactOpeningMonth(item.openedOn)"></small></div>
+                  <small x-show="clinicPinned" x-text="[item.kind==='pharmacy' ? '약국' : clinicKinds[item.kind], item.kind==='hospital' ? item.typeLabel : '', clinicDistance(item)].filter(Boolean).join(' · ')"></small>
+                  <p class="clinic-place-address" x-show="clinicPinned" x-text="item.address || '주소 자료 없음'"></p>
                   <div class="clinic-place-actions" x-show="clinicPinned">
                     <a x-show="clinicDirectionsUrl(item)" :href="clinicDirectionsUrl(item)" target="_blank" rel="noopener noreferrer" :aria-label="item.name+' 카카오맵 길찾기 (새 창)'">카카오맵 길찾기 ↗</a>
                     <button type="button" x-show="item.address" @click="copyMessage=await clinicCopyText(item.address,'주소')">주소 복사</button>
@@ -183,7 +183,7 @@
                   <small x-show="copyMessage && clinicPinned" x-text="copyMessage" role="status"></small>
                 </section>
               </template>
-              <small x-show="!clinicPinned">마커를 누르면 주소 복사와 길찾기</small>
+              <small x-show="!clinicPinned && clinicCard.length>3" x-text="'외 '+(clinicCard.length-3)+'곳'"></small>
               <div class="clinic-visit-source" x-show="clinicPinned"><small x-text="'심평원 등록 기준 '+(clinicSources.facilities?.asOf || '확인 중')"></small><a :href="clinicVerifyUrl" target="_blank" rel="noopener noreferrer">심평원에서 운영 정보 확인 ↗</a></div>
             </aside>
           </template>

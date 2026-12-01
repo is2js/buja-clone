@@ -7,6 +7,7 @@ import {decisionPanel} from './decision-panel.js';
 import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
 import './linked-map.js';
+import {clinicMarkerLabel} from '../clinic-marker-label.js';
 import './style.css';
 import {catalogLineColors, catalogLines, compactOpeningMonth} from './catalog.js';
 import './catalog.css';
@@ -74,9 +75,9 @@ function renderDistribution(svg, site, rows, radius, selectedIndex) {
       if (!coordValid(place.coordinate)) continue;
       const [x,y]=project(place.coordinate);
       const dot=node('circle',{cx:x,cy:y,r:3.4,fill:pointColors[category(place)],'fill-opacity':.88,stroke:'#09191c','stroke-width':.95});
-      dot.append(node('title',{},place.name));
+      dot.append(node('title',{},clinicMarkerLabel(place.name, place.openedOn)));
       frag.append(dot);
-      if (i===selectedIndex) add('circle',{cx:x,cy:y,r:6.3,fill:'none',stroke:'#fff3d3','stroke-width':1.7});
+      if (i===selectedIndex) add('circle',{cx:x,cy:y,r:6.3,fill:'none',stroke:'#fff3d3','stroke-width':1.7,'pointer-events':'none'});
     }
   }
   add('path',{d:'M130 114L136 120L130 126L124 120Z',fill:'#ffda80',stroke:'#142225','stroke-width':1.5});

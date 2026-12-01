@@ -2,12 +2,14 @@ import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoom
 import {clinicSvg} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
+import {clinicMarkerLabel} from '../clinic-marker-label.js';
 import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from './linked-map-view.js';
 import {OpeningMapScene} from './linked-map-3d.js';
 import '../clinic-map.css';
 import './linked-map.css';
 
 const svgNS = 'http://www.w3.org/2000/svg';
+let previewId = 0;
 function svgElement(tag, attributes) {
   const el = document.createElementNS(svgNS, tag);
   for (const [k,v] of Object.entries(attributes)) el.setAttribute(k, v);
@@ -51,6 +53,7 @@ class OpeningLinkedMap extends HTMLElement {
           <g data-facilities></g><g data-highlight aria-hidden="true"></g>
         </svg>
         <div class="olmap-scene" data-scene hidden></div>
+        <div class="olmap-marker-preview" role="tooltip" hidden></div>
         <a class="olmap-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>
       </div>
       <p class="olmap-notice" data-notice role="status"></p>
@@ -59,8 +62,23 @@ class OpeningLinkedMap extends HTMLElement {
       <p class="olmap-source">◆ 기준점 · 점선은 직선 반경 · 철도선은 역 사이 개략도 <a href="#sources">자료 출처</a></p>`;
     this.surface = this.querySelector('svg');
     this.tileLayer = this.querySelector('[data-tiles]');
+    this.frame = this.querySelector('.olmap-frame');
+    this.preview = this.querySelector('.olmap-marker-preview');
+    this.preview.id = 'opening-marker-preview-' + (++previewId);
     this.abort = new AbortController();
     const listen = (target,event,fn,options={}) => target.addEventListener(event,fn,{...options,signal:this.abort.signal});
+    listen(this.frame,'pointerover',e=>{
+      if (e.pointerType==='mouse' || e.pointerType==='pen') this.showMarkerPreview(e.target.closest('[data-clinic-preview]'));
+    });
+    listen(this.frame,'focusin',e=>{
+      const marker=e.target.closest('[data-clinic-preview]');
+      if (marker?.matches(':focus-visible')) this.showMarkerPreview(marker);
+    });
+    for (const event of ['pointerout','focusout']) listen(this.frame,event,e=>{
+      if (this.previewMarker?.contains(e.target) && !this.previewMarker.contains(e.relatedTarget)) this.hideMarkerPreview();
+    });
+    for (const event of ['pointerdown','wheel']) listen(this.frame,event,()=>this.hideMarkerPreview(),{capture:true,passive:true});
+    listen(document,'keydown',e=>{if (e.key==='Escape') this.hideMarkerPreview();});
     for (const [event,method] of [
       ['pointerdown','onMapPointerDown'],['pointermove','onMapPointerMove'],
       ['pointerup','onMapPointerUp'],['pointercancel','onMapPointerCancel'],
@@ -85,6 +103,7 @@ class OpeningLinkedMap extends HTMLElement {
       this.tileFailures.add(e.target.getAttribute('href'));this.updateNotice();
     },{capture:true});
     this.resizeObserver = new ResizeObserver(() => {
+      this.hideMarkerPreview();
       if (this.mode3d.scene) {this.mode3d.scene.resize();return;}
       if (!this.active || !this.nav.mapView) return;
       const dims=this.dimensions(),current=this.nav.mapView;
@@ -104,6 +123,7 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.hideMarkerPreview();
     this.mode3d.close('',false);
     this.abort?.abort();
     this.visibility?.disconnect();
@@ -116,6 +136,7 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   setSelection(site, rows, radius, pointIndex) {
+    this.hideMarkerPreview();
     const changed = this.site?.id!==site?.id || this.radius!==radius;
     const previous = this.rows[this.selectedIndex];
     this.rows = Array.from(rows || []);
@@ -135,6 +156,7 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   updateMode() {
+    this.hideMarkerPreview();
     const active = this.mode3d.active;
     this.classList.toggle('olmap-is-3d',active);
     this.surface.inert = active;
@@ -150,6 +172,34 @@ class OpeningLinkedMap extends HTMLElement {
   dimensions() {
     const box=this.surface.getBoundingClientRect();
     return {width:box.width,height:box.height};
+  }
+
+  showMarkerPreview(marker) {
+    if (!marker || marker===this.previewMarker) return;
+    this.hideMarkerPreview();
+    this.previewMarker=marker;
+    // Both renderers supply accessible marker names. Suppress the delayed
+    // native title when the immediate preview is available.
+    marker.removeAttribute('title');
+    marker.querySelector(':scope > title')?.remove();
+    marker.setAttribute('aria-describedby',this.preview.id);
+    this.preview.textContent=marker.dataset.clinicPreview;
+    this.preview.hidden=false;
+    const box=marker.getBoundingClientRect(), frame=this.frame.getBoundingClientRect();
+    const x=box.left+box.width/2-frame.left-this.frame.clientLeft;
+    const y=box.top-frame.top-this.frame.clientTop;
+    const gutter=6, width=this.preview.offsetWidth, height=this.preview.offsetHeight;
+    const left=Math.max(gutter,Math.min(x-width/2,this.frame.clientWidth-width-gutter));
+    const top=y-height-gutter>=gutter ? y-height-gutter : y+box.height+gutter;
+    this.preview.style.left=left+'px';
+    this.preview.style.top=Math.max(gutter,Math.min(top,this.frame.clientHeight-height-gutter))+'px';
+  }
+
+  hideMarkerPreview() {
+    if (!this.previewMarker) return;
+    this.previewMarker.removeAttribute('aria-describedby');
+    this.previewMarker=null;
+    this.preview.hidden=true;
   }
 
   showMap() {
@@ -196,6 +246,7 @@ class OpeningLinkedMap extends HTMLElement {
 
   draw() {
     if (!this.active || !this.isConnected || this.mode3d.active) return;
+    this.hideMarkerPreview();
     const v=this.nav.mapView;
     if (!v) {
       this.querySelector('[data-caption]').textContent=this.site?.name || '';
@@ -253,7 +304,7 @@ class OpeningLinkedMap extends HTMLElement {
       info=`가까이 표시된 기관 ${this.groupIndexes.length}곳`;
       for (const index of this.groupIndexes) {
         const row=this.rows[index],button=document.createElement('button');
-        button.type='button';button.dataset.place=String(index);button.textContent=row.name;slot.append(button);
+        button.type='button';button.dataset.place=String(index);button.textContent=clinicMarkerLabel(row.name,row.openedOn);slot.append(button);
       }
     } else if (!info && selected) {
       const label=selected.typeLabel || FACILITY_LABELS[selected.kind];
@@ -278,6 +329,7 @@ class OpeningLinkedMap extends HTMLElement {
   activate(target, mouseClick) {
     const hit=target.closest('button,[data-clinic-group],[data-clinic-metro]');
     if (!hit || !this.contains(hit) || !this.nav.mapView) return;
+    this.hideMarkerPreview();
     if (hit.dataset.mode==='3d') {this.mode3d.open();return;}
     if (hit.dataset.mode==='2d') {if(this.mode3d.active)this.mode3d.close();return;}
     if (hit.hasAttribute('data-near')) {this.mode3d.focusBuildings();return;}

@@ -90,7 +90,12 @@ function checkCoreFile(data,entry,manifest) {
     return;
   }
   for(const v of data){
-    fields(v,['id','name','kind','typeLabel','coordinate','address','departments','legalCode','adminCode'],'의료기관 공개 필드');
+    fields(v,['id','name','kind','typeLabel','openedOn','coordinate','address','departments','legalCode','adminCode'],'의료기관 공개 필드');
+    if(v.openedOn != null){
+      const date = new Date(v.openedOn + 'T00:00:00Z');
+      assert(typeof v.openedOn === 'string' && Number.isFinite(date.getTime()) &&
+        date.toISOString().slice(0,10) === v.openedOn && v.openedOn <= manifest.sources.facilities.asOf,'심평원 등록 개설일');
+    }
     assert(/^[a-f\d]{20}$/.test(v.id) && textValue(v.name) && textValue(v.address) && textValue(v.typeLabel) && facilityKinds.includes(v.kind) &&
       !['치과의원','치과병원'].includes(v.typeLabel) && stringArray(v.departments) &&
       [v.legalCode,v.adminCode].every(code=>code==null || /^\d{10}$/.test(code)) &&

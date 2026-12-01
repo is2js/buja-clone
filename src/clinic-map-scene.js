@@ -11,7 +11,7 @@ function sameCandidatePins(previous = [], next = []) {
   });
 }
 
-export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onStation,onPick,isWalkPicking,onWalkPoint,beforeSelect}) {
+export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onStation,onPick,isWalkPicking,onWalkPoint,beforeSelect,onFacilityPreview}) {
   let state = {}, markers = [], ringKey = '';
   function clearMarkers() {
     for (const marker of markers) marker.remove();
@@ -25,7 +25,11 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
     const glyph = document.createElement('span');
     glyph.textContent = symbol;
     button.appendChild(glyph);
-    const preview = () => { if (!state.picking && !isWalkPicking?.()) inspect?.(); };
+    const preview = () => {
+      if (!inspect || state.picking || isWalkPicking?.()) return;
+      onFacilityPreview?.();
+      inspect();
+    };
     button.addEventListener('pointerenter', e=>{ if(e.pointerType==='mouse' || e.pointerType==='pen') preview(); });
     button.addEventListener('focus', preview);
     button.addEventListener('pointerleave', ()=>onInspect?.([],false));
@@ -59,12 +63,17 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
       }
     }
     for (const group of groups) {
-      marker(group.coordinate,group.style,group.symbol,group.label,()=>{
+      const button = marker(group.coordinate,group.style,group.symbol,group.label,()=>{
         if (group.zoomable) {
           onInspect?.([],true);
           map.easeTo({center:group.coordinate,zoom:Math.min(18,map.getZoom()+2),duration:200});
         } else onInspect?.(group.rows,true);
       },()=>{ if (!group.zoomable) onInspect?.(group.rows,false); },group.rows.includes(state.selectedPoint));
+      button.setAttribute('data-clinic-preview',group.preview);
+      // MapLibre also listens on the canvas container that holds these buttons.
+      // Only the top marker owns hover; keep drag movement available to the map.
+      button.addEventListener('mousemove',event=>{ if (!event.buttons) event.stopPropagation(); });
+      if (group.rows.length > 1) button.title = group.label+'\n'+group.preview;
     }
     for (const c of state.candidates || []) if (Array.isArray(c.coordinate) && c.coordinate.length === 2 && c.coordinate.every(Number.isFinite)) {
       marker(c.coordinate,'candidate',c.id,'후보 '+c.id+' · '+c.name,()=>onCandidate?.(c.id),null,c.id===state.activeCandidateId);

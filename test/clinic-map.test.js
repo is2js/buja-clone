@@ -37,6 +37,22 @@ test('field markers distinguish the four clinical types and exclude dental and u
   assert.deepEqual(group.rows.map(row=>row.id),['의원']);
 });
 
+test('facility previews use the registered month for each row and keep grouped marker actions',()=>{
+  const rows=[
+    {...facility('한결한의원',center),openedOn:'2026-03-01'},
+    facility('동네의원',center,'clinic'),
+    facility('열린약국',center,'pharmacy'),
+    facility('나무한방병원',center,'koreanHospital'),
+  ];
+  const [single]=clinicGroups(rows.slice(0,1),profile);
+  assert.equal(single.label,'한결한의원 · 개설 26. 03');
+  const expected='한결한의원 · 개설 26. 03\n동네의원 · 개설일 미상\n열린약국 · 약국\n외 1곳';
+  const {markup,groups}=clinicSvg({active:true,points:rows},view,mapProjection);
+  assert.equal(groups[0].preview,expected);
+  assert.match(groups[0].label,/4곳 · 목록 보기/);
+  assert.ok(markup.includes('data-clinic-preview="'+expected+'"'));
+});
+
 test('external directions preserve the registered point and encode the place name as one URL segment',()=>{
   const url=new URL(clinicDirectionsUrl({name:'한/의원 1&2',coordinate:center}));
   assert.equal(url.origin,'https://map.kakao.com');
@@ -193,7 +209,7 @@ test('at overview scale one background tap dismisses the pinned station and the 
 test('3D marker focus, pinned details, walking and candidate picking share one explicit interaction', t=>{
   const drawn = new Set(), handlers = new Map(), sources = new Map();
   const createElement = () => ({
-    events:{}, style:{setProperty(){}}, setAttribute(){}, appendChild(){}, addEventListener(type,fn){this.events[type]=fn;},
+    events:{}, attrs:{}, style:{setProperty(){}}, setAttribute(key,value){this.attrs[key]=value;}, appendChild(){}, addEventListener(type,fn){this.events[type]=fn;},
   });
   const previous = globalThis.document;
   globalThis.document = {createElement};
@@ -211,19 +227,27 @@ test('3D marker focus, pinned details, walking and candidate picking share one e
     addLayer(){},getSource:id=>sources.get(id),
     addSource:(id,spec)=>sources.set(id,{data:spec.data,setData(data){this.data=data;}}),
   };
-  const calls=[],items=[facility('하나한의원',center),facility('함께약국',center,'pharmacy')];
-  let walking=false;
+  const calls=[],items=[{...facility('하나한의원',center),openedOn:'2026-03-01'},facility('함께약국',center,'pharmacy')];
+  let walking=false, clearedBuildingHovers=0;
   const layer=createClinicSceneOverlay(map,Marker,{onInspect:(rows,pin)=>calls.push([rows,pin]),
     onCandidate:id=>calls.push(id),onStation:s=>calls.push(['station',s.id]),onPick:p=>calls.push(['candidate',p]),isWalkPicking:()=>walking,
-    onWalkPoint:p=>calls.push(['walk',p])});
+    onWalkPoint:p=>calls.push(['walk',p]),onFacilityPreview:()=>clearedBuildingHovers++});
   const state={active:true,points:items,candidates:[{id:'A',name:'후보 건물',coordinate:center}],radius:500,activeCandidateId:'A'};
   layer.setState(state);
   assert.equal(drawn.size,2);
   const [group,candidate]=[...drawn].map(m=>m.element);
+  assert.equal(group.attrs['data-clinic-preview'],'하나한의원 · 개설 26. 03\n함께약국 · 약국');
+  assert.equal(candidate.attrs['data-clinic-preview'],undefined);
   layer.setState({...state,candidates:state.candidates.map(c=>({...c,coordinate:[...c.coordinate]}))});
   assert.equal([...drawn][0].element,group);
   const click={stopPropagation(){}};
   group.events.focus(); assert.deepEqual(calls.at(-1),[items,false]);
+  assert.equal(clearedBuildingHovers,1);
+  group.events.pointerenter({pointerType:'mouse'}); assert.equal(clearedBuildingHovers,2);
+  let stopped=0;
+  for (const buttons of [0,1]) group.events.mousemove({buttons,stopPropagation(){stopped++;}});
+  assert.equal(stopped,1);
+  group.events.pointerleave(); assert.deepEqual(calls.at(-1),[[],false]);
   group.events.click(click); assert.deepEqual(calls.at(-1),[items,true]);
   candidate.events.click(click);assert.equal(calls.at(-1),'A');
   layer.setState({...state,picking:true});
