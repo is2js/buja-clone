@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import data from '../src/opening-guide-data.json' with {type:'json'};
+import housing from '../src/opening-guide/candidate-catchments.json' with {type:'json'};
 import {siteAdvice} from '../src/opening-guide-analysis.js';
 import {buildSiteDecision} from '../src/opening-guide/site-decision.js';
 import {rankOpeningSites} from '../src/opening-guide/ranking.js';
 
-const sites = [...data.sites, ...data.comparisonSites];
+const sites = [...data.sites, ...data.comparisonSites].map(site=>({...site,housing:housing.sites[site.id]}));
 const dates = Object.fromEntries(data.sources.map(s => [s.id,s.asOf]));
 
 test('each site dossier matches its own score, catchment, clinic profile and official district office', () => {
@@ -23,7 +24,8 @@ test('each site dossier matches its own score, catchment, clinic profile and off
         assert.equal(dossier.headline,siteAdvice[site.id].headline);
         assert.ok(dossier.priorities[0].body.includes(siteAdvice[site.id].profiles[practice]));
         assert.equal(dossier.priorities.length,3);
-        assert.ok(dossier.priorities[2].body.includes(site.region.name));
+        assert.ok(dossier.priorities[2].body.includes(site.name + ' 반경 ' + (radius===500?'500m':'1km') + ' 아파트'));
+        if (rank.maxScore===80 && rank.rank!=null) assert.match(dossier.verdict,/참고 .*위.*80점/);
         assert.ok(dossier.localOffice.label.includes(site.area.split(' ')[1]));
         for (const check of dossier.checks) {
           assert.ok(check.stage && check.title && check.body);

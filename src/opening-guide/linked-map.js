@@ -3,6 +3,8 @@ import {clinicSvg, clinicEventPoint} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
 import {clinicMarkerLabel} from '../clinic-marker-label.js';
+import {catchmentGroupLabel,catchmentGroups,catchmentSvg} from '../clinic-catchment-overlay.js';
+import {FacilityCatchment,facilityCatchmentSummary} from '../clinic-catchment.js';
 import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from './linked-map-view.js';
 import {OpeningMapScene} from './linked-map-3d.js';
 import {drawSurveySvg, SurveyMapState} from './linked-map-survey.js';
@@ -32,6 +34,7 @@ class OpeningLinkedMap extends HTMLElement {
     super();
     this.mode3d = new OpeningMapScene(this);
     this.survey = new SurveyMapState(this);
+    this.catchment = new FacilityCatchment(()=>this.refreshCatchment());
     this.nav = createMapNavigation();
     this.nav.renderMap = () => this.moving();
     this.rows = [];
@@ -56,7 +59,7 @@ class OpeningLinkedMap extends HTMLElement {
       <div class="olmap-frame">
         <svg class="olmap-surface" role="group" aria-label="후보지 주변 의료기관·상가·후보 호실 지도" tabindex="0">
           <g data-tiles aria-hidden="true"></g><g data-ring aria-hidden="true"></g>
-          <g data-commercial-outlines></g><g data-shops></g><g data-transit></g><g data-anchor aria-hidden="true"></g>
+          <g data-commercial-outlines></g><g data-shops></g><g data-catchment-layer></g><g data-transit></g><g data-anchor aria-hidden="true"></g>
           <g data-facilities></g><g data-highlight aria-hidden="true"></g><g data-rooms></g>
         </svg>
         <div class="olmap-scene" data-scene hidden></div>
@@ -65,6 +68,13 @@ class OpeningLinkedMap extends HTMLElement {
       </div>
       <p class="olmap-notice" data-notice role="status"></p>
       <div class="olmap-detail" aria-live="polite"><strong data-detail></strong><div data-choices></div></div>
+      <section data-catchment-panel class="olmap-catchment" aria-label="선택한 병·의원의 배후 아파트" hidden>
+        <div><span class="olmap-house-icon" aria-hidden="true">⌂</span><strong role="status" data-catchment-summary></strong>
+          <button type="button" data-catchment-clear>기관 선택 해제</button></div>
+        <p data-catchment-note></p>
+        <button type="button" data-catchment-retry hidden>다시 불러오기</button>
+        <details data-catchment-list hidden><summary>반경 내 단지 보기</summary><ul></ul></details>
+      </section>
       <p class="olmap-survey-key"><span data-shop-legend><i class="shop-sign">▤</i> 100m 격자 업소 묶음 · <i class="outline-sign"></i> 확대 시 OSM 상업·판매 건물</span>
         <span><i class="room-unverified">?</i> 용도 미확인</span><span><i class="room-ledger">✓</i> 대장 열람 기록</span><span><i class="room-review">!</i> 변경·추가 확인</span></p>
       <p class="olmap-source" data-survey-source>가게 표식은 격자 안 업소의 평균 위치입니다. 건물색은 화면 내 OSM 분류를 따릅니다. 공실과 층·호별 허가 용도는 해당 매물과 건축물대장에서 확인하세요.</p>
@@ -107,7 +117,7 @@ class OpeningLinkedMap extends HTMLElement {
     });
     listen(this,'click',e => this.activate(e.target, e.detail !== 0));
     listen(this.surface,'keydown',e => {
-      const hit = e.target.closest('[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint]');
+      const hit = e.target.closest('[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint],[data-catchment-pin]');
       if (this.survey.picking && hit && (e.key==='Enter' || e.key===' ')) {e.preventDefault();return;}
       if (hit && (e.key==='Enter' || e.key===' ')) {e.preventDefault(); this.activate(hit,false);return;}
       if (e.target!==this.surface || !this.nav.mapView) return;
@@ -131,6 +141,8 @@ class OpeningLinkedMap extends HTMLElement {
     });
     this.resizeObserver.observe(this.surface);
     this.survey.controls();
+    this.catchment.select(this.rows[this.selectedIndex],this.radius);
+    this.updateCatchmentPanel();
     if ('IntersectionObserver' in window) {
       this.visibility = new IntersectionObserver(entries => {
         this.active=entries.some(entry=>entry.isIntersecting);
@@ -146,6 +158,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.hideMarkerPreview();
     this.commercialOutlines?.update(null);
     this.survey.reset();
+    this.catchment.select(null);
     this.mode3d.close('',false);
     this.abort?.abort();
     this.visibility?.disconnect();
@@ -165,6 +178,8 @@ class OpeningLinkedMap extends HTMLElement {
     this.site=site;
     this.radius=radius;
     this.selectedIndex=Number.isInteger(pointIndex) ? pointIndex : -1;
+    this.catchment.select(this.rows[this.selectedIndex],radius);
+    this.updateCatchmentPanel();
     if (changed) {
       this.survey.reset();
       this.circle=openingMapRadius(site?.coordinate, radius);
@@ -262,7 +277,7 @@ class OpeningLinkedMap extends HTMLElement {
 
   showMap() {
     const dims=this.dimensions(), view=this.nav.mapView;
-    if (!view) this.nav.mapView=fitOpeningMap(this.circle,dims);
+    if (!view) this.nav.mapView=fitOpeningMap(this.focusCircle(),dims);
     else if (dims.width>0 && dims.height>0 && (view.pixelWidth!==dims.width || Math.abs(view.ratio-dims.height/dims.width)>.001)) this.nav.mapView=resizeMapView(view,dims);
     this.survey.ensureShops();
     this.survey.controls();
@@ -305,6 +320,71 @@ class OpeningLinkedMap extends HTMLElement {
     this.querySelector('[data-caption]').textContent=`${this.site.name} · 반경 ${this.radius===1000?'1km':this.radius+'m'} · 기관 ${this.rows.length}곳`;
   }
 
+  focusCircle() {
+    const state=this.catchment.state;
+    return state ? openingMapRadius(state.center,state.radiusM) : this.circle;
+  }
+
+  updateCatchmentPanel() {
+    const panel=this.querySelector('[data-catchment-panel]');
+    if (!panel) return;
+    const state=this.catchment.state, result=state?.result;
+    const details=panel.querySelector('details');
+    const changed=this.panelKey!==this.catchment.key;
+    if (changed) details.open=false;
+    this.panelKey=this.catchment.key;
+    panel.hidden=!state;
+    const summary=facilityCatchmentSummary(state);
+    panel.querySelector('[data-catchment-summary]').textContent=summary;
+    if(changed || this.lastSummary!==summary) {
+      this.lastSummary=summary;
+      this.dispatchEvent(new CustomEvent('guide-catchment',{bubbles:true,detail:state ?
+        {name:state.name,center:[...state.center],radiusM:state.radiusM,summary} : null}));
+    }
+    panel.querySelector('[data-catchment-retry]').hidden=!state?.failed;
+    const note=panel.querySelector('[data-catchment-note]');
+    const pins=result?.complexes || [];
+    note.textContent=result ? [
+      '보라색 점선은 선택 기관의 반경, 집 표식은 단지 자료의 위치 기준점입니다.',
+      pins.some(row=>row.sourceKey==='gg') ? '경기 보완 자료에는 같은 필지의 단지 내 놀이시설 위치가 사용됩니다.' : '',
+      result.status==='partial' ? '일부 단지의 자료만 확인되어 합계가 작을 수 있습니다.' : '',
+      result.source, result.asOf ? result.asOf+' 기준' : '',
+    ].filter(Boolean).join(' ') : '';
+    details.hidden=!pins.length;
+    const list=details.querySelector('ul');
+    if (this.panelResult!==result || changed) {
+      list.replaceChildren(...pins.map(row=>{
+        const item=document.createElement('li');
+        item.textContent=catchmentGroupLabel([row]);
+        return item;
+      }));
+      this.panelResult=result;
+    }
+    const fit=this.querySelector('[data-fit]');
+    fit.textContent=state ? '기관 반경 맞춤' : '반경 맞춤';
+  }
+
+  refreshCatchment() {
+    if (!this.surface || !this.isConnected) return;
+    this.updateCatchmentPanel();
+    if (this.mode3d.active) this.mode3d.syncOverlay();
+    else if (this.active && this.nav.mapView) this.drawCatchment();
+  }
+
+  drawCatchment() {
+    this.querySelector('[data-catchment-layer]').innerHTML=catchmentSvg(this.catchment.state,this.nav.mapView,mapProjection);
+  }
+
+  inspectCatchment(group) {
+    if (!group?.length) return;
+    this.hideMarkerPreview();
+    this.survey.selected=null;
+    this.survey.roomChoiceIds=[];
+    this.groupIndexes=[];
+    this.stationLabel=catchmentGroupLabel(group);
+    this.updateDetails();
+  }
+
   draw() {
     if (!this.active || !this.isConnected || this.mode3d.active) return;
     this.hideMarkerPreview();
@@ -322,6 +402,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.surface.setAttribute('viewBox',[v.x,v.y,v.w,v.w*v.ratio].join(' '));
     this.updateTiles(v);
     this.drawSurvey();
+    this.drawCatchment();
     const ring = svgElement('polygon',{class:'clinic-radius',points:this.circle.points.map(p=>p.join(',')).join(' ')});
     this.querySelector('[data-ring]').replaceChildren(ring);
     const transit=metroSvg(this.transit,v,mapProjection);
@@ -408,9 +489,15 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   activate(target, mouseClick) {
-    const hit=target.closest('button,[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint]');
+    const hit=target.closest('button,[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint],[data-catchment-pin]');
     if (!hit || !this.contains(hit) || !this.nav.mapView) return;
     this.hideMarkerPreview();
+    if(hit.hasAttribute('data-catchment-clear')) {
+      this.dispatchEvent(new CustomEvent('guide-place',{bubbles:true,detail:{index:this.selectedIndex}}));return;
+    }
+    if(hit.hasAttribute('data-catchment-retry')) {
+      this.catchment.select(this.rows[this.selectedIndex],this.radius,true);this.updateCatchmentPanel();return;
+    }
     if(hit.hasAttribute('data-shop-switch')) {this.survey.toggleShops();return;}
     if(hit.hasAttribute('data-shop-retry')) {this.survey.state='idle';this.survey.ensureShops();return;}
     if(hit.hasAttribute('data-room-pick')) {this.survey.togglePick();return;}
@@ -427,9 +514,12 @@ class OpeningLinkedMap extends HTMLElement {
       this.nav.mapView=zoomMapView(this.nav.mapView,Number(hit.dataset.zoom));this.draw();return;
     }
     if (hit.hasAttribute('data-fit')) {
-      this.nav.mapView=fitOpeningMap(this.circle,this.dimensions());this.showMap();return;
+      this.nav.mapView=fitOpeningMap(this.focusCircle(),this.dimensions());this.showMap();return;
     }
     if(mouseClick && this.surface.contains(hit) && this.nav.mapDidDrag)return;
+    if(hit.hasAttribute('data-catchment-pin')) {
+      this.inspectCatchment(catchmentGroups(this.catchment.state)[Number(hit.dataset.catchmentPin)]);return;
+    }
     if(hit.hasAttribute('data-room-pin') || hit.hasAttribute('data-shop-pin')) {
       const isRoom=hit.hasAttribute('data-room-pin');
       const items=isRoom?this.survey.mapState.rooms:this.survey.data?.areas;

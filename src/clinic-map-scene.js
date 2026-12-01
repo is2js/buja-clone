@@ -1,5 +1,6 @@
 import { clinicGroups, clinicRadiusRing } from './clinic-map.js';
 import { metroFeatures, visibleMetroStations } from './clinic-metro-map.js';
+import {createCatchmentSceneOverlay} from './clinic-catchment-overlay.js';
 
 const collection = features => ({type:'FeatureCollection',features});
 
@@ -13,6 +14,10 @@ function sameCandidatePins(previous = [], next = []) {
 
 export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onStation,onPick,isWalkPicking,onWalkPoint,beforeSelect,onFacilityPreview}) {
   let state = {}, markers = [], ringKey = '';
+  const catchment=createCatchmentSceneOverlay(map,Marker,{
+    onSelect:group=>state.onCatchmentSelect?.(group),clearHover:onFacilityPreview,
+    isPicking:()=>Boolean(state.picking || isWalkPicking?.()),onPick:point=>isWalkPicking?.()?onWalkPoint?.(point):onPick?.(point)
+  });
   function clearMarkers() {
     for (const marker of markers) marker.remove();
     markers = [];
@@ -113,9 +118,10 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
       const changed = state.active !== next?.active || state.points !== next?.points || !sameCandidatePins(state.candidates,next?.candidates) || state.transit?.stations!==next?.transit?.stations ||
         state.activeCandidateId !== next?.activeCandidateId || state.selectedPoint !== next?.selectedPoint || state.radius !== next?.radius;
       state = next || {};
+      catchment.update(state.active ? state.catchment : null);
       if (metroChanged) setMetroLines(state.active ? state.transit?.segments : null);
       if (changed) {setRadius();rebuild();}
     },
-    destroy() {map.off('moveend',rebuild);map.off('movestart',clearHover);clearMarkers();},
+    destroy() {map.off('moveend',rebuild);map.off('movestart',clearHover);clearMarkers();catchment.destroy();},
   };
 }

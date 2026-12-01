@@ -1,5 +1,7 @@
 // A desk review uses the same selected station, radius and ranking rows as the guide.
 // A station's jurisdiction is a starting point; a candidate unit may lie across a boundary.
+import {housingText, housingCoverage} from './candidate-housing.js';
+import {rankLabel, scoreLabel} from './ranking.js';
 const localOffices = {
   '41117': {label:'수원시 영통구보건소 보건행정과', url:'https://health.suwon.go.kr/departments_04.asp?page_code=sub01010204&part=37401060000'},
   '41465': {label:'용인시 수지구보건소 개설신고 안내', url:'https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1036&q_bbscttSn=20220929171909403'},
@@ -79,7 +81,7 @@ function quantity(value, unit) {
 
 function rankText(row) {
   if (row?.rank == null || row.score == null) return '산정 보류';
-  return (row.tied ? '공동 ' : '') + row.rank + '위 · ' + row.score + '점';
+  return rankLabel(row) + ' · ' + scoreLabel(row) + '점';
 }
 
 export function buildSiteDecision({site, practice, radius, rank, otherRank, advice, dates = {}}) {
@@ -98,7 +100,7 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
   const adjacentCount = quantity(ring[korean ? 'musculoskeletal' : 'korean'], '곳');
   const directCounts = [500,1000].map(r => quantity(site.rings?.[r]?.[directKey], '곳'));
   const localPractice = advice?.profiles?.[practice] || '출구와 단지 정문에서 후보 호실까지 왕복해 실제 통행을 비교하세요.';
-  const boundary = site.boundaryNote || '세대 통계의 범위는 법정동 전체입니다. 후보 호실에서 걸어서 닿는 단지를 별도로 표시하세요.';
+  const housing = site.housing?.[radius];
   const observed = (site.nearby || []).filter(row =>
     row.meters <= radius && (korean ? row.kind === 'koreanClinic' :
       row.kind === 'clinic' && (row.orthopedics || row.pain)));
@@ -119,21 +121,25 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
     nextVisit = advice.checks[0];
   }
   const missing = selectedRank?.missing?.join(', ') || '산출 자료';
+  const coverageNote = selectedRank?.maxScore === 80
+    ? ' 아파트 자료가 불완전해 100점 순위를 보류하고 의료·상권 80점 기준으로 비교합니다.' : '';
+  const provisionalNote = selectedRank?.lowerBoundScore != null
+    ? ' 확인된 세대를 포함한 잠정 합계는 ' + selectedRank.lowerBoundScore + ' / 100점입니다.' : '';
   return {
     headline:advice?.headline || site.name + ' 후보 호실 점검',
     verdict:site.name + '의 ' + currentRadius + ' 답사 순위는 ' + rankText(selectedRank) + '입니다. ' +
-      otherRadius + '에서는 ' + rankText(alternateRank) + '입니다.',
+      otherRadius + '에서는 ' + rankText(alternateRank) + '입니다.' + coverageNote,
     priorities:[
       {title:'출구에서 진료층까지',body:localPractice},
       {title:'직접·인접 경쟁 확인',body:currentRadius + ' 안 ' + directName + ' ' + directCount +
         ', ' + adjacentName + ' ' + adjacentCount + '. ' + competitorVisit},
-      {title:'실제 배후와 상권',body:(region.name || '법정동') + ' 전체 ' + quantity(region.households,'세대') +
-        ', ' + currentRadius + ' 안 등록 업소 ' + quantity(ring.shops,'곳') + '. ' + boundary},
+      {title:'주변 아파트와 상권',body:site.name + ' 반경 ' + currentRadius + ' 아파트 ' + housingText(housing) +
+        ', 등록 업소 ' + quantity(ring.shops,'곳') + '. ' + housingCoverage(housing)},
     ],
     scoreRows:selectedRank?.components || [],
     scoreNote:selectedRank?.score == null ? missing + ' 확인이 필요해 점수를 보류합니다.' :
       '직접 비교 대상인 ' + directName + '은 500m 안 ' + directCounts[0] + ', 1km 안 ' + directCounts[1] +
-        '입니다. 등록 수와 세대·업소로 정한 방문 순서이며, 호실 월세·환자 유입·보행시간은 현장에서 확인합니다.',
+        '입니다.' + coverageNote + provisionalNote + ' 호실 월세·보행시간은 현장에서 확인하세요.',
     decisions:[
       {title:'첫 답사에서 검증',body:nextVisit},
       {title:'호실 협의로 진행할 조건',body:'단지 정문 또는 정류장에서 진료층까지 왕복 접근을 확인하고, 보수적으로 계산한 하루 필요 방문 수가 베드와 인력의 처리 가능 범위 안에 드는 매물을 비교하세요.'},
@@ -142,6 +148,6 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
     ],
     checks:preparationChecks(korean),
     localOffice,
-    sourceDate:'의료기관 ' + (dates.hira || '기준일 미상') + ' · 상가 ' + (dates.shops || '기준일 미상') + ' · 세대 ' + (dates['households-legal'] || '기준일 미상'),
+    sourceDate:'의료기관 ' + (dates.hira || '기준일 미상') + ' · 상가 ' + (dates.shops || '기준일 미상') + ' · 아파트 ' + (housing?.asOf || '기준일 미상'),
   };
 }

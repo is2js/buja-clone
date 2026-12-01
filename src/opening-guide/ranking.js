@@ -1,3 +1,5 @@
+import {housingText} from './candidate-housing.js';
+
 const number = new Intl.NumberFormat('ko-KR');
 const directWeight = 45;
 const adjacentWeight = 15;
@@ -5,14 +7,15 @@ const housingWeight = 20;
 const shopsWeight = 20;
 const directReference = 4;
 const adjacentReference = 6;
-const householdReference = 20000;
+const householdReference = 3000;
 const shopReference = 800;
 
 export const rankingMethod = [
-  '통증 외래 환자가 반복해서 찾아오기 좋은 호실을 먼저 답사하기 위한 100점 기준입니다. 같은 과목 공급 45점, 인접 진료 공급 15점, 법정동 배후 세대 20점, 반경 안 생활상권 20점을 배정했습니다. 기준값과 배점은 가이드의 판단이며 매출·개원 성공률에 맞춰 검증된 값은 아닙니다.',
+  '통증 외래 호실의 답사 순서를 정하기 위해 같은 과목 공급 45점, 인접 진료 공급 15점, 주변 아파트 세대 20점, 주변 등록 업소 20점을 배정합니다. 배점과 기준값은 임장 비교를 위한 가정입니다.',
   '공급 두 항목은 기관 수가 적을수록 높습니다. 한의원 모드에서는 한의원이 직접 비교 대상이고, 정형외과·마취통증의학과 중 하나 이상을 신고한 의원이 인접 비교 대상입니다. 의원 모드에서는 두 대상을 맞바꿉니다. 신고 과목만으로 실제 통증진료 비중과 진료 시간을 알 수 없어 현장에서 확인합니다.',
-  '1km 원의 면적은 500m 원의 4배입니다. 1km 선택 시 공급과 업소 수의 기준값도 4배로 바꿔 같은 밀도로 비교합니다. 세대수는 두 반경 모두 같은 법정동 전체 값입니다. 직선 원에 포함돼도 실제로 건너갈 수 없는 도로·하천이 있을 수 있습니다.',
-  '각 항목을 가장 가까운 정수로 반올림해 합산합니다. 하나라도 산출할 수 없으면 순위를 보류하고, 합계가 같으면 공동 순위입니다. 반경을 바꿨을 때 순서가 뒤집히는 곳은 두 반경 사이 생활권을 먼저 걸어 보세요.',
+  '역·정류장 반경 안에 대표 좌표가 있는 아파트의 등록 세대수를 더합니다. 500m에서 3,000세대, 면적이 4배인 1km에서 12,000세대면 20점입니다. 기관·업소 기준값도 같은 비율로 조정합니다. 선택한 의료기관의 주변 단지는 지도에서 따로 확인할 수 있습니다.',
+  '단지 자료가 일부인 경우 확인한 세대수로 주거 점수와 100점 만점의 잠정 합계를 계산합니다. 수록 범위가 다른 후보의 잠정 합계로 순위를 매기지 않습니다. 모든 후보의 주거 자료가 불완전하면 같은 세 항목(의료·상권)으로 80점 만점의 참고 순위를 보여줍니다.',
+  '각 항목을 정수로 반올림해 더합니다. 같은 기준에서 동점이면 공동 순위입니다. 의료기관 신고 과목 등 참고 순위에 필요한 자료가 빠진 후보는 보류합니다. 반경을 바꿨을 때 순서가 달라지는 곳은 두 반경 사이의 동선을 걸어 보세요.',
 ];
 
 export const painFieldChecks = [
@@ -56,19 +59,46 @@ function evaluate(site, practice, radius) {
     incomplete:ring?.departmentUnknown !== 0,
   };
   const [direct, adjacent] = practice === 'korean' ? [korean, western] : [western, korean];
+  const housing = site.housing?.[radius];
+  const housingPart = scalePart({id:'housing', label:'주변 아파트 세대', value:count(housing?.households),
+    max:housingWeight, reference:areaFactor * householdReference, area:radiusLabel + ' 안', unit:'세대'});
+  housingPart.raw = radiusLabel + ' 안 ' + housingText(housing);
+  if (housing?.status !== 'available' || housing.missingCount > 0) {
+    housingPart.observedPoints = housing?.status === 'partial' ? housingPart.points : null;
+    housingPart.points = null;
+  }
   const components = [
     supplyPart({id:'direct', label:'같은 진료 유형 · ' + direct.name, ...direct,
       max:directWeight, reference:areaFactor * directReference, radiusLabel}),
     supplyPart({id:'adjacent', label:'인접 진료 유형 · ' + adjacent.name, ...adjacent,
       max:adjacentWeight, reference:areaFactor * adjacentReference, radiusLabel}),
-    scalePart({id:'housing', label:'법정동 배후 세대', value:count(site.region?.households),
-      max:housingWeight, reference:householdReference, area:(site.region?.name || '법정동') + ' 전체', unit:'세대'}),
+    housingPart,
     scalePart({id:'shops', label:'주변 등록 업소', value:count(ring?.shops), max:shopsWeight,
       reference:areaFactor * shopReference, area:radiusLabel + ' 안', unit:'곳'}),
   ];
   const missing = components.filter(part => part.points === null).map(part => part.label);
   const score = missing.length ? null : components.reduce((sum, part) => sum + part.points, 0);
-  return {siteId:site.id, siteName:site.name, score, rank:null, tied:false, components, missing};
+  const measured = components.filter(part => part.id !== 'housing');
+  const medicalAndShops = measured.every(part => part.points !== null)
+    ? measured.reduce((sum, part) => sum + part.points, 0) : null;
+  const lowerBoundScore = housingPart.observedPoints != null && medicalAndShops != null
+    ? medicalAndShops + housingPart.observedPoints : null;
+  return {siteId:site.id, siteName:site.name, score, maxScore:100, lowerBoundScore, medicalAndShops,
+    rank:null, tied:false, components, missing};
+}
+
+export function rankLabel(row) {
+  if (row?.rank == null) return '순위 보류';
+  return (row.maxScore === 80 ? '참고 ' : '') + (row.tied ? '공동 ' : '') + row.rank + '위';
+}
+
+export function scoreLabel(row) {
+  return row?.score == null ? '미산정' : row.score + ' / ' + (row.maxScore ?? 100);
+}
+
+export function partLabel(part) {
+  if (part.points != null) return part.points + ' / ' + part.max + '점';
+  return part.observedPoints != null ? '확인분 ' + part.observedPoints + ' / ' + part.max + '점' : '산정 보류';
 }
 
 export function rankOpeningSites(sites, practice = 'korean', radius = 500) {
@@ -76,6 +106,12 @@ export function rankOpeningSites(sites, practice = 'korean', radius = 500) {
     throw new RangeError('지원하는 진료 유형과 500m 또는 1km 반경을 선택하세요.');
   }
   const rows = sites.map(site => evaluate(site, practice, radius));
+  if (rows.every(row => row.components.find(part => part.id === 'housing').points === null)) {
+    for (const row of rows) {
+      row.maxScore = 80;
+      row.score = row.medicalAndShops;
+    }
+  }
   rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)
     || a.siteName.localeCompare(b.siteName, 'ko') || a.siteId.localeCompare(b.siteId));
   for (const [i, row] of rows.entries()) {

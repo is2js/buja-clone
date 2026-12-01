@@ -6,6 +6,12 @@
 .clinic-cluster { --clinic-ink:#455265; }
 .clinic-candidate { --clinic-ink:#a55608; }
 .clinic-radius { fill:#e9a044; fill-opacity:.12; stroke:#ad650f; stroke-width:1.6px; stroke-dasharray:5 4; vector-effect:non-scaling-stroke; }
+.catchment-ring { fill:#7140ae;fill-opacity:.09;stroke:#7140ae;stroke-width:2px;stroke-dasharray:7 4;vector-effect:non-scaling-stroke; }
+.catchment-pin { cursor:pointer; }
+.catchment-house { fill:#7140ae;stroke:#fff;stroke-width:1.6px;stroke-linejoin:round; }
+.catchment-pin:is(:hover,:focus-visible) .catchment-house { fill:#482078;stroke:#f4dfff;stroke-width:2.2px; }
+button.catchment-scene-pin { z-index:4;display:grid;place-items:center;width:24px;height:24px;min-height:0;padding:0;border:0;background:transparent; }
+.catchment-scene-pin svg { width:24px;height:24px; }
 .clinic-map-symbol { cursor:pointer; }
 .clinic-hit-area { fill:transparent; pointer-events:all; }
 .clinic-map-symbol .clinic-glyph { fill:var(--clinic-ink); stroke:white; stroke-width:1.6px; }
@@ -43,6 +49,12 @@
 .clinic-place-actions a { color:#fff; background:#245b52; border-radius:6px; padding:4px 8px; }
 .clinic-place-actions button,.clinic-visit-source a { text-decoration:underline; text-underline-offset:2px; }
 .clinic-visit-source { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 4px; }
+.clinic-catchment-box { display:grid; gap:3px; margin:6px 0; padding:7px 9px; border-left:3px solid #7140ae; border-radius:4px; background:#f4effa; }
+.clinic-catchment-box label { display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:700; color:#4d2879; }
+.clinic-catchment-box select { min-height:30px; background:white; border-radius:4px; padding:0 4px; }
+.clinic-catchment-box strong { color:#4d2879; font-size:13px; }
+.clinic-catchment-box small { white-space:pre-line; }
+.clinic-catchment-open,.clinic-catchment-box button { color:#573086; text-decoration:underline; min-height:34px; font-size:12px; }
 .clinic-visit-card.is-hover .clinic-visit-place { padding:3px 0; }
 .clinic-visit-card.is-hover .clinic-visit-place:last-of-type { border-bottom:0; }
 .clinic-transit-controls { display:flex; flex-wrap:wrap; gap:4px 7px; align-items:center; margin:5px 0; }

@@ -7,9 +7,9 @@ import './help.css';
 
 const examples = {
   ranking: {
-    src:scoreImage, width:739, height:682,
-    alt:'죽전역 점수표. 총점 아래에서 네 항목의 배점과 원자료를 확인할 수 있습니다.',
-    caption:'죽전역 예시 · 통증 한의원, 500m를 선택한 점수표입니다.',
+    src:scoreImage, width:860, height:761,
+    alt:'후보지 점수표에서 의료기관, 주변 아파트 세대수와 등록 업소의 산정 근거를 확인하는 화면.',
+    caption:'점수표의 원자료와 기준값을 읽고, 비교 반경을 바꿔 포함되는 단지와 기관을 확인하세요.',
   },
   map: {
     src:mapImage, width:826, height:585,

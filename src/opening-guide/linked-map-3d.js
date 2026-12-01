@@ -119,6 +119,7 @@ export class OpeningMapScene {
     }
     this.scene.setClinicOverlay({active:true,points:host.rows,transit:host.transit,
       candidates:[{id:'◆',name:host.site.name,coordinate:host.site.coordinate}],
+      catchment:host.catchment?.state,onCatchmentSelect:group=>host.inspectCatchment(group),
       activeCandidateId:'◆',radius:host.radius,selectedPoint:host.rows[host.selectedIndex]});
   }
 

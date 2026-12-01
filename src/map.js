@@ -1,5 +1,6 @@
 import { createMetricScale } from './map-metrics.js';
 import { clinicSvg, clinicEventPoint } from './clinic-map.js';
+import { catchmentSvg, catchmentGroups } from './clinic-catchment-overlay.js';
 import { createDongBoundary } from './dong-boundary.js';
 import { SVG_UNITS_PER_DEGREE, SVG_WORLD_WIDTH, toXY, toLL } from './map-projection.js';
 const RATIO = 1.3;
@@ -322,6 +323,9 @@ export function createMapController() {
       const clinic = this.mapDataMode !== 'sample' && this.mapDisplay !== '3d' && this.clinicActive
         ? clinicSvg(this.clinicMapState, view, mapProjection) : {markup:'', groups:[]};
       this.clinicMarkerGroups = Object.freeze(clinic.groups);
+      if (this.clinicCatchment && this.clinicMapState?.active && this.mapDisplay !== '3d') {
+        clinic.markup = catchmentSvg(this.clinicCatchment,view,mapProjection) + clinic.markup;
+      }
       this.mapMarkup = `<svg class="region-map${streetView ? ' clinic-street-map' : ''}${tiles ? ' has-tiles' : ''}" data-boundary-level="${boundaryLevel}" viewBox="${view.x} ${view.y} ${view.w} ${view.w * viewRatio(view)}" role="group" aria-label="${esc(geo.sido[area].n)} ${legal ? '법정동' : '행정동'} 지도"><rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.w * viewRatio(view)}" fill="#edf1f5"/><g class="map-tiles" aria-hidden="true">${tiles}</g><g class="region-boundaries">${boundaries.regions}</g><g>${terrain.markup}</g><g class="dong-building-layer">${footprints}</g><g>${routes}</g><g>${apartments.markup}</g><g class="region-names" aria-hidden="true">${boundaries.labels}</g>${clinic.markup}</svg>${tiles ? `<div class="map-attribution">${attribution}</div>` : ''}`;
     },
     onMapImageError(event) {
@@ -431,6 +435,11 @@ export function createMapController() {
           return;
         }
         if (pin) { this.clinicSelectCandidate?.(pin.dataset.clinicCandidate); return; }
+        const apartmentPin=event.target.closest('[data-catchment-pin]');
+        if(apartmentPin) {
+          this.clinicInspectApartments?.(catchmentGroups(this.clinicCatchment)[Number(apartmentPin.dataset.catchmentPin)]);
+          return;
+        }
         const stationId = event.target.closest('[data-clinic-metro]')?.dataset.clinicMetro;
         if (stationId) {
           const station=this.clinicMapState?.transit?.stations.find(s=>String(s.id)===stationId);

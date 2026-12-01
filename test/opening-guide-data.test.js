@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {getApartmentCatchment} from '../src/apartment-catchment.js';
 
 const read = async path => JSON.parse(await readFile(new URL(path, import.meta.url)));
 const guide = await read('../src/opening-guide-data.json');
 const all = [...guide.sites, ...guide.comparisonSites];
+
+test('candidate score and comparison use the same geographic catchment as the clinic map', async () => {
+  const [data, summary] = await Promise.all([read('../public/data/real/apartments/catchment.json'),
+    read('../src/opening-guide/candidate-catchments.json')]);
+  assert.deepEqual(Object.keys(summary.sites).sort(), all.map(site => site.id).sort());
+  for (const site of all) {
+    for (const radius of [500, 1000]) {
+      const {status, households, complexes, missingCount, source, asOf} = getApartmentCatchment(data, site.coordinate, radius);
+      assert.deepEqual(summary.sites[site.id][radius], {status, households, complexCount:complexes.length, missingCount, source, asOf});
+    }
+  }
+});
 
 test('extended Shinbundang corridor, transfer stations and the Daejang stop use source coordinates', async () => {
   const metro = await read('../public/data/clinic-metro.json');
@@ -88,7 +101,7 @@ test('the institution list and both cumulative radii agree for every candidate',
   }
 });
 
-test('housing and demographics use the same legal-dong code for shared regions', async () => {
+test('archived region demographics use the same legal-dong code for shared regions', async () => {
   const provinces = await Promise.all(['11', '41'].map(code => read('../public/data/real/apartments/' + code + '.json')));
   const apartments = provinces.flatMap(province => province.items);
   for (const site of all) {

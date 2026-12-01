@@ -1,8 +1,10 @@
 import Alpine from 'alpinejs';
 import guideData from '../opening-guide-data.json';
+import catchments from './candidate-catchments.json';
+import {housingText, housingCoverage} from './candidate-housing.js';
 import {siteAdvice, fieldPlaybook, fieldSources} from '../opening-guide-analysis.js';
 import '../opening-guide-rent.js';
-import {rankOpeningSites, rankingMethod, painFieldChecks} from './ranking.js';
+import {rankOpeningSites, rankingMethod, painFieldChecks, rankLabel, scoreLabel, partLabel} from './ranking.js';
 import {decisionPanel} from './decision-panel.js';
 import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
@@ -25,7 +27,7 @@ const stops = [
 const practices = ['western','korean'];
 const num = new Intl.NumberFormat('ko-KR');
 const benchmarks = guideData.comparisonSites || [];
-const candidates = [...guideData.sites, ...benchmarks];
+const candidates = [...guideData.sites, ...benchmarks].map(site=>({...site, housing:catchments.sites[site.id]}));
 const byId = new Map(candidates.map(site=>[site.id,site]));
 const sourceDates = Object.fromEntries(guideData.sources.map(source=>[source.id,source.asOf]));
 const rankTables = new Map();
@@ -63,6 +65,8 @@ function renderDistribution(svg, site, rows, radius, selectedIndex) {
     return item;
   };
   const frag=document.createDocumentFragment();
+  const frame=svg.parentElement, tooltip=frame.querySelector('.distribution-tooltip');
+  tooltip.hidden=true;
   const [cx,cy]=circleCenter;
   const add=(tag,attrs,text)=>frag.append(node(tag,attrs,text));
   for(const share of [.5,1]) add('circle',{cx,cy,r:share*plotRadius,class:'plot-ring'});
@@ -75,16 +79,51 @@ function renderDistribution(svg, site, rows, radius, selectedIndex) {
     const latScale=6371008.8*Math.PI/180;
     const lonScale=latScale*Math.cos(lat*Math.PI/180);
     const project=([x,y])=>[cx+(x-lng)*lonScale/radius*plotRadius,cy-(y-lat)*latScale/radius*plotRadius];
+    const locations=new Map();
     for (const [i,place] of rows.entries()) {
       if (!coordValid(place.coordinate)) continue;
-      const [x,y]=project(place.coordinate);
-      const dot=node('circle',{cx:x,cy:y,r:3.4,fill:pointColors[category(place)],'fill-opacity':.88,stroke:'#09191c','stroke-width':.95});
-      dot.append(node('title',{},clinicMarkerLabel(place.name, place.openedOn)));
-      frag.append(dot);
-      if (i===selectedIndex) add('circle',{cx:x,cy:y,r:6.3,fill:'none',stroke:'#fff3d3','stroke-width':1.7,'pointer-events':'none'});
+      const key=place.coordinate.join(',');
+      if (!locations.has(key)) locations.set(key,[]);
+      locations.get(key).push({place,index:i});
+    }
+    // Put padded targets behind every visible dot so a neighbour's padding
+    // cannot cover the clinic under the cursor on a dense map.
+    const hitLayer=node('g',{'aria-hidden':'true'});
+    frag.append(hitLayer);
+    for (const group of locations.values()) {
+      const {place}=group[0], [x,y]=project(place.coordinate);
+      const label=group.map(({place})=>clinicMarkerLabel(place.name,place.openedOn)).join('\n');
+      const marker=node('g',{class:'distribution-point',tabindex:0,role:'button','aria-label':label});
+      const hit=node('circle',{cx:x,cy:y,r:8,fill:'transparent',cursor:'pointer'});
+      hitLayer.append(hit);
+      const dot=node('circle',{class:'distribution-dot',cx:x,cy:y,r:3.4,fill:pointColors[category(place)],stroke:'#09191c','stroke-width':.95});
+      marker.append(dot);
+      const show=()=>{
+        tooltip.textContent=label;
+        tooltip.hidden=false;
+        const box=frame.getBoundingClientRect(), point=dot.getBoundingClientRect();
+        const left=point.left+point.width/2-box.left-tooltip.offsetWidth/2;
+        tooltip.style.left=Math.max(4,Math.min(left,box.width-tooltip.offsetWidth-4))+'px';
+        const above=point.top-box.top-tooltip.offsetHeight-6;
+        tooltip.style.top=(above>=0?above:point.bottom-box.top+6)+'px';
+      };
+      const hide=()=>{tooltip.hidden=true;};
+      for (const target of [hit,marker]) {
+        target.addEventListener('pointerenter',show);
+        target.addEventListener('pointerleave',hide);
+        target.addEventListener('click',show);
+      }
+      marker.addEventListener('focus',show);
+      marker.addEventListener('blur',hide);
+      marker.addEventListener('keydown',event=>{
+        if (event.key==='Escape') hide();
+        if (event.key==='Enter'||event.key===' ') {event.preventDefault();show();}
+      });
+      frag.append(marker);
+      if (group.some(item=>item.index===selectedIndex)) add('circle',{cx:x,cy:y,r:6.3,fill:'none',stroke:'#fff3d3','stroke-width':1.7,'pointer-events':'none'});
     }
   }
-  add('path',{d:'M130 114L136 120L130 126L124 120Z',fill:'#ffda80',stroke:'#142225','stroke-width':1.5});
+  add('path',{d:'M130 114L136 120L130 126L124 120Z',fill:'#ffda80',stroke:'#142225','stroke-width':1.5,'pointer-events':'none'});
   svg.replaceChildren(frag);
 }
 
@@ -111,7 +150,7 @@ Alpine.data('openingGuide',()=>{
   const initialRadius = params.get('radius')==='1000' ? 1000 : 500;
   const initialRanking = rankTables.get(initialPractice + initialRadius);
   const initialSite = byId.get(params.get('site')) || byId.get(initialRanking[0].siteId);
-  const sourceRows = [...guideData.sources, ...fieldSources];
+  const sourceRows = [...guideData.sources, ...catchments.sources, ...fieldSources];
   const openingCutoff = new Date(sourceDates.hira+'T00:00:00Z');
   openingCutoff.setUTCFullYear(openingCutoff.getUTCFullYear()-2);
   const openingStart = openingCutoff.toISOString().slice(0,10);
@@ -120,7 +159,7 @@ Alpine.data('openingGuide',()=>{
     playbook:fieldPlaybook, dates:sourceDates, rankingMethod, painFieldChecks, categoryLabels:pointNames,
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
     city:'', siteId:initialSite.id, practice:initialPractice, scoreId:initialSite.id, rankExpanded:false,
-    radius:initialRadius, pointIndex:-1, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
+    radius:initialRadius, pointIndex:-1, selectedHousing:null, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
     init(){this.updateSection(); this.$nextTick(()=>this.draw());},
     updateSection(){this.section=location.hash.slice(1) || 'ranking';},
     get ranks(){return rankTables.get(this.practice + this.radius);},
@@ -137,7 +176,7 @@ Alpine.data('openingGuide',()=>{
     get radiusComparison(){
       const otherRadius=this.radius===500?1000:500;
       const row=rankTables.get(this.practice+otherRadius).find(r=>r.siteId===this.scoreCard.siteId);
-      return (otherRadius===1000?'1km':'500m')+'로 보면 '+this.rankLabel(row)+(row.score==null?'':' · '+row.score+'점');
+      return (otherRadius===1000?'1km':'500m')+'로 보면 '+rankLabel(row)+(row.score==null?'':' · '+scoreLabel(row)+'점');
     },
     get supplyComparison(){
       const site=byId.get(this.scoreCard.siteId);
@@ -147,10 +186,10 @@ Alpine.data('openingGuide',()=>{
     },
     get siteRankText(){
       const row=this.ranks.find(row=>row.siteId===this.siteId);
-      return this.practiceLabel+' · '+this.radiusLabel+' 임장 우선순위 '+this.rankLabel(row)+' · '+(row?.score==null?'자료 부족':row.score+'점');
+      return this.practiceLabel+' · '+this.radiusLabel+' 임장 우선순위 '+rankLabel(row)+' · '+scoreLabel(row);
     },
     get practiceLabel(){return this.practice==='western'?'정형·통증 의원':'통증 한의원';},
-    rankLabel(row){return row?.rank==null?'순위 보류':(row.tied?'공동 ':'')+row.rank+'위';},
+    rankLabel, scoreLabel, partLabel,
     toggleRanks(){this.rankExpanded=!this.rankExpanded;if(!this.displayedRanks.some(row=>row.siteId===this.scoreId))this.scoreId=this.ranks[0].siteId;},
     openScore(id){
       this.pick(id);
@@ -164,6 +203,8 @@ Alpine.data('openingGuide',()=>{
     catalogLines, catalogLineColors, compactOpeningMonth,
     catalogRank(id){return this.rankLabel(this.ranks.find(row=>row.siteId===id));},
     get ring(){return this.site.rings?.[this.radius] || {};},
+    get housing(){return this.site.housing?.[this.radius];},
+    housingText, housingCoverage,
     get radiusLabel(){return this.radius===1000?'1km':'500m';},
     get scopeLabel(){return this.directoryScope==='all'?'병·의원 전체':this.directoryScope==='practice'?this.practiceLabel:'한의원 + 정형·통증 의원';},
     get nearbyRows(){
@@ -185,6 +226,11 @@ Alpine.data('openingGuide',()=>{
     },
     get visibleCategories(){return [...new Set(this.nearbyRows.map(category))];},
     get activePoint(){return this.nearbyRows[this.pointIndex];},
+    get activeHousingSummary(){
+      const place=this.activePoint, housing=this.selectedHousing;
+      return place && housing && housing.name===place.name && housing.radiusM===this.radius &&
+        housing.center.every((value,i)=>value===place.coordinate?.[i]) ? housing.summary : '';
+    },
     get medicalMetrics(){
       const r=this.ring;
       return (this.practice==='korean'?
@@ -215,7 +261,14 @@ Alpine.data('openingGuide',()=>{
       this.$nextTick(()=>{const heading=document.getElementById('site-name');heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});document.getElementById('site-reader').scrollIntoView({block:'start'});});
     },
     setPractice(p){if(practices.includes(p) && p!==this.practice){this.practice=p;this.changed();}},
-    setRadius(r){if((r===500 || r===1000) && r!==this.radius){this.radius=r;this.changed();}},
+    setRadius(r){
+      if ((r!==500 && r!==1000) || r===this.radius) return;
+      const selected=this.activePoint;
+      this.radius=r;
+      this.pointIndex=selected ? this.nearbyRows.indexOf(selected) : -1;
+      this.listLimit=Math.max(listBatch,this.pointIndex+1);
+      this.persist();this.draw();
+    },
     setScope(value){this.directoryScope=value;this.changed();},
     setOrder(value){this.pointOrder=value;this.changed();},
     moreInstitutions(){this.listLimit+=listBatch;},

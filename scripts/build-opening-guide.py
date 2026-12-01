@@ -99,10 +99,10 @@ def match_regions(sites):
             if address_code not in adjacent:
                 raise ValueError(f"법정동에 연결할 수 없는 기준점: {site['name']}")
             code = address_code
-            site["boundaryNote"] = f"구 경계에 있어 배후세대에는 역사 주소 {address}의 법정동을 사용합니다."
+            site["boundaryNote"] = f"구 경계에 있어 관할 표시는 역사 주소 {address}의 법정동을 사용합니다."
         elif len(adjacent) > 1:
             names = "·".join(sorted({by_code[key]["name"] for key in adjacent}))
-            site["boundaryNote"] = f"{names} 경계 부근입니다. 배후세대는 대표점이 속한 {by_code[code]['name']} 전체 값입니다."
+            site["boundaryNote"] = f"{names} 경계 부근입니다. 관할 표시는 대표점이 속한 {by_code[code]['name']} 기준입니다."
         region = by_code[code]
         site["area"] = region["full"].removeprefix("경기도 ").removesuffix(" " + region["name"])
         site["region"] = {"code": code, "name": region["name"]}

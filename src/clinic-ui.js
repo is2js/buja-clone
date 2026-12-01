@@ -1,5 +1,7 @@
 import { CLINIC_KINDS, FACILITY_LABELS, COSTS, STATUS, SLOTS, RADII, NOTEBOOK_KEY, checkedNotebook, makeCandidate, outstanding, visibleChecks, validCoordinate, costValue, isFieldFacility } from './clinic-notebook.js';
 import { clinicMapTools } from './clinic-map.js';
+import { FacilityCatchment, facilityCatchmentSummary } from './clinic-catchment.js';
+import { catchmentGroupLabel } from './clinic-catchment-overlay.js';
 import { facilityFreshness, clinicPermitGuide, CLINIC_VERIFY_URL } from './clinic-freshness.js';
 import { clinicJson, regionKey, districtAt, isPilotDistrict, viewportBounds, radiusBounds, contains, readShards, compareAt, countLabel, nearbyRows } from './clinic-data.js';
 import { mapProjection, viewRatio, viewPixelWidth } from './map.js';
@@ -8,7 +10,7 @@ import { distanceMeters, isWalkingCoverage } from './walking.js';
 export function createClinicController() {
   let core=null, context=null, regions={}, addressOnly=[], dataRequest=0, viewRequest=0, comparisonRequest=0, timer, storageListener;
   let contextPending=null, previousLayers=null;
-  let metroPending=null;
+  let metroPending=null, catchment=null;
   const metroOverlays=new Map();
   const immutable = values=>Object.freeze(values);
   return {
@@ -16,6 +18,7 @@ export function createClinicController() {
     clinicActive:false, clinicPanel:'동네', clinicKind:'koreanClinic', clinicFilter:'', clinicRadius:500, clinicPicking:'',
     clinicCandidates:[], clinicSelectedId:'', clinicComparisons:{}, clinicCompareBusy:false,
     clinicMapRows:immutable([]), clinicCard:null, clinicPinned:false, clinicNotice:'', clinicViewNotice:'',
+    clinicCatchment:null, clinicCatchmentPlace:null, clinicCatchmentPin:'',
     clinicState:'idle', clinicFailed:[], clinicSources:{}, clinicRevision:0, clinicImport:null, clinicDelete:'',
     clinicListLimit:20, clinicAccessLimit:20, clinicOnlyKind:true, clinicShowPharmacies:false,
     clinicContextState:'idle', clinicSearch:'', clinicNameQuery:'', clinicFieldFilter:'전체',
@@ -38,12 +41,12 @@ export function createClinicController() {
       };
       window.addEventListener('storage',storageListener);
     },
-    clinicDestroy(){ clearTimeout(timer); ++dataRequest; ++viewRequest; ++comparisonRequest; window.removeEventListener('storage',storageListener); },
+    clinicDestroy(){ clearTimeout(timer); ++dataRequest; ++viewRequest; ++comparisonRequest; catchment?.select(null); window.removeEventListener('storage',storageListener); },
     clinicApplyBook(book) {
       this.clinicCandidates=book.candidates; this.clinicRadius=book.radius;
       if(!book.candidates.some(c=>c.id===this.clinicSelectedId)) this.clinicSelectedId=book.candidates[0]?.id || '';
       this.clinicPicking=''; this.clinicDelete='';
-      if(this.clinicActive) {this.clinicCompare(); this.clinicRedraw();}
+      if(this.clinicActive) {this.clinicCompare(); if(this.clinicCatchmentPlace)this.clinicShowCatchment(this.clinicCatchmentPlace); else this.clinicRedraw();}
     },
     clinicSave() {
       try {localStorage.setItem(NOTEBOOK_KEY, JSON.stringify(this.clinicBook()));}
@@ -220,7 +223,8 @@ export function createClinicController() {
       const list=this.$refs.mapChoiceList;list?.focus();list?.scrollIntoView({block:'center'});
     },
     get clinicMapState(){return {active:this.clinicActive && this.tab==='map' && this.mapDataMode==='real',picking:Boolean(this.clinicPicking),points:this.clinicMapRows,transit:this.clinicTransitOverlay,
-      candidates:this.clinicCandidates.map(c=>({id:c.id,name:c.name,coordinate:c.coordinate})),activeCandidateId:this.clinicSelectedId,radius:this.clinicRadius};},
+      candidates:this.clinicCandidates.map(c=>({id:c.id,name:c.name,coordinate:c.coordinate})),activeCandidateId:this.clinicSelectedId,radius:this.clinicRadius,
+      selectedPoint:this.clinicCatchmentPlace,catchment:this.clinicCatchment,onCatchmentSelect:group=>this.clinicInspectApartments(group)};},
     clinicRedraw(){this.renderMap(); this.syncClinic3d?.();},
     scheduleClinicView() {
       const req=++viewRequest;clearTimeout(timer);
@@ -246,8 +250,31 @@ export function createClinicController() {
       this.clinicCard=rows?.length ? immutable([...rows]) : null;
       this.clinicPinned=Boolean(rows?.length && pinned);
       if(this.clinicPinned){this.closeDongBuilding?.(); this.selectedGtx=null;this.selectedApartmentGroup=null;}
+      if(pinned) {
+        const only=rows?.length===1 && rows[0];
+        if(only && Object.hasOwn(CLINIC_KINDS,only.kind) && validCoordinate(only.coordinate)) this.clinicShowCatchment(only);
+        else this.clinicClearCatchment();
+      }
     },
-    clinicDismiss(){this.clinicCard=null;this.clinicPinned=false;this.clinicStationCard=null;},
+    clinicClearCatchment(){
+      catchment?.select(null);
+      if(!this.clinicCatchment)return;
+      this.clinicCatchment=null;this.clinicCatchmentPlace=null;this.clinicCatchmentPin='';this.clinicRedraw();
+    },
+    clinicShowCatchment(place){
+      if(!this.clinicPinned || !Object.hasOwn(CLINIC_KINDS,place?.kind) || !validCoordinate(place.coordinate))return;
+      if(!catchment)catchment=new FacilityCatchment(()=>{
+        this.clinicCatchment=immutable({...catchment.state});
+        this.clinicRedraw();
+      });
+      this.clinicCatchmentPlace=place;this.clinicCatchmentPin='';
+      catchment.select(place,this.clinicRadius,Boolean(catchment.state?.failed));
+      this.clinicCatchment=immutable({...catchment.state});
+      this.clinicRedraw();
+    },
+    clinicInspectApartments(group){if(group?.length)this.clinicCatchmentPin=catchmentGroupLabel(group);},
+    get clinicCatchmentSummary(){return facilityCatchmentSummary(this.clinicCatchment);},
+    clinicDismiss(){this.clinicCard=null;this.clinicPinned=false;this.clinicStationCard=null;this.clinicClearCatchment();},
     clinicDistance(row) {
       const c=this.clinicCurrent;
       if(!c || !row?.coordinate)return '';
@@ -303,7 +330,7 @@ export function createClinicController() {
       this.clinicCandidates=this.clinicCandidates.filter(c=>c.id!==id);this.clinicSelectedId=this.clinicCandidates[0]?.id || '';
       this.clinicDelete='';this.clinicPicking='';this.clinicSave();this.clinicCompare();this.clinicRedraw();
     },
-    clinicSetRadius(value){if(!RADII.includes(value))return;this.clinicRadius=value;this.clinicSave();this.clinicCompare();this.clinicRedraw();},
+    clinicSetRadius(value){if(!RADII.includes(value))return;this.clinicRadius=value;this.clinicSave();this.clinicCompare();if(this.clinicCatchmentPlace)this.clinicShowCatchment(this.clinicCatchmentPlace);else this.clinicRedraw();},
     async clinicCompare() {
       const request=++comparisonRequest;
       this.clinicComparisons={};this.clinicCompareBusy=false;

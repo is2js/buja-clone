@@ -24,11 +24,15 @@
 
 ## 상가와 배후 지역
 
+후보 분석과 기관 임장 지도는 같은 좌표·세대수 파일(`public/data/real/apartments/catchment.json`)과 반경 계산 함수(`getApartmentCatchment`)를 사용한다. 후보지 비교는 역사·정류장 대표점에서, 기관 선택은 해당 기관 대표점에서 단지까지 잰다. 각 반경의 단지 대표점과 식별자를 사용하며, 행정 경계를 넘어도 포함한다. 단지 수, 확인 세대 합계, 세대수 미상 단지 수와 원천별 기준일을 함께 저장한다. 원천 자료에서 대표점의 위치를 모르는 단지는 반경에 넣을 수 없다. 실제 입주 세대·출입구·도보거리는 현장에서 확인한다.
+
+서울은 서울시 단지 좌표, 수원은 수원시 공개 좌표를 쓴다. 일부 경기 단지는 한국부동산원 세대수에 같은 단지 필지의 어린이놀이시설 좌표를 연결한다. 큰 단지는 선택한 대표점이 출입구나 단지 중심과 멀어 반경 경계 부근에서 포함 여부가 달라질 수 있다. 2026-12-01 스냅샷에서 미금역 반경 500m는 7개 단지 4,996세대, 1km는 11,000세대가 확인된다. 양재시민의숲역 500m는 단지를 확인하지 못해 자료 없음, 1km는 2,347세대로 부분 집계된다. [서울시 공동주택](https://data.seoul.go.kr/dataList/OA-15818/S/1/datasetView.do) · [수원시 공동주택](https://www.data.go.kr/data/15068914/fileData.do) · [경기데이터드림 놀이시설](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=I6Y5W00421151P0RPW7Y12521845&infSeq=1) · [한국부동산원 단지 정보](https://www.data.go.kr/data/15106861/fileData.do)
+
 | 원천·기준일 | 계산과 해석 |
 |---|---|
 | [소상공인시장진흥공단 상가(상권)정보](https://www.data.go.kr/data/15083033/fileData.do), 2026-09-30 | 서울·경기 두 전체 업소 파일에서 좌표가 반경 안인 행을 상가업소번호 기준으로 중복 제거한다. 업종 대분류별 건수의 합을 업소 수로 표시한다. 공실·권리금·매출·실제 유동은 호실별로 조사한다. 이용허락범위 제한 없음. |
-| [행정안전부 법정동 주민등록 인구](https://www.data.go.kr/data/15099158/fileData.do) · [법정동 세대수](https://www.data.go.kr/data/15099159/fileData.do), 2026-10-31 | 기준점에 연결된 **법정동 전체**의 등록 인구·65세 이상 인구·세대수다. 10자리 법정동 코드로 연결한다. 여러 역이 같은 법정동을 공유해도 주민 수를 합하지 않는다. 이용허락범위 제한 없음. |
-| [한국부동산원 공동주택 단지 식별정보](https://www.data.go.kr/data/15106861/fileData.do), 2026-08-31 | 서울·경기 파일의 법정동 코드와 ‘아파트’ 유형이 맞는 단지 수와 확인 세대 규모를 합산한다. 세대수 결측 단지 수를 따로 저장한다. 등록 단지 또는 확인된 세대수가 없는 경우 해당 값을 `null`로 둔다. 입주율과 신규 입주예정 세대는 확인할 수 없다. 이용허락범위 제한 없음. [공동주택 자료 연결](apartment-sources.md) |
+| [행정안전부 법정동 주민등록 인구](https://www.data.go.kr/data/15099158/fileData.do) · [법정동 세대수](https://www.data.go.kr/data/15099159/fileData.do), 2026-10-31 | 10자리 법정동 코드로 연결한 동 전체 참고 통계다. 후보·기관의 반경 배후세대 및 점수 계산에서 제외한다. 이용허락범위 제한 없음. |
+| [한국부동산원 공동주택 단지 식별정보](https://www.data.go.kr/data/15106861/fileData.do), 2026-08-31 | 기존 법정동별 아파트 재고 집계는 참고용으로 보관한다. 반경 집계는 단지별 대표 좌표가 확보된 자료를 읽으며 위치 미확인 단지를 임의로 배치하지 않는다. 이용허락범위 제한 없음. [공동주택 자료 연결](apartment-sources.md) |
 | [국가공간정보포털 법정동 경계 가공본](https://github.com/KnellBalm/kr-admin-geojson), 2023-07-29 | KnellBalm이 가공한 법정동 경계를 프로젝트 좌표계로 단순화한 뒤 기준점이 한 도형에 속하면 해당 동을 사용한다. 도로 위 점이 구 경계의 공백에 닿을 때 아래 검증된 역사 주소를 사용한다. 출처표시. [경계 기준과 단순화](legal-geography.md) |
 
 강남·논현역 대표점은 단순화한 법정동 경계의 작은 공백에 놓인다. 기관·상가 반경의 중심은 실제 점으로 유지하며, 주민 통계용 동만 국가철도공단 환승역 자료의 역사 주소로 지정했다. 강남역은 강남대로 지하396(역삼동), 논현역은 학동로 지하102(논현동)이다. 주소의 동이 점 주변의 경계와 일치하는지 재생성 때 검사한다. 가까운 동 도형이 여러 개인 지점에는 `boundaryNote`를 함께 제공한다. 청계산입구역 대표점은 원지동·신원동 경계에서 원지동으로 연결된다. 원지동 세대수에는 맞은편 신원동 주민이 포함되지 않는다. [국가철도공단 강남역 주소 자료](https://www.data.go.kr/data/15041543/fileData.do) · [국가철도공단 논현역 주소 자료](https://www.data.go.kr/data/15041127/fileData.do)
@@ -44,6 +48,8 @@ Python 3.11 이상과 Shapely 2.x가 필요하다. 프로젝트 루트에서 실
 ```shell
 python scripts/clinic-core-download.py hira shops pop-legal households-legal
 python scripts/build-opening-guide.py --as-of 2026-12-01
+node scripts/build-opening-catchments.mjs
+node scripts/build-opening-catchments.mjs --check
 node --test test/opening-guide-data.test.js test/opening-shop-areas.test.js
 ```
 

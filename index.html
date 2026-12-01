@@ -176,6 +176,19 @@
                   <div class="clinic-place-title"><i aria-hidden="true" x-text="clinicMarkers[item.kind].symbol"></i><strong x-text="item.name"></strong><small class="clinic-place-opened" x-show="item.kind!=='pharmacy'" x-text="'개설일 '+compactOpeningMonth(item.openedOn)"></small></div>
                   <small x-show="clinicPinned" x-text="[item.kind==='pharmacy' ? '약국' : clinicKinds[item.kind], item.kind==='hospital' ? item.typeLabel : '', clinicDistance(item)].filter(Boolean).join(' · ')"></small>
                   <p class="clinic-place-address" x-show="clinicPinned" x-text="item.address || '주소 자료 없음'"></p>
+                  <template x-if="clinicPinned && item.kind!=='pharmacy' && clinicCard.length>1 && clinicCatchmentPlace?.id!==item.id">
+                    <button type="button" class="clinic-catchment-open" @click="clinicShowCatchment(item)">이 기관 주변 배후세대 보기</button>
+                  </template>
+                  <template x-if="clinicPinned && clinicCatchment && clinicCatchmentPlace?.id===item.id">
+                    <div class="clinic-catchment-box">
+                      <label>인접 아파트 <select :value="clinicRadius" @change="clinicSetRadius(Number($event.target.value))"><template x-for="r in clinicRadii" :key="r"><option :value="r" :selected="r===clinicRadius" x-text="r===1000?'1km':r+'m'"></option></template></select></label>
+                      <strong role="status" x-text="clinicCatchmentSummary"></strong>
+                      <small>보라색 집은 이 기관의 직선 반경에 포함된 아파트입니다. 일부 경기 단지는 같은 필지의 놀이시설 좌표를 사용합니다.</small>
+                      <small x-show="clinicCatchmentPin" x-text="clinicCatchmentPin"></small>
+                      <details x-show="clinicCatchment.result?.source"><summary>단지 자료 기준</summary><small x-text="[clinicCatchment.result?.source,clinicCatchment.result?.asOf].filter(Boolean).join(' · ')"></small></details>
+                      <button type="button" x-show="clinicCatchment.failed" @click="clinicShowCatchment(item)">다시 조회</button>
+                    </div>
+                  </template>
                   <div class="clinic-place-actions" x-show="clinicPinned">
                     <a x-show="clinicDirectionsUrl(item)" :href="clinicDirectionsUrl(item)" target="_blank" rel="noopener noreferrer" :aria-label="item.name+' 카카오맵 길찾기 (새 창)'">카카오맵 길찾기 ↗</a>
                     <button type="button" x-show="item.address" @click="copyMessage=await clinicCopyText(item.address,'주소')">주소 복사</button>
