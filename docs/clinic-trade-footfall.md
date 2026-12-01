@@ -15,6 +15,8 @@
 
 ## 갱신
 
+서울시의 **상권 전체 한의원 업종 추정매출**도 같은 상권 위치에 연결한다. 2026년 2분기 서울시 원본에서 업종 코드 CS200008(한의원)이 공표된 상권은 309곳이다. 상권 코드·명칭·유형을 경계와 대조한 곳만 표시한다. 원본 열 이름은 `당월_매출_금액`이고 서울시가 분기 기준으로 설명한 값이다. 카드 자료를 기반으로 한 업종 전체의 추정액이므로 기관별 신고 수입·건강보험 정산액·개원 수익을 산출하는 데 사용하지 않는다. 새 분기 CSV는 `python scripts/build-clinic-market-sales.py --download`로 갱신한다. [서울시 상권분석서비스 추정매출](https://data.seoul.go.kr/dataList/OA-15572/S/1/datasetView.do)
+
 프로젝트에 게시할 의료기관 스냅샷을 준비한 뒤 Python 환경에 `requests`, `beautifulsoup4`, `pyproj`, `pyshp`, `shapely>=2`를 설치한다.
 
 ```powershell

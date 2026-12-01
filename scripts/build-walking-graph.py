@@ -12,9 +12,12 @@ p=argparse.ArgumentParser()
 p.add_argument('pbf',type=pathlib.Path)
 p.add_argument('--as-of',required=True,help='source extract date, YYYY-MM-DD')
 p.add_argument('--output',type=pathlib.Path,default=PROJECT/'public/data/walking/seoul-hanam.json')
+p.add_argument('--bounds',type=float,nargs=4,metavar=('WEST','SOUTH','EAST','NORTH'),
+               default=[126.75,37.40,127.32,37.75],help='OSM extract bounds')
 args=p.parse_args()
 # Coverage is this bounding box, not a claim of complete administrative coverage.
-WEST,SOUTH,EAST,NORTH=126.75,37.40,127.32,37.75
+WEST,SOUTH,EAST,NORTH=args.bounds
+if not (-180<=WEST<EAST<=180 and -85<=SOUTH<NORTH<=85):p.error('올바른 추출 경계가 필요합니다.')
 excluded_highways={'motorway','motorway_link','trunk','trunk_link','construction','proposed','abandoned','raceway','razed','demolished','platform','bus_guideway','escape'}
 restricted={'no','private','customers','delivery','agricultural','forestry','use_sidepath'}
 foot_allowed={'yes','designated','permissive','official'}
@@ -22,6 +25,7 @@ class WalkHandler(osmium.SimpleHandler):
  def __init__(self):
   super().__init__();self.ids={};self.nodes=[];self.edges=[];self.seen=set();self.counters={'ways':0,'segments':0,'restricted':0}
  def way(self,w):
+  if not w.tags.get('highway'):return
   tags=dict(w.tags); highway=tags.get('highway','')
   if not highway or highway in excluded_highways or tags.get('area')=='yes':return
   foot=tags.get('foot','').lower();access=tags.get('access','').lower()
@@ -45,7 +49,7 @@ class WalkHandler(osmium.SimpleHandler):
 if not args.pbf.is_file():p.error('원본 PBF 파일이 없습니다.')
 h=WalkHandler();h.apply_file(str(args.pbf),locations=True,idx='flex_mem')
 if len(h.nodes)<10000 or len(h.edges)<10000:p.error('예상보다 보행망이 작아 기존 결과를 보존합니다.')
-result={'format':'walking-graph-v1','source':{'label':'OpenStreetMap 보행 가능 도로 (Geofabrik 대한민국 추출)','url':'https://download.geofabrik.de/asia/south-korea.html','license':'ODbL-1.0','licenseUrl':'https://www.openstreetmap.org/copyright','asOf':args.as_of,'coverage':'서울·하남 포함 경계 상자, 126.75~127.32E / 37.40~37.75N','notice':'OSM 입력 정보이며 실제 출입구·계단·통행 가능 여부를 보증하지 않습니다.'},'bounds':[WEST,SOUTH,EAST,NORTH],'nodes':h.nodes,'edges':h.edges,'statistics':h.counters}
+result={'format':'walking-graph-v1','source':{'label':'OpenStreetMap 보행 가능 도로 (Geofabrik 대한민국 추출)','url':'https://download.geofabrik.de/asia/south-korea.html','license':'ODbL-1.0','licenseUrl':'https://www.openstreetmap.org/copyright','asOf':args.as_of,'coverage':f'{WEST}~{EAST}E / {SOUTH}~{NORTH}N','notice':'OSM 입력 정보이며 실제 출입구·계단·통행 가능 여부를 보증하지 않습니다.'},'bounds':args.bounds,'nodes':h.nodes,'edges':h.edges,'statistics':h.counters}
 args.output.parent.mkdir(parents=True,exist_ok=True)
 with tempfile.NamedTemporaryFile('w',encoding='utf-8',dir=args.output.parent,delete=False,suffix='.tmp') as f:
  name=f.name

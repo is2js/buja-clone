@@ -105,6 +105,9 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
   const railCredits='- 국가철도공단 [도시철도 역사](https://www.data.go.kr/data/15013205/standard.do) 및 [노선 순서](https://www.data.go.kr/data/15013203/standard.do) · 이용허락범위 제한 없음. 서울특별시 [역사 좌표 자료](https://www.data.go.kr/data/15171250/fileData.do) · 공공누리 제1유형. 서울특별시 [수도권 노선도](https://english.seoul.go.kr/wp-content/uploads/2025/09/route-map.pdf)와 대조한 역 간 직선 개략도입니다.';
   const clinicCredits=[railCredits,...clinic.sourceFiles.map(s=>`- [${s.label}](${s.url}) · ${s.license} · 자료 기준 ${s.asOf || '미상'}`)].join('\n');
   const guideCredits = [
+    '- 첫 답사 상권·의료기관 경로 및 출입구는 © OpenStreetMap 기여자의 자료를 가공했습니다. [가공 JSON](https://github.com/is2js/buja-clone/tree/main/src/opening-guide/field-walks) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) · [고도 자료 Terrain Tiles / Mapzen · USGS](https://registry.opendata.aws/terrain-tiles/)',
+    '- 서울신용보증재단·서울특별시 [추정매출-상권](https://data.seoul.go.kr/dataList/OA-15572/S/1/datasetView.do) · 이용허락범위 제한 없음. 한의원 업종의 상권 전체 추정치를 분기별로 표시합니다.',
+    '- 경기도·경기도시장상권진흥원 [발달·골목상권 추정 매출](https://www.data.go.kr/data/15106677/openapi.do) · 이용허락범위 제한 없음. 경기데이터드림의 상권 경계로 한의원 업종 집계와 연결했습니다.',
     ...openingGuide.sources.map(s => `- [${s.label}](${s.url}) · ${s.license}`),
     '- 서울신용보증재단·서울특별시 [길단위인구-상권](https://data.seoul.go.kr/dataList/OA-15568/S/1/datasetView.do) 및 [상권 영역](https://data.seoul.go.kr/dataList/OA-15560/F/1/datasetView.do) · 이용허락범위 제한 없음. 의료기관 위치가 속한 상권의 분기 추정치를 표시합니다.',
     '- 경기도 [시군구 행정동별 시간대별 유동인구](https://www.data.go.kr/data/15151641/fileData.do) · 공공누리 제1유형. 같은 값이 여러 동에 반복되는 지역은 원천의 한계를 표시합니다.',

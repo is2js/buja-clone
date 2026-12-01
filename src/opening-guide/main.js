@@ -3,11 +3,12 @@ import '../facility-footfall.js';
 import guideData from '../opening-guide-data.json';
 import catchments from './candidate-catchments.json';
 import trafficData from './station-traffic.json';
+import staffingData from './staffing-rings.json';
 import {stationTrafficFor, trafficVolume, trafficCoverage} from './station-ridership.js';
 import {housingText, housingCoverage} from './candidate-housing.js';
 import {siteAdvice, fieldPlaybook, fieldSources} from '../opening-guide-analysis.js';
 import '../opening-guide-rent.js';
-import {rankOpeningSites, rankingMethod, painFieldChecks, rankLabel, scoreLabel, partLabel} from './ranking.js';
+import {rankOpeningSites, rankingMethod, reportedRevenue, painFieldChecks, rankLabel, scoreLabel, partLabel} from './ranking.js';
 import {decisionPanel} from './decision-panel.js';
 import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
@@ -15,6 +16,8 @@ import './linked-map.js';
 import {clinicPreviewLines, clinicPreviewText, renderClinicPreview, is2026ClinicOpening} from '../clinic-marker-label.js';
 import {visitRooms} from './visit-rooms.js';
 import {firstShopStop} from './first-shop-stop.js';
+import './field-walk.js';
+import {companionBrief, tourNeighbors} from './companion-tour.js';
 import './visit-survey.css';
 import './style.css';
 import {catalogLineColors, catalogLines, compactOpeningMonth} from './catalog.js';
@@ -30,10 +33,11 @@ const stops = [
 const practices = ['western','korean'];
 const num = new Intl.NumberFormat('ko-KR');
 const benchmarks = guideData.comparisonSites || [];
+const sourceDates = Object.fromEntries(guideData.sources.map(source=>[source.id,source.asOf]));
 const candidates = [...guideData.sites, ...benchmarks].map(site=>({...site, housing:catchments.sites[site.id],
+  staffing:{...staffingData.sites[site.id],asOf:staffingData.asOf,facilityAsOf:sourceDates.hira,sourceUrl:staffingData.sourceUrl},
   traffic:stationTrafficFor(site,trafficData)}));
 const byId = new Map(candidates.map(site=>[site.id,site]));
-const sourceDates = Object.fromEntries(guideData.sources.map(source=>[source.id,source.asOf]));
 const rankTables = new Map();
 for (const practice of practices) {
   for (const radius of [500,1000]) {
@@ -161,7 +165,7 @@ Alpine.data('openingGuide',()=>{
   const openingStart = openingCutoff.toISOString().slice(0,10);
   return {
     sites:candidates, allSites:candidates, routeStops:stops, suinStops:stopsFor(suinOrder), seoulStops:stopsFor(seoulOrder),
-    playbook:fieldPlaybook, dates:sourceDates, rankingMethod, painFieldChecks, categoryLabels:pointNames,
+    playbook:fieldPlaybook, dates:sourceDates, rankingMethod, reportedRevenue, painFieldChecks, categoryLabels:pointNames,
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
     city:'', siteId:initialSite.id, practice:initialPractice, scoreId:initialSite.id, rankExpanded:false,
     radius:initialRadius, pointIndex:-1, selectedHousing:null, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
@@ -169,6 +173,25 @@ Alpine.data('openingGuide',()=>{
     updateSection(){this.section=location.hash.slice(1) || 'ranking';},
     get ranks(){return rankTables.get(this.practice + this.radius);},
     get firstVisits(){return this.ranks.filter(row=>row.rank!=null && row.rank <= 3);},
+    get visitOrder(){return tourNeighbors(this.ranks,this.siteId);},
+    get companionBrief(){
+      const otherRadius=this.radius===500 ? 1000 : 500;
+      const row=this.ranks.find(r=>r.siteId===this.siteId);
+      const alternate=rankTables.get(this.practice+otherRadius).find(r=>r.siteId===this.siteId);
+      return companionBrief(this.site,this.radius,this.practice,row,alternate,this.ranks.filter(r=>r.rank!=null).length);
+    },
+    openTour(id){
+      if(!id)return;
+      this.pick(id);
+      const url=new URL(location.href);
+      url.hash='companion-tour';
+      history.replaceState(history.state,'',url);
+      this.updateSection();
+      this.$nextTick(()=>{
+        document.getElementById('tour-title').focus({preventScroll:true});
+        document.getElementById('companion-tour').scrollIntoView({block:'start'});
+      });
+    },
     usageGuide(topic,from) {
       return helpLink(topic,{site:this.siteId,practice:this.practice,radius:this.radius},from);
     },

@@ -28,6 +28,21 @@ function preparationChecks(korean) {
       source:{label:'법무부 · 상가건물 임대차 표준계약서',url:'https://www.moj.go.kr/moj/316/subview.do'},
     },
     {
+      stage:'계약 전', title:'양수 매물의 신고 수입과 실제 입금',
+      body:'기존 기관을 인수할 때는 양도인 동의를 얻어 동일 사업장·과세기간의 수입금액증명과 의료업자 수입금액검토표를 세무대리인과 대조하세요. 건강보험 본인부담·공단부담, 비급여, 자동차보험의 진료 시점과 정산 시점을 맞추고 환불·일회성 장비 처분을 분리하세요. 중개인의 월매출 설명과 차이가 나면 권리금 협의 전에 이유를 확인하세요.',
+      source:{label:'정부24 · 면세사업자 수입금액증명 발급 자격',url:'https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=12100000329'},
+    },
+    {
+      stage:'계약 전', title:'선행 임대차와 보증금 회수',
+      body:'계약 예정 호실·층과 도면, 등기의 담보권, 기존 임차인의 점유 범위를 대조하세요. 적용 요건을 확인한 뒤 임대인 동의를 받아 관할 세무서에 확정일자·차임·보증금 등 임대차 정보 제공을 요청할 수 있습니다. 선순위 부담과 보증금 회수 가능성을 확인한 뒤 계약금 지급 여부를 정하세요.',
+      source:{label:'상가건물 임대차보호법 제4조 · 임대차정보 제공',url:'https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1027299719'},
+    },
+    {
+      stage:'계약 전', title:'기존 의원의 장비·운영 인계',
+      body:'양수 제안에는 장비별 소유·리스 잔액, 이전·철거 부담, 유지보수 계약과 EMR 사용권을 나눠 적으세요. 직원의 인계 의사와 미지급 비용도 확인하세요. 휴·폐업이 수반되면 진료기록의 보관·이관 절차는 관할 보건소와 따로 정하고, 실사 단계에서는 환자를 식별할 수 없는 집계로 매출을 대조하세요.',
+      source:{label:'의료법 제40조의2 · 휴·폐업 진료기록 보관·이관',url:'https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1031170389'},
+    },
+    {
       stage:'계약 전', title:'손익분기 방문과 개원 초기 현금',
       body:'전용면적·층이 비슷한 호실 세 곳의 견적을 받으세요. 진료 1회 수입에서 재료 등 변동비를 뺀 금액으로 월 고정비를 나누고, 월 진료일로 나눠 하루 필요 방문 수를 구하세요. 베드·원장·직원의 처리 가능 건수와 비교하고, 보증금·공사·급여·대출 상환을 포함한 현금 잔액도 월별로 확인하세요.',
       source:{label:'소상공인시장진흥공단 · 손익과 고정·변동비 계산',url:'https://edu.sbiz.or.kr/edu/online/onlineEduForm.do?cseqno=74'},
@@ -85,6 +100,15 @@ function rankText(row) {
   return rankLabel(row) + ' · ' + scoreLabel(row) + '점';
 }
 
+function rankHoldReason(rank, site) {
+  const missing = (rank?.components || []).filter(part =>
+    part.points === null && !(rank.maxScore === 80 && part.id === 'housing'));
+  const reasons = missing.map(part => part.id === 'traffic' && site.anchorType === 'bus'
+    ? '버스 정류장 후보로 철도 승하차 지표 적용 대상 밖'
+    : part.label + ' (' + part.raw + ')');
+  return '순위 보류 · ' + (reasons.join(' / ') || '산출 자료 미확인') + '.';
+}
+
 export function buildSiteDecision({site, practice, radius, rank, otherRank, advice, dates = {}}) {
   const korean = practice === 'korean';
   const directKey = korean ? 'korean' : 'musculoskeletal';
@@ -114,14 +138,15 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
   const outerCount = site.rings?.[1000]?.[directKey];
   let nextVisit = '같은 시간대에 후보 호실 두 곳을 걸어 왕복 시간과 실제 임대 견적을 같은 양식으로 비교하세요.';
   if (selectedRank?.score == null) {
-    nextVisit = '순위가 보류된 항목의 원자료부터 확인하고 현장 관찰과 구분해 기록하세요.';
+    nextVisit = site.anchorType==='bus'
+      ? '정류장에서 생활상가 입구까지 걸어보고, 평일 퇴근 시간과 토요일의 통행 횟수를 직접 비교하세요.'
+      : '순위가 보류된 항목의 원자료부터 확인하고 현장 관찰과 구분해 기록하세요.';
   } else if (innerCount === 0 && outerCount > 0) {
     nextVisit = '500m 안 등록 ' + directName + '은 0곳이고 1km 안에는 ' + quantity(outerCount,'곳') +
       '이 있습니다. 가까운 바깥 기관까지 직접 걸어 철도·큰길을 건너야 하는지 기록하세요.';
   } else if (advice?.checks?.length) {
     nextVisit = advice.checks[0];
   }
-  const missing = selectedRank?.missing?.join(', ') || '산출 자료';
   const coverageNote = selectedRank?.maxScore === 80
     ? ' 참고 순위는 의료기관·등록 업소·역 승하차를 합친 80점 기준입니다.' : '';
   const provisionalNote = selectedRank?.lowerBoundScore != null
@@ -141,7 +166,7 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
         : '출구별 승강기 위치와 횡단 대기를 기록하고, 역에서 나온 보행자가 후보 건물 앞을 실제로 지나는지 확인하세요.')},
     ],
     scoreRows:selectedRank?.components || [],
-    scoreNote:selectedRank?.score == null ? missing + ' 자료 조건을 충족하지 않아 순위를 보류합니다.' +
+    scoreNote:selectedRank?.score == null ? rankHoldReason(selectedRank,site) +
       (selectedRank?.medicalAndShops != null ? ' 의료기관·등록 업소 소계는 ' + selectedRank.medicalAndShops + ' / 70점입니다.' : '') + provisionalNote :
       '직접 비교 대상인 ' + directName + '은 500m 안 ' + directCounts[0] + ', 1km 안 ' + directCounts[1] +
         '입니다.' + coverageNote + provisionalNote + ' 호실 월세·보행시간은 현장에서 확인하세요.',

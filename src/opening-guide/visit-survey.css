@@ -24,3 +24,11 @@
 .visit-ledger{border-top:1px solid var(--line);margin-top:.7rem}.visit-ledger summary{padding:.7rem 0;cursor:pointer;color:var(--mint);font-weight:650}
 .visit-ledger ol{padding-left:1.5rem;margin:.3rem 0}.visit-ledger li+li{margin-top:.55rem}.visit-ledger a{color:var(--mint);text-decoration:underline}
 @media(max-width:650px){.visit-walk ol{grid-template-columns:1fr}.visit-queue{align-items:flex-start}.room-form{grid-template-columns:1fr}.room-form input,.room-form select,.room-form textarea{font-size:16px}}
+.companion-tour{scroll-margin-top:70px}
+.companion-tour #tour-title{scroll-margin-top:80px}
+.companion-tour a{color:var(--mint);text-decoration:underline;text-underline-offset:3px}
+.companion-tour h4{margin:12px 0 3px;color:var(--muted);font-size:12px}
+.companion-tour blockquote{border-left:3px solid var(--mint);margin:0 0 12px;padding:4px 12px;color:var(--ink);font-size:15px;line-height:1.75}
+.companion-tour summary{cursor:pointer;color:var(--mint);font-weight:650}
+.companion-tour ol{padding-inline-start:22px}.companion-tour li{margin-block:8px}
+.tour-nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tour-nav button{font:inherit;font-size:13px;min-height:44px;padding:5px 12px;background:transparent;color:var(--ink);border:1px solid var(--line-light);cursor:pointer}.visit-queue .tour-start{color:var(--mint)}

@@ -1,0 +1,12 @@
+field-walk{display:block;width:100%;min-width:0;font-size:13px}
+field-walk[hidden],[data-field-note][hidden]{display:none}
+.field-walk-card{margin-block:9px;padding:8px 10px;background:var(--panel);border-inline-start:2px solid var(--mint)}
+.field-walk-card small,.field-walk-card strong{display:block}
+.field-walk-card small{color:var(--mint);font-size:11px}
+.field-walk-card p{font-size:12px;margin:4px 0}
+.field-walk-card div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.field-walk-card button,.field-walk-card a,.field-walk-card summary{font-size:12px;cursor:pointer}
+.field-walk-card button{color:var(--mint);background:transparent;border:1px solid var(--line-light);padding:4px 8px}
+.field-walk-card a{text-decoration:underline;text-underline-offset:2px}
+.field-walk-card details{margin-top:5px}
+.field-walk-line{fill:none;stroke:#11776d;stroke-width:4;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1px white)}

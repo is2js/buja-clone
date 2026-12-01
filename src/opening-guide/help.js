@@ -7,9 +7,9 @@ import './help.css';
 
 const examples = {
   ranking: {
-    src:scoreImage, width:860, height:927,
-    alt:'미금역 점수표에 의료기관, 아파트 세대수, 등록 업소, 역 승하차의 원자료와 배점이 표시된 화면.',
-    caption:'역 승하차 항목에서 일평균 이용 건수와 집계 노선을 확인하세요. 반경을 바꾸면 주변 의료기관·아파트·업소 집계가 달라집니다.',
+    src:scoreImage, width:860, height:986,
+    alt:'미금역 500m 점수표에 한의원 35곳, 신고 한의사 54명과 다른 네 항목의 배점이 표시된 화면.',
+    caption:'미금역 500m의 한의원 공급 비교값은 35곳과 신고 한의사 54명의 평균인 44.5입니다. 반경을 바꾸어 경쟁 기관과 인력 집계가 어떻게 달라지는지 확인하세요.',
   },
   map: {
     src:mapImage, width:826, height:585,

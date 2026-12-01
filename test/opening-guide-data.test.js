@@ -63,7 +63,8 @@ test('the institution list and both cumulative radii agree for every candidate',
     let previous = 0;
     for (const point of site.nearby) {
       assert.deepEqual(Object.keys(point).sort(),
-        ['name', 'kind', 'orthopedics', 'pain', 'meters', 'coordinate', 'openedOn', 'typeLabel'].sort());
+        ['id', 'name', 'kind', 'orthopedics', 'pain', 'meters', 'coordinate', 'openedOn', 'typeLabel'].sort());
+      assert.match(point.id, /^[0-9a-f]{20}$/);
       assert.ok(point.name.trim());
       assert.ok(labels[point.kind]?.includes(point.typeLabel));
       if (point.openedOn !== null) {

@@ -113,6 +113,7 @@ export class OpeningMapScene {
   syncOverlay() {
     if (!this.scene) return;
     const host = this.host;
+    this.scene.setRoute?.(host.fieldWalk || []);
     if (host.survey) {
       this.scene.setSurveyOverlay(host.survey.mapState);
       this.scene.setCommercialHighlight(host.survey.showShops);

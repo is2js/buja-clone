@@ -1,5 +1,5 @@
 import {distanceMeters} from '../walking.js';
-import {loadShopAreas} from './shop-areas.js';
+import {firstShopArea, loadShopAreas} from './shop-areas.js';
 
 const directions = ['북쪽','북동쪽','동쪽','남동쪽','남쪽','남서쪽','서쪽','북서쪽'];
 const number = new Intl.NumberFormat('ko-KR');
@@ -23,14 +23,8 @@ export function firstShopStop(load = loadShopAreas) {
         component.stopSummary = '선택한 반경의 등록 업소가 0곳입니다. ' + source;
         return;
       }
-      let best, nearest = Infinity;
-      for (const area of areas) {
-        const meters = distanceMeters(request.center, area.coordinate);
-        if (!best || area.count > best.count || (area.count === best.count && meters < nearest)) {
-          best = area;
-          nearest = meters;
-        }
-      }
+      const best = firstShopArea(areas, request.center);
+      const nearest = distanceMeters(request.center,best.coordinate);
       const location = nearest < 1 ? '기준점 바로 옆' :
         '기준점에서 ' + directionFrom(request.center, best.coordinate) + ' 직선 ' + number.format(Math.round(nearest)) + 'm';
       const mix = best.mix.slice(0,2).map(item => item.name + ' ' + number.format(item.count) + '곳');

@@ -15,12 +15,20 @@ const trafficReference = 50000;
 
 export const rankingMethod = [
   '같은 진료 유형 공급 45점, 인접 유형 공급 15점, 반경 내 아파트 20점, 등록 업소 10점, 역 승하차 10점으로 답사 순서를 정합니다. 배점과 기준값은 임장 비교를 위한 가정입니다.',
-  '공급 두 항목은 기관 수가 적을수록 높습니다. 한의원 모드에서는 한의원이 직접 비교 대상이고, 정형외과·마취통증의학과 중 하나 이상을 신고한 의원이 인접 비교 대상입니다. 의원 모드에서는 두 대상을 맞바꿉니다. 신고 과목만으로 실제 통증진료 비중과 진료 시간을 알 수 없어 현장에서 확인합니다.',
+  '한의원 공급은 한의원 수와 심평원 신고 한의사 수의 평균으로 비교합니다. 한의원 한 곳에 한 명이 신고돼 있으면 1, 두 명이면 1.5로 셉니다. 인력 가중치는 입지를 비교하기 위해 정한 가정입니다. 실제 진료 요일과 교대 여부는 현장에서 확인하세요.',
+  '한의원 모드의 인접 공급은 정형외과·마취통증의학과 중 하나 이상을 신고한 의원 수입니다. 의원 모드에서는 이 의원 수가 직접 공급, 한의원과 한의사 수가 인접 공급에 들어갑니다. 심평원 집계로 개별 의원의 통증진료 담당 인원과 진료시간을 구분하기 어렵습니다.',
   '역·정류장 반경 안에 대표 좌표가 있는 아파트의 등록 세대수를 더합니다. 500m에서 3,000세대, 면적이 4배인 1km에서 12,000세대면 20점입니다. 기관·업소 기준값도 같은 비율로 조정합니다. 선택한 의료기관의 주변 단지는 지도에서 따로 확인할 수 있습니다.',
   '역세권 유동의 대리 지표로 역별 하루 평균 승차·하차 건수를 사용합니다. 일평균 5만 건을 만점으로 두며 역 이용량은 500m와 1km에서 같습니다. 한 사람이 왕복하거나 환승하는 과정에서 여러 건이 기록될 수 있습니다. 호실 앞 통행과 방문 수요는 출구별로 직접 확인하세요.',
   '다섯 항목이 모두 확인된 후보가 없으면 의료기관·업소·역 승하차가 확인된 후보끼리 80점 참고 순위를 매깁니다. 일부 노선만 집계된 역에서는 확인분 점수를 표시하고 순위는 보류합니다. 버스 정류장 후보도 철도 지표가 적용되지 않아 순위를 보류합니다.',
   '각 항목을 정수로 반올림해 더합니다. 같은 기준에서 동점이면 공동 순위입니다. 의료기관 신고 과목 등 참고 순위에 필요한 자료가 빠진 후보는 보류합니다. 반경을 바꿨을 때 순서가 달라지는 곳은 두 반경 사이의 동선을 걸어 보세요.',
 ];
+
+export const reportedRevenue = {
+  label:'기관별 세무 신고매출 · 점수 미산정',
+  note:'후보지 내 개별 의료기관의 신고매출을 확인할 수 있는 공개자료가 없어 배점을 두지 않았습니다. 양수 검토 시에는 운영자가 제공한 기간별 수입 증빙에서 급여·비급여와 환불을 확인하세요.',
+  url:'https://law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1018488795',
+  source:'국세기본법 제81조의13 과세정보 비밀 유지',
+};
 
 export const painFieldChecks = [
   {title:'통증 진료가 실제로 겹치는 기관', body:'인근 한의원 세 곳과 정형외과·마취통증의학과 신고 의원을 지도에서 골라 실제 주력 진료, 평일 마지막 접수, 토요일 운영을 확인하세요. 간판·공개 안내에 나온 내용을 날짜와 함께 기록하세요. 심평원에 등록된 개설일자를 확인하고, 같은 주소·같은 원장의 연속 운영 여부는 별도로 확인하세요.'},
@@ -34,13 +42,35 @@ function count(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-function supplyPart({id, label, value, max, reference, radiusLabel, incomplete}) {
-  const formula = `${max} × ${number.format(reference)} ÷ (${number.format(reference)} + 기관 수). ${number.format(reference)}곳이면 배점의 절반입니다.`;
-  const raw = value === null ? '기관 수 미확인' : `${radiusLabel} 안 ${number.format(value)}곳`;
+function supplyPart(id, supply, max, reference) {
   return {
-    id, label, value, max, formula,
-    raw: incomplete ? raw + ' · 진료과목 연결 미확인' : raw,
-    points: value === null || incomplete ? null : Math.round(max * reference / (reference + value)),
+    id, ...supply, max, label:(id==='direct' ? '같은 진료 유형 · ' : '인접 진료 유형 · ')+supply.name,
+    formula:`${max} × ${number.format(reference)} ÷ (${number.format(reference)} + ${supply.measure}).`,
+    points:supply.value === null ? null : Math.round(max * reference / (reference + supply.value)),
+  };
+}
+
+function koreanSupply(site, radius, radiusLabel, clinics) {
+  const staff=site.staffing?.[radius]?.korean;
+  const known=count(staff?.known);
+  const observed=count(staff?.practitioners);
+  const sameDate=!site.staffing?.facilityAsOf || site.staffing.facilityAsOf===site.staffing.asOf;
+  const matching=clinics!==null && staff?.facilities===clinics && sameDate;
+  let people=null;
+  if (!staff && clinics===0) people=0;
+  if (matching && known===clinics && (clinics>0 || observed===0)) people=observed;
+  const value=people!==null ? (clinics + people)/2 : null;
+  const clinicText=clinics === null ? '기관 수 미확인' : `한의원 ${number.format(clinics)}곳`;
+  let coverage=sameDate ? '신고 인력 집계 미확인' : '기관·인력 자료 기준일 불일치';
+  if (matching && known!==null && known<clinics) {
+    coverage=`인력 확인 ${known}/${clinics}곳`;
+    if (known>0 && observed!==null) coverage+=` · 확인분 ${number.format(observed)}명`;
+  }
+  if (people!==null) coverage=`신고 한의사 ${number.format(people)}명`;
+  return {
+    name:'한의원', measure:'(한의원 수 + 신고 한의사 수) ÷ 2', value,
+    raw:[radiusLabel+' 안 '+clinicText,coverage,value!==null && '공급 비교값 '+number.format(value),site.staffing?.asOf].filter(Boolean).join(' · '),
+    sources:site.staffing?.sourceUrl ? [{id:'hira-staff',label:'심평원 병의원 인력 현황',url:site.staffing.sourceUrl}] : [],
   };
 }
 
@@ -57,11 +87,12 @@ function evaluate(site, practice, radius) {
   const ring = site.rings?.[radius];
   const areaFactor = (radius / 500) ** 2;
   const radiusLabel = radius === 500 ? '500m' : '1km';
-  const korean = {name:'한의원', value:count(ring?.korean), incomplete:false};
-  const western = {
-    name:'정형·통증 신고 의원', value:count(ring?.musculoskeletal),
-    incomplete:ring?.departmentUnknown !== 0,
-  };
+  const korean = koreanSupply(site,radius,radiusLabel,count(ring?.korean));
+  const westernCount = count(ring?.musculoskeletal);
+  const western = {name:'정형·통증 신고 의원', measure:'신고 의원 수',
+    value:ring?.departmentUnknown===0 ? westernCount : null,
+    raw:(westernCount===null ? '기관 수 미확인' : radiusLabel+' 안 '+number.format(westernCount)+'곳') +
+      (ring?.departmentUnknown===0 ? '' : ' · 진료과목 연결 미확인')};
   const [direct, adjacent] = practice === 'korean' ? [korean, western] : [western, korean];
   const housing = site.housing?.[radius];
   const housingPart = scalePart({id:'housing', label:'주변 아파트 세대', value:count(housing?.households),
@@ -84,10 +115,8 @@ function evaluate(site, practice, radius) {
     sources:traffic?.sources || [],
   };
   const components = [
-    supplyPart({id:'direct', label:'같은 진료 유형 · ' + direct.name, ...direct,
-      max:directWeight, reference:areaFactor * directReference, radiusLabel}),
-    supplyPart({id:'adjacent', label:'인접 진료 유형 · ' + adjacent.name, ...adjacent,
-      max:adjacentWeight, reference:areaFactor * adjacentReference, radiusLabel}),
+    supplyPart('direct',direct,directWeight,areaFactor * directReference),
+    supplyPart('adjacent',adjacent,adjacentWeight,areaFactor * adjacentReference),
     housingPart,
     scalePart({id:'shops', label:'주변 등록 업소', value:count(ring?.shops), max:shopsWeight,
       reference:areaFactor * shopReference, area:radiusLabel + ' 안', unit:'곳'}),

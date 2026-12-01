@@ -57,11 +57,12 @@ class OpeningLinkedMap extends HTMLElement {
         <button type="button" data-room-pick aria-pressed="false">후보 호실 찍기</button><button type="button" data-room-at-center hidden>지도 중심에 찍기</button>
         <span data-shop-status role="status"></span><button type="button" data-shop-retry hidden>다시 불러오기</button></div>
       <div class="olmap-survey-guide" data-room-instruction role="status"></div>
+      <div class="olmap-survey-tools" data-field-note hidden><span data-field-label></span><button type="button" data-clear-walk>경로선 닫기</button></div>
       <div class="olmap-frame">
         <svg class="olmap-surface" role="group" aria-label="후보지 주변 의료기관·상가·후보 호실 지도" tabindex="0">
           <g data-tiles aria-hidden="true"></g><g data-ring aria-hidden="true"></g>
           <g data-commercial-outlines></g><g data-shops></g><g data-catchment-layer></g><g data-transit></g><g data-anchor aria-hidden="true"></g>
-          <g data-facilities></g><g data-highlight aria-hidden="true"></g><g data-rooms></g>
+          <g data-field-line aria-hidden="true" pointer-events="none"></g><g data-facilities></g><g data-highlight aria-hidden="true"></g><g data-rooms></g>
         </svg>
         <div class="olmap-scene" data-scene hidden></div>
         <div class="olmap-marker-preview" role="tooltip" hidden></div>
@@ -77,6 +78,7 @@ class OpeningLinkedMap extends HTMLElement {
         <details data-catchment-list hidden><summary>반경 내 단지 보기</summary><ul></ul></details>
       </section>
       <facility-footfall hidden></facility-footfall>
+      <field-walk data-provider hidden></field-walk>
       <p class="olmap-survey-key"><span data-shop-legend><i class="shop-sign">▤</i> 100m 격자 업소 묶음 · <i class="outline-sign"></i> 확대 시 OSM 상업·판매 건물</span>
         <span><i class="room-unverified">?</i> 용도 미확인</span><span><i class="room-ledger">✓</i> 대장 열람 기록</span><span><i class="room-review">!</i> 변경·추가 확인</span></p>
       <p class="olmap-source" data-survey-source>가게 표식은 격자 안 업소의 평균 위치입니다. 건물색은 화면 내 OSM 분류를 따릅니다. 공실과 층·호별 허가 용도는 해당 매물과 건축물대장에서 확인하세요.</p>
@@ -182,6 +184,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.selectedIndex=Number.isInteger(pointIndex) ? pointIndex : -1;
     this.catchment.select(this.rows[this.selectedIndex],radius);
     this.updateCatchmentPanel();
+    if (changed || this.rows[this.selectedIndex]!==previous) this.clearFieldWalk();
     if (changed) {
       this.survey.reset();
       this.circle=openingMapRadius(site?.coordinate, radius);
@@ -209,6 +212,29 @@ class OpeningLinkedMap extends HTMLElement {
     if (this.survey.state==='error') this.survey.state='idle';
     this.scrollIntoView({block:'center'});
     if(this.active && this.surface) this.showMap();
+  }
+
+  showFieldWalk(siteId,radius,coordinates,label) {
+    if(this.site?.id!==siteId || this.radius!==radius || coordinates.length<2)return;
+    this.fieldWalk=coordinates;
+    this.querySelector('[data-field-label]').textContent='답사 경로 · '+label;
+    this.querySelector('[data-field-note]').hidden=false;
+    this.scrollIntoView({block:'center'});
+    const points=coordinates.map(p=>mapProjection.toXY(...p));
+    const x=points.map(p=>p[0]), y=points.map(p=>p[1]);
+    const west=Math.min(...x), north=Math.min(...y);
+    const view=fitOpeningMap({bounds:[west,north,Math.max(.001,Math.max(...x)-west),Math.max(.001,Math.max(...y)-north)]},this.dimensions());
+    if(view)this.nav.mapView=view;
+    if(this.mode3d.active){this.mode3d.syncCamera();this.mode3d.scene?.setRoute(coordinates);}
+    else this.draw();
+  }
+
+  clearFieldWalk() {
+    if(!this.fieldWalk)return;
+    this.fieldWalk=null;
+    this.querySelector('[data-field-note]').hidden=true;
+    this.querySelector('[data-field-line]').replaceChildren();
+    this.mode3d.scene?.setRoute([]);
   }
 
   applyShopFocus() {
@@ -334,6 +360,7 @@ class OpeningLinkedMap extends HTMLElement {
     if (!panel) return;
     const state=this.catchment.state, result=state?.result;
     this.querySelector('facility-footfall').facility=this.rows[this.selectedIndex];
+    this.querySelector('field-walk[data-provider]')?.setRoute?.(this.site,this.radius,null,this.rows[this.selectedIndex]);
     const details=panel.querySelector('details');
     const changed=this.panelKey!==this.catchment.key;
     if (changed) details.open=false;
@@ -406,6 +433,9 @@ class OpeningLinkedMap extends HTMLElement {
     this.updateCaption();
     this.surface.setAttribute('viewBox',[v.x,v.y,v.w,v.w*v.ratio].join(' '));
     this.updateTiles(v);
+    const line=this.querySelector('[data-field-line]');
+    line.replaceChildren();
+    if(this.fieldWalk)line.append(svgElement('polyline',{class:'field-walk-line',points:this.fieldWalk.map(p=>mapProjection.toXY(...p).join(',')).join(' ')}));
     this.drawSurvey();
     this.drawCatchment();
     const ring = svgElement('polygon',{class:'clinic-radius',points:this.circle.points.map(p=>p.join(',')).join(' ')});
@@ -515,6 +545,7 @@ class OpeningLinkedMap extends HTMLElement {
       this.catchment.select(this.rows[this.selectedIndex],this.radius,true);this.updateCatchmentPanel();return;
     }
     if(hit.hasAttribute('data-shop-switch')) {this.survey.toggleShops();return;}
+    if(hit.hasAttribute('data-clear-walk')) {this.clearFieldWalk();return;}
     if(hit.hasAttribute('data-shop-retry')) {this.survey.state='idle';this.survey.ensureShops();return;}
     if(hit.hasAttribute('data-room-pick')) {this.survey.togglePick();return;}
     if(hit.hasAttribute('data-room-at-center')) {

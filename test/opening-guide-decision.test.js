@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import data from '../src/opening-guide-data.json' with {type:'json'};
 import housing from '../src/opening-guide/candidate-catchments.json' with {type:'json'};
 import trafficData from '../src/opening-guide/station-traffic.json' with {type:'json'};
+import staffingData from '../src/opening-guide/staffing-rings.json' with {type:'json'};
 import {stationTrafficFor, trafficVolume} from '../src/opening-guide/station-ridership.js';
 import {siteAdvice} from '../src/opening-guide-analysis.js';
 import {buildSiteDecision} from '../src/opening-guide/site-decision.js';
 import {rankOpeningSites} from '../src/opening-guide/ranking.js';
 
 const sites = [...data.sites, ...data.comparisonSites].map(site=>({...site,housing:housing.sites[site.id],
+  staffing:{...staffingData.sites[site.id],asOf:staffingData.asOf,sourceUrl:staffingData.sourceUrl},
   traffic:stationTrafficFor(site,trafficData)}));
 const dates = Object.fromEntries(data.sources.map(s => [s.id,s.asOf]));
 
@@ -56,4 +58,25 @@ test('missing or stale ranking, missing counts, and a genuinely empty inner catc
   const known = buildSiteDecision({...params,rank:{siteId:'a',rank:1,score:50}});
   assert.ok(known.decisions[0].body.includes('500m 안 등록 한의원은 0곳이고 1km 안에는 4곳'));
   assert.doesNotMatch(JSON.stringify(known),/undefined|NaN/);
+});
+
+test('ranking holds give the cause for the active denominator and distinguish a bus site from missing railway data', () => {
+  const incomplete={id:'station',name:'테스트역',anchorType:'station',
+    rings:{500:{korean:0,musculoskeletal:4,departmentUnknown:1,shops:100}},
+    housing:{500:{status:'partial',households:500,missingCount:1}},
+    traffic:{status:'available',dailyEvents:5000}};
+  const bus={...incomplete,id:'bus',anchorType:'bus',rings:{500:{...incomplete.rings[500],departmentUnknown:0}},
+    traffic:{status:'not-applicable'}};
+  const note = (site,rank) => buildSiteDecision({site,practice:'korean',radius:500,rank}).scoreNote;
+  const held=rankOpeningSites([incomplete,bus]);
+  const stationReason=note(incomplete,held.find(r=>r.siteId==='station'));
+  assert.match(stationReason,/보류.*진료과목 연결 미확인/);
+  assert.doesNotMatch(stationReason,/아파트/);
+  const busReason=note(bus,held.find(r=>r.siteId==='bus'));
+  assert.match(busReason,/정류장.*철도 승하차 지표 적용 대상 밖/);
+  assert.doesNotMatch(busReason,/아파트|철도.*자료 미확인/);
+  const complete={...incomplete,id:'ready',housing:{500:{status:'available',households:500,missingCount:0}},rings:bus.rings};
+  const original=rankOpeningSites([complete,incomplete]).find(r=>r.siteId==='station');
+  assert.equal(original.maxScore,100);
+  assert.match(note(incomplete,original),/진료과목 연결 미확인.*주변 아파트 세대/);
 });

@@ -1,3 +1,17 @@
+import {distanceMeters} from '../walking.js';
+
+export function firstShopArea(areas, center) {
+  let best = null, nearest = Infinity;
+  for (const area of areas) {
+    const meters = distanceMeters(center, area.coordinate);
+    if (!best || area.count > best.count || (area.count === best.count && meters < nearest)) {
+      best = area;
+      nearest = meters;
+    }
+  }
+  return best;
+}
+
 export function shopAreasForRadius(snapshot, radius) {
   const rows = snapshot.rings[radius];
   if (!Array.isArray(rows)) throw new Error('해당 반경의 상권 자료가 없습니다.');

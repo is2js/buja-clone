@@ -1,6 +1,7 @@
 """Build opening-guide data from nationwide official snapshots. See docs/opening-guide-data.md."""
 import argparse
 import csv
+import hashlib
 import importlib.util
 import json
 import math
@@ -195,7 +196,8 @@ def read_providers(sites, archive, index, legal, snapshot_date):
                     uid = row["암호화요양기호"]
                     if not uid or uid in selected:
                         raise ValueError("심평원 기관키 누락 또는 중복")
-                    point = {"name": row["요양기관명"].strip(), "kind": kind, "typeLabel": label,
+                    point = {"id": hashlib.sha256(uid.encode()).hexdigest()[:20],
+                             "name": row["요양기관명"].strip(), "kind": kind, "typeLabel": label,
                              "openedOn": core.registered_opening(row["개설일자"], snapshot_date),
                              "coordinate": [round(c, 6) for c in coordinate]}
                     selected[uid] = (point, memberships, {})
