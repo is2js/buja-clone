@@ -1,10 +1,9 @@
 import { createMetricScale } from './map-metrics.js';
 import { clinicSvg, clinicEventPoint } from './clinic-map.js';
+import { createDongBoundary } from './dong-boundary.js';
+import { SVG_UNITS_PER_DEGREE, SVG_WORLD_WIDTH, toXY, toLL } from './map-projection.js';
 const RATIO = 1.3;
-const PK = Math.cos(36.5 * Math.PI / 180), SCALE = 1200, MX = 100.1684389, MY = -38.6136915;
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const toXY = (lon, lat) => [(lon * PK - MX) * SCALE, (-lat - MY) * SCALE];
-const toLL = (x, y) => [(x / SCALE + MX) / PK, -(y / SCALE + MY)];
 export const viewRatio = view => Number.isFinite(view?.ratio) && view.ratio > 0 ? view.ratio : RATIO;
 export const viewPixelWidth = view => Number.isFinite(view?.pixelWidth) && view.pixelWidth > 0 ? view.pixelWidth : 440;
 const scaleWidth = view => view.w * 440 / viewPixelWidth(view);
@@ -65,7 +64,7 @@ export function tileMarkup(view, provider = 'osm') {
   if (scaleWidth(view) > 160) return '';
   // EPSG:3857 raster tiles are mapped into the boundary dataset's local projection.
   // Limit requests to tiles visible in the current view; never prefetch or bulk-download.
-  const z = Math.max(7, Math.min(17, Math.ceil(Math.log2(360 * PK * SCALE * viewPixelWidth(view) / (256 * view.w)) - .25)));
+  const z = Math.max(7, Math.min(17, Math.ceil(Math.log2(SVG_WORLD_WIDTH * viewPixelWidth(view) / (256 * view.w)) - .25)));
   const n = 2 ** z;
   const tx = lon => Math.floor((lon + 180) / 360 * n);
   const ty = lat => Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n);
@@ -83,7 +82,9 @@ export function tileMarkup(view, provider = 'osm') {
     const base = import.meta.env?.BASE_URL || '/';
     const primary = provider === 'vworld' ? `${base}api/vworld/tiles/${z}/${x}/${y}.png` : osm;
     const fallback = provider === 'vworld' ? ` data-vworld-fallback="${osm}"` : '';
-    out += `<image href="${primary}"${fallback} x="${left}" y="${top}" width="${right-left+.1}" height="${bottom-top+.1}" preserveAspectRatio="none"/>`;
+    // Neighbouring tiles share the projected edge. Padding in map units would
+    // stretch streets away from the boundaries by more screen pixels at each zoom.
+    out += `<image href="${primary}"${fallback} x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" preserveAspectRatio="none"/>`;
   }
   return out;
 }
@@ -150,7 +151,7 @@ export function apartmentsMarkup(apartments, area, view) {
 function sampleTerrainMarkup(data, area, view) {
   const hills = (data.sampleTerrain?.hills || []).filter(h => h.sample === true && h.area === area && Array.isArray(h.center) && h.center.length === 2 && h.center.every(Number.isFinite) && Number.isFinite(h.radiusMeters) && h.radiusMeters > 0);
   const markup = hills.map(h => {
-    const [x,y] = toXY(...h.center), r = h.radiusMeters / 111000 * SCALE;
+    const [x,y] = toXY(...h.center), r = h.radiusMeters / 111000 * SVG_UNITS_PER_DEGREE;
     if (x + r < view.x || x - r > view.x + view.w || y + r < view.y || y - r > view.y + view.w * viewRatio(view)) return '';
     return `<g class="map-sample-terrain" aria-hidden="true">${[1,.72,.43].map(f => `<ellipse cx="${x}" cy="${y}" rx="${r*f}" ry="${r*f*.68}"/>`).join('')}</g>`;
   }).join('');
@@ -233,8 +234,8 @@ function boundaryMarkup(data, area, view, areaRegions, legal, scale, {selectedCi
   if (legal) {
     for (const region of areaRegions) {
       if (!region.path || !boxInView(region.bbox,view)) continue;
-      const box = region.bbox;
-      addDong(region.code,region.guCode,region.name,region.path,box && [box[0]+box[2]/2,box[1]+box[3]/2],region);
+      const labelPoint = region.guCode === selectedGu ? createDongBoundary(region,geo)?.labelPoint : null;
+      addDong(region.code,region.guCode,region.name,region.path,labelPoint,region);
     }
   } else {
     const visibleDistricts = new Set(districts.map(([code]) => code));
@@ -252,17 +253,25 @@ function boundaryMarkup(data, area, view, areaRegions, legal, scale, {selectedCi
 export function createMapController() {
   return {
     mapMarkup: '', mapLegend: {lo:'',hi:'',swatches:[],note:''}, mapView: null, mapRenderedArea: null, mapGtx: true, mapTileVisible: false,
-    mapBaseProvider: 'osm', mapBaseError: '',
+    mapBaseProvider: 'osm', mapBaseError: '', showBoundaryOverlay: true,
     clinicMarkerGroups:[],
     mapDrag: null, mapPointers: {}, mapDidDrag: false, selectedGtx: null,
     mapApartments: true, mapSampleApartments: false, mapApartmentGroups: {}, selectedApartment: null, selectedApartmentGroup: null,
     mapTerrain: false, mapTerrainAvailable: 0,
     fitMapBounds(box,padding=.08) { return fitMapBounds(box,padding,this.mapDimensions || this.mapView); },
+    canCompareBoundaries() {
+      return this.mapDataMode === 'real' && (this.mapDisplay === '3d' || this.mapTileVisible);
+    },
+    toggleBoundaryOverlay() {
+      if (!this.canCompareBoundaries()) return;
+      this.showBoundaryOverlay = !this.showBoundaryOverlay;
+      this.renderMap();
+    },
     isClinicStreetView() {
       if (!this.clinicActive || !this.clinicPilot || this.mapDataMode !== 'real') return false;
       // At zoom 14, 3D starts showing individual footprints. Use the same scale
       // for the SVG, independently of the device or expanded map width.
-      const streetUnitsPerPixel = 360 * PK * SCALE / (512 * 2 ** 14);
+      const streetUnitsPerPixel = SVG_WORLD_WIDTH / (512 * 2 ** 14);
       return Boolean(this.selectedDong || (this.mapView && this.mapView.w / viewPixelWidth(this.mapView) <= streetUnitsPerPixel));
     },
     dismissClinicMapSelection() {
@@ -289,7 +298,9 @@ export function createMapController() {
       const scale = createMetricScale({ metric:this.metric, regions:areaRegions, area, kind:legal ? 'legal' : 'dong' });
       this.mapLegend = {lo:scale.lo, hi:scale.hi, swatches:scale.swatches, note:scale.note};
       const streetView = this.isClinicStreetView();
-      const boundaries = boundaryMarkup(data, area, view, areaRegions, legal, scale, this, streetView);
+      const showRegions = this.showBoundaryOverlay || !this.canCompareBoundaries();
+      const boundaries = showRegions ? boundaryMarkup(data, area, view, areaRegions, legal, scale, this, streetView) : {regions:'', labels:''};
+      const boundaryLevel = this.selectedDong ? 'dong' : this.selectedGu ? 'gu' : 'overview';
       const tiles = tileMarkup(view, this.mapBaseProvider);
       const detailedView = this.mapTileVisible || Boolean(this.selectedGu);
       const routes = this.mapGtx ? routeMarkup(data, view, detailedView) : '';
@@ -304,7 +315,7 @@ export function createMapController() {
       const clinic = this.mapDataMode !== 'sample' && this.mapDisplay !== '3d' && this.clinicActive
         ? clinicSvg(this.clinicMapState, view, mapProjection) : {markup:'', groups:[]};
       this.clinicMarkerGroups = Object.freeze(clinic.groups);
-      this.mapMarkup = `<svg class="region-map${streetView ? ' clinic-street-map' : ''}${tiles ? ' has-tiles' : ''}" viewBox="${view.x} ${view.y} ${view.w} ${view.w * viewRatio(view)}" role="group" aria-label="${esc(geo.sido[area].n)} ${legal ? '법정동' : '행정동'} 지도"><rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.w * viewRatio(view)}" fill="#edf1f5"/><g class="map-tiles" aria-hidden="true">${tiles}</g><g>${boundaries.regions}</g><g>${terrain.markup}</g><g class="dong-building-layer">${footprints}</g><g>${routes}</g><g>${apartments.markup}</g><g aria-hidden="true">${boundaries.labels}</g>${clinic.markup}</svg>${tiles ? `<div class="map-attribution">${attribution}</div>` : ''}`;
+      this.mapMarkup = `<svg class="region-map${streetView ? ' clinic-street-map' : ''}${tiles ? ' has-tiles' : ''}" data-boundary-level="${boundaryLevel}" viewBox="${view.x} ${view.y} ${view.w} ${view.w * viewRatio(view)}" role="group" aria-label="${esc(geo.sido[area].n)} ${legal ? '법정동' : '행정동'} 지도"><rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.w * viewRatio(view)}" fill="#edf1f5"/><g class="map-tiles" aria-hidden="true">${tiles}</g><g class="region-boundaries">${boundaries.regions}</g><g>${terrain.markup}</g><g class="dong-building-layer">${footprints}</g><g>${routes}</g><g>${apartments.markup}</g><g class="region-names" aria-hidden="true">${boundaries.labels}</g>${clinic.markup}</svg>${tiles ? `<div class="map-attribution">${attribution}</div>` : ''}`;
     },
     onMapImageError(event) {
       const image = event?.target;

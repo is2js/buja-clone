@@ -106,6 +106,7 @@ Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), O
       this.$watch('metric', () => this.refresh3dLayers());
       this.$watch('boundaryMode', () => this.refresh3dLayers());
       this.$watch('mapGtx', () => this.refresh3dLayers());
+      this.$watch('showBoundaryOverlay', () => scene3d?.setBoundaryOverlay(this.showBoundaryOverlay || !this.canCompareBoundaries()));
       this.$watch('data.actualApartments', value => { if (scene3d?.setApartments) scene3d.setApartments(value || []); this.renderMap(); });
       this.$watch('mapApartments', () => this.refresh3dLayers());
       this.$watch('mapSampleApartments', () => this.refresh3dLayers());
@@ -113,7 +114,10 @@ Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), O
       this.$watch('mapBuildings', () => this.refresh3dLayers());
       this.$watch('selectedCity', () => this.$nextTick(() => this.revealSelectedTab('cityTabs')));
       this.$watch('selectedGu', () => this.$nextTick(() => { this.revealSelectedTab('gyeonggiTabs'); this.revealSelectedTab('districtTabs'); }));
-      this.$watch('selectedDong', () => this.$nextTick(() => this.revealSelectedTab('dongTabs')));
+      this.$watch('selectedDong', code => {
+        scene3d?.setSelectedDong(code);
+        this.$nextTick(() => this.revealSelectedTab('dongTabs'));
+      });
       this.$watch('tab', value => { if (value !== 'map' && this.mapExpanded) this.toggleMapExpanded(); });
     } catch (error) {
       console.error(error);
@@ -268,6 +272,8 @@ Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), O
     if (this.mapDisplay !== '3d' || !scene3d || !sceneModule) return;
     const features = sceneModule.buildSceneFeatures({data:this.data, area:this.area, boundaryMode:this.boundaryMode, metric:this.metric, mapGtx:true});
     scene3d.setView(features);
+    scene3d.setSelectedDong(this.selectedDong);
+    scene3d.setBoundaryOverlay(this.showBoundaryOverlay || !this.canCompareBoundaries());
     scene3d.setLayers({apartments:this.mapApartments, sampleApartments:this.mapSampleApartments, terrain:this.mapTerrain, gtx:this.mapGtx, buildings:this.mapBuildings});
   },
   toggleCurrentApartments() { if (this.mapDataMode === 'sample') this.toggleSampleApartments(); else this.toggleApartments(); },
@@ -329,13 +335,20 @@ Alpine.data('bujaApp', () => Object.defineProperties(createClinicController(), O
     const age = now.getFullYear() * 12 + now.getMonth() + 1 - (year * 12 + month);
     return `계약 ${date} 기준 · 수동 갱신${age > 2 ? ' · 자료가 오래되었으니 갱신하세요' : ''}`;
   },
+  get boundaryEdition() {
+    if (this.boundaryMode === 'legal') {
+      return this.data.legalSource?.geometryBasis?.match(/\d{4}-\d{2}-\d{2}/)?.[0] || '';
+    }
+    const version = this.data.geo?.source?.version || '';
+    return /^\d{8}$/.test(version) ? version.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') : '';
+  },
   get legalBasis() {
     const checked = this.data.legalSource?.codesCheckedAt;
     let date = '확인일 미상';
     if (checked && !Number.isNaN(Date.parse(checked))) date = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date(checked));
     const all = this.areaLegalDongs;
     const missing = all.filter(r => !r.geometryAvailable).length;
-    return `법정동 코드 확인 ${date} · 경계 2023-07-29${missing ? ` · 경계 미확보 ${missing}곳` : ''}`;
+    return `법정동 코드 확인 ${date} · 간략 경계 ${this.boundaryEdition || '기준일 미상'}${missing ? ` · 경계 미확보 ${missing}곳` : ''}`;
   },
   get areaName() { return this.data.areas.find(a => a.code === this.area)?.name || ''; },
   get areaDongs() { return this.regionChoices.adminByArea[this.area] || []; },

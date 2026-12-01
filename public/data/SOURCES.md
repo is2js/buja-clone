@@ -14,7 +14,7 @@
 - [원천 GeoJSON](https://raw.githubusercontent.com/vuski/admdongkor/3bc00489b76696db864bdbea4b19985cdfa8b403/ver20261001/HangJeongDong_ver20261001.geojson), SHA-256: `843ece3a0b3429742cd4a1b699cc13987a88b5e5401f382e7fdaaa194ea5e605`.
 - [동일 커밋의 데이터 라이선스](https://github.com/vuski/admdongkor/blob/3bc00489b76696db864bdbea4b19985cdfa8b403/LICENSE-DATA), SHA-256: `d892791d5ba176e3bb7cc178937b26d3b33e2ad19da581af168c9e48428ba507`. 가공 데이터는 CC BY 4.0이며 원자료 SGIS의 공공누리 제1유형 출처표시를 유지합니다. 저장소 소스 코드의 MIT와 데이터 라이선스를 구분합니다.
 - 원천의 3,559개 행정동, 256개 시군구, 16개 시도 코드·이름을 검증합니다. 원천이 사용하는 전남광주 통합 코드 `12` 등은 원천 시점대로 유지합니다. 이를 다른 기준 시점의 법정동 코드로 추정 변환하지 않습니다.
-- WGS84에서 위상 보존 단순화 허용오차 0.0002도를 적용하고 기존 지도와 동일한 SVG 투영으로 변환합니다. 구멍·다중 폴리곤을 유지하고 이름표 위치는 내부 대표점을 사용합니다. 거리 측정이나 법적 경계 판정용 자료가 아닙니다.
+- 2026-12-01부터 서울 427개와 성남 50개 행정동 및 해당 시군구 28곳은 원천 경계의 꼭짓점을 그대로 투영합니다. 나머지 지역에는 기존 WGS84 단순화 허용오차 0.0002도를 적용합니다. 모든 지역에서 SVG 좌표를 소수 둘째 자리로 반올림하고, 구멍과 다중 폴리곤을 유지하며 이름표는 내부 대표점에 둡니다. 도로 모양과 통계용 행정 경계는 조사 목적과 기준일에 따라 다를 수 있습니다.
 - Python 3.13과 Shapely 2.x 환경에서 `py -3.13 scripts/generate-admin-geo.py`로 재생성합니다. `--dry-run`은 검증·변환만 합니다. 고정 원천 해시·코드·이름·필수 지역 검증이 실패하면 기존 결과를 보존합니다. 이전 결과의 복구본과 내려받은 원천은 무시되는 `work/geo-deps/` 아래에 두며 공개 배포물에 넣지 않습니다.
 
 필수 출처 표기: **통계청 통계지리정보서비스(SGIS, https://sgis.kostat.go.kr) 공공누리 제1유형 행정동 경계 / 가공 vuski/admdongkor(https://github.com/vuski/admdongkor), CC BY 4.0 / SVG 변환 buja-static-prototype.** 경계 데이터는 있는 그대로 제공되며 정확성·완전성을 보증하지 않습니다.

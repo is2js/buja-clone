@@ -1,4 +1,4 @@
-import { mapProjection } from './map.js';
+import { toXY, toLL } from './map-projection.js';
 
 // The two boundary datasets use absolute M/L or relative l commands.
 export function pathRings(path) {
@@ -72,10 +72,10 @@ export function createDongBoundary(region, geo) {
   const midpoint=[(left+right)/2,(top+bottom)/2];
   const anchor=containsXY(shape.c) ? shape.c : containsXY(midpoint) ? midpoint : interiorPoint(rings);
   if (!anchor) return null;
-  const [west,north]=mapProjection.toLL(left,top), [east,south]=mapProjection.toLL(right,bottom);
+  const [west,north]=toLL(left,top), [east,south]=toLL(right,bottom);
   const result={
-    center:mapProjection.toLL(...anchor), bounds:[west,south,east,north],
-    contains(point) {return Array.isArray(point) && point.length===2 && point.every(Number.isFinite) && containsXY(mapProjection.toXY(...point));},
+    labelPoint:anchor, center:toLL(...anchor), bounds:[west,south,east,north],
+    contains(point) {return Array.isArray(point) && point.length===2 && point.every(Number.isFinite) && containsXY(toXY(...point));},
   };
   cached.set(shape,{path,result});
   return result;

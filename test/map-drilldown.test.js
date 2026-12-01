@@ -76,6 +76,30 @@ test('2D boundaries follow city, district and dong stages independently of score
   assert.equal(app.selectedCity, '');
 });
 
+test('the dong overlay can be compared with the street map without changing scale or selection', () => {
+  const app = fixture();
+  app.mapDataMode = 'real';
+  app.selectMapRegion(legal);
+  const camera = {...app.mapView};
+  assert.equal(app.canCompareBoundaries(), true);
+  assert.match(app.mapMarkup, /data-boundary-level="dong"/);
+  app.toggleBoundaryOverlay();
+  assert.deepEqual(app.mapView, camera);
+  assert.equal(app.selectedDong, legal.code);
+  assert.match(app.mapMarkup, /class="map-tiles"[^>]*><image/);
+  assert.match(app.mapMarkup, /class="region-boundaries"><\/g>/);
+  assert.match(app.mapMarkup, /class="region-names"[^>]*><\/g>/);
+  app.toggleBoundaryOverlay();
+  assert.ok(targetPath(app.mapMarkup, 'data-code', legal.code));
+  assert.deepEqual(app.mapView, camera);
+
+  app.toggleBoundaryOverlay();
+  app.data.geo.sido['41'].b = [0,0,1000,1000];
+  app.resetMap();
+  assert.equal(app.canCompareBoundaries(), false);
+  assert.ok(targetPath(app.mapMarkup, 'data-city', '4113'));
+});
+
 test('Seoul starts with districts and administrative mode exposes only its own child codes', () => {
   const app = fixture();
   app.area='11'; app.renderMap();
@@ -87,4 +111,22 @@ test('Seoul starts with districts and administrative mode exposes only its own c
   app.focusGu('41450');
   assert.equal(app.describeMapNavigation().trail, '경기 › 하남시');
   assert.equal(app.describeMapNavigation().parentName, '경기');
+});
+
+test('a legal-dong name lies on its own painted polygon for concavities, holes and islands', () => {
+  const app = fixture();
+  for (const [path, inside] of [
+    ['M0,0L100,0L100,20L20,20L20,100L0,100Z', (x,y) => x<20 || y<20],
+    ['M0,0L80,0L80,100L0,100Z M30,25L70,25L70,75L30,75Z M90,45L100,45L100,55L90,55Z',
+      (x,y) => (x<80 && (x<30 || x>70 || y<25 || y>75)) || (x>90 && y>45 && y<55)],
+  ]) {
+    app.data.legalRegions = [{...legal, path}];
+    app.focusGu('41135');
+    const match = app.mapMarkup.match(/<text class="map-label" x="([^"]+)" y="([^"]+)"[^>]*>동원동<\/text>/);
+    assert.ok(match, 'the selected district has a visible dong label');
+    const point = match.slice(1).map(Number);
+    assert.ok(point.every(value=>value>0 && value<100));
+    assert.ok(inside(...point));
+    assert.equal(inside(50,50), false, 'the old box centre belongs outside the painted region');
+  }
 });

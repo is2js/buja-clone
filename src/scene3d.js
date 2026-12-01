@@ -6,11 +6,9 @@ import { loadVWorldBuildings, mergeBuildingSources, planVWorldBuildingTiles } fr
 import { createBuildingCard, footprintAnchor, planBuildingLabels, withBuildingIds } from './building-ui.js';
 import { createClinicSceneOverlay } from './clinic-map-scene.js';
 import { pathRings, inside } from './dong-boundary.js';
+import { SVG_WORLD_WIDTH, toXY, toLL } from './map-projection.js';
 
-// Shared with the SVG map's local equirectangular projection.
-const PK = Math.cos(36.5 * Math.PI / 180), SCALE = 1200, MX = 100.1684389, MY = -38.6136915, RATIO = 1.3;
-const toLL = (x, y) => [(x / SCALE + MX) / PK, -(y / SCALE + MY)];
-const toXY = (lon, lat) => [(lon * PK - MX) * SCALE, (-lat - MY) * SCALE];
+const RATIO = 1.3;
 const collection = features => ({ type:'FeatureCollection', features });
 const empty = () => collection([]);
 const validCoordinate = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 85;
@@ -51,14 +49,14 @@ export function svgViewToCamera(view, width = 440, height) {
   if (!view || !(view.w > 0)) return null;
   const ratio = Number.isFinite(view.ratio) && view.ratio > 0 ? view.ratio : Number.isFinite(height) && height > 0 ? height / width : RATIO;
   const center = toLL(view.x + view.w / 2, view.y + view.w * ratio / 2);
-  const zoom = Math.max(1, Math.min(20, Math.log2(360 * PK * SCALE * (width || 440) / (512 * view.w))));
+  const zoom = Math.max(1, Math.min(20, Math.log2(SVG_WORLD_WIDTH * (width || 440) / (512 * view.w))));
   return {center, zoom};
 }
 /** Convert MapLibre camera back to the SVG's center/scale. */
 export function cameraToSvgView(center, zoom, width = 440, height = width * RATIO) {
   if (!validCoordinate(center) || !Number.isFinite(zoom)) return null;
   const ratio = Number.isFinite(height) && height > 0 ? height / width : RATIO;
-  const w = 360 * PK * SCALE * (width || 440) / (512 * 2 ** zoom);
+  const w = SVG_WORLD_WIDTH * (width || 440) / (512 * 2 ** zoom);
   const [x,y] = toXY(...center);
   return {x:x-w/2, y:y-w*ratio/2, w, ratio, pixelWidth:width};
 }
@@ -215,8 +213,20 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
       {id:'osm-base',type:'raster',source:'osm-base',layout:{visibility:terrainMode==='real' && baseProvider==='osm'?'visible':'none'}},
       {id:'vworld-base',type:'raster',source:'vworld-base',minzoom:6,layout:{visibility:baseProvider==='vworld'?'visible':'none'}},
       {id:'terrain-shade',type:'hillshade',source:'sample-terrain',layout:{visibility:terrainAvailable?'visible':'none'},paint:{'hillshade-exaggeration':.4}},
-      {id:'regions',type:'fill',source:'regions',paint:{'fill-color':['coalesce',['get','fill'],'#dce4ed'],'fill-opacity':['interpolate',['linear'],['zoom'],10,.45,13,.32,15,.16,17,.11]}},
-      {id:'region-lines',type:'line',source:'regions',paint:{'line-color':'#ffffff','line-width':1,'line-opacity':['interpolate',['linear'],['zoom'],10,.75,14,.4,17,.2]}},
+      {id:'regions',type:'fill',source:'regions',paint:{
+        'fill-color':['coalesce',['get','fill'],'#dce4ed'], 'fill-outline-color':'rgba(0,0,0,0)',
+        'fill-opacity':['interpolate',['linear'],['zoom'],9,.44,13,.23,16,.11,18,.08]
+      }},
+      {id:'region-lines',type:'line',source:'regions',layout:{'line-join':'round','line-cap':'round'},paint:{
+        'line-color':['interpolate',['linear'],['zoom'],9,'#d1d9e3',14,'#8996a9'],
+        'line-width':['interpolate',['linear'],['zoom'],9,.6,14,.8,17,1],
+        'line-opacity':.72
+      }},
+      {id:'selected-dong-line',type:'line',source:'regions',filter:['==',['get','code'],''],
+        layout:{'line-cap':'round','line-join':'round'}, paint:{
+          'line-color':'#3c5e87','line-width':['interpolate',['linear'],['zoom'],9,1.4,14,1.85,18,2],
+          'line-opacity':.95
+        }},
       {id:'gtx-lines',type:'line',source:'gtx',filter:['all',['==',['get','kind'],'line'],['==',['get','status'],'운행']],paint:{'line-color':['coalesce',['get','color'],'#8a4fb0'],'line-width':3}},
       {id:'gtx-planned',type:'line',source:'gtx',filter:['all',['==',['get','kind'],'line'],['!=',['get','status'],'운행']],paint:{'line-color':['coalesce',['get','color'],'#8a4fb0'],'line-width':3,'line-dasharray':[2,2]}},
       {id:'gtx-stations',type:'circle',source:'gtx',filter:['==',['get','kind'],'station'],paint:{'circle-color':'#fff','circle-radius':4,'circle-stroke-width':2,'circle-stroke-color':['coalesce',['get','color'],'#8a4fb0']}},
@@ -509,6 +519,14 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
         baseProvider = provider === 'vworld' && terrainMode === 'real' ? 'vworld' : 'osm';
         map.setLayoutProperty('vworld-base','visibility',baseProvider==='vworld'?'visible':'none');
         map.setLayoutProperty('osm-base','visibility',terrainMode==='real' && baseProvider==='osm'?'visible':'none');
+      },
+      setSelectedDong(code) {
+        map.setFilter('selected-dong-line',['==',['get','code'],code || '']);
+      },
+      setBoundaryOverlay(visible) {
+        for (const layer of ['regions','region-lines','selected-dong-line']) {
+          map.setLayoutProperty(layer,'visibility',visible ? 'visible' : 'none');
+        }
       },
       setLayers({apartments:showApartments=true,sampleApartments:showSampleApartments=false,terrain:showTerrain=true,gtx:showGtx=true,buildings:nextShowBuildings=true}={}) {
         showReal=showApartments;showSample=showSampleApartments;

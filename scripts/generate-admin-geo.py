@@ -35,6 +35,7 @@ LICENSE_URL = f'https://raw.githubusercontent.com/vuski/admdongkor/{REVISION}/LI
 LICENSE_SHA256 = 'd892791d5ba176e3bb7cc178937b26d3b33e2ad19da581af168c9e48428ba507'
 PK, SCALE, MX, MY = math.cos(math.radians(36.5)), 1200, 100.1684389, -38.6136915
 SIMPLIFY = 0.0002
+FULL_DETAIL_PREFIXES = ('11', '4113')  # Seoul and Seongnam field survey areas
 SIDO_NAMES = {'11':'서울','12':'전남광주','26':'부산','27':'대구','28':'인천',
               '30':'대전','31':'울산','36':'세종','41':'경기','43':'충북','44':'충남',
               '47':'경북','48':'경남','50':'제주','51':'강원','52':'전북'}
@@ -83,8 +84,11 @@ def bounds(geometry):
     return [left,top,round(right-left,2),round(bottom-top,2)]
 
 
-def path_data(geometry):
-    geometry = geometry.simplify(SIMPLIFY, preserve_topology=True)
+def path_data(geometry, code):
+    # Adjacent field-survey dongs keep the same source vertices along their
+    # shared edge. Simplifying each ring independently can leave gaps/overlaps.
+    if not code.startswith(FULL_DETAIL_PREFIXES):
+        geometry = geometry.simplify(SIMPLIFY, preserve_topology=True)
     if geometry.is_empty or not geometry.is_valid:
         raise ValueError('Invalid simplified polygon; existing output preserved.')
     polygons = [geometry] if geometry.geom_type == 'Polygon' else geometry.geoms
@@ -127,14 +131,14 @@ def build(source):
         west,south,east,north=geometry.bounds
         if not (124 <= west < east <= 132.5 and 32 <= south < north <= 39):
             raise ValueError('Source coordinates outside Korea; existing output preserved.')
-        path,center=path_data(geometry)
+        path,center=path_data(geometry,code)
         dongs[code]={'n':name,'g':gu,'d':path,'c':center}
         gu_parts[gu].append(geometry); sido_parts[sido].append(geometry); gu_names[gu]=gu_name
     if len(gu_parts) != 256 or len(sido_parts) != 16 or not {'11110','11680','41135','26350'} <= gu_parts.keys():
         raise ValueError('Expected provinces/districts missing; existing output preserved.')
     districts={}
     for code,parts in sorted(gu_parts.items()):
-        geometry=polygonal(unary_union(parts)); path,center=path_data(geometry)
+        geometry=polygonal(unary_union(parts)); path,center=path_data(geometry,code)
         districts[code]={'n':gu_names[code],'s':code[:2],'d':path,'c':center,'b':bounds(geometry)}
     provinces={}
     province_geometries=[]
@@ -150,8 +154,9 @@ def build(source):
                 'revision':REVISION,'url':SOURCE_URL,'sha256':SOURCE_SHA256,
                 'license':'CC-BY-4.0','licenseUrl':LICENSE_URL,'licenseSha256':LICENSE_SHA256,
                 'generatedAt':datetime.now(timezone.utc).isoformat(),'generator':'scripts/generate-admin-geo.py',
-                'transformation':'Original WGS84 polygons dissolved by MOIS code; topology-preserving simplification; local SVG projection; representative-point labels.',
-                'simplifyDegrees':SIMPLIFY,'projection':{'cosLatitude':36.5,'scale':SCALE,'mx':MX,'my':MY},
+                'transformation':'Original WGS84 polygons dissolved by MOIS code; source vertices retained in field survey areas, topology-preserving simplification elsewhere; local SVG projection; representative-point labels.',
+                'simplifyDegrees':SIMPLIFY,'unsimplifiedCodePrefixes':list(FULL_DETAIL_PREFIXES),
+                'projection':{'cosLatitude':36.5,'scale':SCALE,'mx':MX,'my':MY},
                 'repairedInputGeometries':repaired,'stationsIncluded':False,
                 'attribution':'통계청 통계지리정보서비스(SGIS, 공공누리 제1유형) / 가공 vuski/admdongkor(CC BY 4.0) / SVG 변환 buja-static-prototype',
             }}
