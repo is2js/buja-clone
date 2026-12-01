@@ -1,5 +1,6 @@
 import {buildingFocusCamera} from '../building-focus.js';
 import {validCoordinate} from '../clinic-notebook.js';
+import {createSurveySceneMarkers} from './linked-map-survey.js';
 
 export class OpeningMapScene {
   constructor(host, loadEngine = () => import('./linked-map-engine.js')) {
@@ -40,6 +41,11 @@ export class OpeningMapScene {
         container:stage, ...camera, ...this.orientation,
         signal:request.signal, terrainMode:'real', baseMapProvider:'osm',
         buildingRoot:new URL('../data/buildings/',document.baseURI).href,
+        isPicking:()=>Boolean(host.survey?.picking),
+        onMapPoint:point=>{if(isCurrent())host.survey?.pick(point);},
+        createSurveyOverlay:(map,Marker,clearHover)=>createSurveySceneMarkers(map,Marker,clearHover,(item,room)=>{
+          if (isCurrent())host.survey.inspect(item,room);
+        }),
         onError:error=>fail(error?.message || '3D 화면을 유지할 수 없습니다.'),
         onBuildingsStatus:status=>{
           if (!isCurrent()) return;
@@ -107,6 +113,10 @@ export class OpeningMapScene {
   syncOverlay() {
     if (!this.scene) return;
     const host = this.host;
+    if (host.survey) {
+      this.scene.setSurveyOverlay(host.survey.mapState);
+      this.scene.setCommercialHighlight(host.survey.showShops);
+    }
     this.scene.setClinicOverlay({active:true,points:host.rows,transit:host.transit,
       candidates:[{id:'◆',name:host.site.name,coordinate:host.site.coordinate}],
       activeCandidateId:'◆',radius:host.radius,selectedPoint:host.rows[host.selectedIndex]});

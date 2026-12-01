@@ -1,0 +1,26 @@
+.visit-queue,.walk-heading,.room-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem 1rem}
+.visit-queue{border-top:1px solid var(--line);margin-top:.75rem;padding-top:.75rem}
+.visit-queue b,.visit-notebook label{font-size:.82rem}
+.visit-queue>div,.room-list{display:flex;flex-wrap:wrap;gap:.45rem}
+.visit-queue a,.room-list button,.room-actions button,.first-shop button{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.45rem .8rem;border:1px solid var(--line-light);background:#13292a;color:var(--ink);font:inherit;font-size:.84rem;text-decoration:none;cursor:pointer}
+.visit-queue small,.room-list small{color:var(--mint)}
+.visit-walk,.visit-notebook{border:1px solid var(--line);padding:clamp(.75rem,2.3vw,1.2rem);margin:.9rem 0}
+.walk-heading{justify-content:space-between;align-items:baseline}
+.walk-heading h3{margin:0;font-size:1.12rem}
+.walk-heading small{color:var(--muted);font-size:.76rem}
+.walk-question{margin:.4rem 0;color:var(--gold);font-size:.9rem}
+.visit-walk ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem 1.85rem;list-style:decimal;padding-left:1.55rem;margin:.85rem 0 0}
+.visit-walk li::marker,.visit-ledger li::marker{color:var(--mint);font-weight:700}
+.visit-walk li b,.visit-walk li span{display:block}
+.visit-walk li span,.visit-notebook p,.visit-ledger li,.first-shop p{color:var(--muted);font-size:.82rem;line-height:1.65}
+.visit-walk li b{font-size:.89rem;margin-bottom:.2rem}
+.first-shop{margin-top:.5rem;border-left:2px solid #e9ad61;padding-left:.65rem}
+.first-shop p{margin:.25rem 0}.first-shop button{background:transparent;color:#f3c382}
+.visit-notebook p{margin:.4rem 0 .7rem}.room-list:not(:empty){margin-top:.5rem}
+.room-form{margin:.65rem 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.room-form label{display:grid;gap:.25rem;color:var(--muted)}
+.room-form input,.room-form select,.room-form textarea{width:100%;min-width:0;box-sizing:border-box;min-height:44px;border:1px solid var(--line-light);border-radius:3px;color:var(--ink);background:#0b1c20;color-scheme:dark;padding:.45rem .6rem;font:inherit}
+.room-note,.room-actions{grid-column:1/-1}.room-actions button[type=submit]{color:var(--mint);border-color:var(--mint)}
+.visit-ledger{border-top:1px solid var(--line);margin-top:.7rem}.visit-ledger summary{padding:.7rem 0;cursor:pointer;color:var(--mint);font-weight:650}
+.visit-ledger ol{padding-left:1.5rem;margin:.3rem 0}.visit-ledger li+li{margin-top:.55rem}.visit-ledger a{color:var(--mint);text-decoration:underline}
+@media(max-width:650px){.visit-walk ol{grid-template-columns:1fr}.visit-queue{align-items:flex-start}.room-form{grid-template-columns:1fr}.room-form input,.room-form select,.room-form textarea{font-size:16px}}

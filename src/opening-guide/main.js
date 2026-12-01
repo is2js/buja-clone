@@ -8,6 +8,9 @@ import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
 import './linked-map.js';
 import {clinicMarkerLabel} from '../clinic-marker-label.js';
+import {visitRooms} from './visit-rooms.js';
+import {firstShopStop} from './first-shop-stop.js';
+import './visit-survey.css';
 import './style.css';
 import {catalogLineColors, catalogLines, compactOpeningMonth} from './catalog.js';
 import './catalog.css';
@@ -99,6 +102,8 @@ function getSiteReport(siteId, practice, radius) {
 }
 
 Alpine.data('decisionPanel',decisionPanel);
+Alpine.data('visitRooms',visitRooms);
+Alpine.data('firstShopStop',firstShopStop);
 Alpine.data('openingGuide',()=>{
   const params=new URLSearchParams(location.search);
   const initialPractice = practices.includes(params.get('practice')) ? params.get('practice') : 'korean';
@@ -118,6 +123,11 @@ Alpine.data('openingGuide',()=>{
     init(){this.updateSection(); this.$nextTick(()=>this.draw());},
     updateSection(){this.section=location.hash.slice(1) || 'ranking';},
     get ranks(){return rankTables.get(this.practice + this.radius);},
+    get firstVisits(){return this.ranks.filter(row=>row.rank!=null && row.rank <= 3);},
+    showShopStop(id){
+      const map=document.getElementById('survey-map');
+      map.focusShopArea(id);
+    },
     get displayedRanks(){return this.rankExpanded ? this.ranks : this.ranks.slice(0,5);},
     get scoreCard(){return this.ranks.find(row=>row.siteId===this.scoreId) || this.ranks[0];},
     get radiusComparison(){

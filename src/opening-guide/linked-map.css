@@ -27,3 +27,21 @@ opening-linked-map [hidden]{display:none!important}
 .olmap-scene{background:#e6eeea}.olmap-is-3d .olmap-surface{visibility:hidden}
 .olmap-scene .maplibregl-ctrl,.olmap-scene .maplibregl-ctrl button,.olmap-scene .maplibregl-popup-content{color:#263742}
 @media(max-width:500px){.olmap-tools{flex-shrink:1}}
+.olmap-survey-tools,.olmap-survey-key{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
+.olmap-survey-tools{margin:6px 0 10px}.olmap-survey-tools button{min-height:44px;cursor:pointer;padding:5px 10px;border:1px solid var(--line,#35524f);border-radius:5px;background:#11272a;color:var(--ink,#eff5ee);font-family:inherit;font-size:13px;font-weight:600;line-height:1.4}
+.olmap-survey-tools [aria-pressed=true]{border-color:#d9a46d;background:#392b22;color:#ffdbb5}
+.olmap-survey-tools [data-shop-status],.olmap-survey-key{font-size:12px;color:var(--muted,#acc3bb)}
+.olmap-survey-key{margin:6px 0}.olmap-survey-key span{display:inline-flex;align-items:center;gap:4px}.olmap-survey-key i{width:16px;height:16px;display:inline-grid;place-items:center;border-radius:4px;color:white;font:700 11px/1 system-ui,sans-serif}
+.olmap-survey-key .shop-sign{background:#994721}.olmap-survey-key .outline-sign{border:2px solid #d58a43;background:#d58a4340}
+.olmap-survey-guide{font-size:13px;color:#f8d59c;margin:5px 0}.olmap-survey-guide:empty{display:none}
+.olmap-survey-pin{cursor:pointer}.olmap-survey-pin svg{display:block;overflow:visible}.olmap-survey-pin .survey-shop-shape{fill:#96461f;stroke:white;stroke-width:1.8}.olmap-survey-pin .survey-shop-door{fill:none;stroke:#fff3dc;stroke-width:1.5;stroke-linejoin:round}
+.olmap-survey-pin .survey-room-shape{fill:var(--room-ink);stroke:#fff;stroke-width:1.6}.olmap-survey-pin text{fill:white;font:800 11px/1 system-ui,sans-serif}
+.olmap-survey-pin:is(:hover,:focus-visible,.is-current) :is(.survey-shop-shape,.survey-room-shape){stroke:#1f282b;stroke-width:2.5}
+.olmap-survey-key i[class^=room-]{background:var(--room-ink);border-radius:7px 7px 4px 4px}
+opening-linked-map .room-unverified{--room-ink:#505f69}opening-linked-map .room-ledger{--room-ink:#4b579d}opening-linked-map .room-review{--room-ink:#8d3e62}
+button.olmap-survey-pin{z-index:4;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:transparent}
+opening-linked-map .room-multiple{--room-ink:#475966}
+button.olmap-survey-pin:is(.room-unverified,.room-ledger,.room-review,.room-multiple){z-index:8}
+.olmap-detail [data-detail]{white-space:pre-line}
+.olmap-picking-room .olmap-surface,.olmap-picking-room canvas{cursor:crosshair!important}
+.olmap-picking-room .olmap-frame :is([data-clinic-preview],.clinic-scene-symbol,[data-clinic-metro],.scene-general-building-label){pointer-events:none}

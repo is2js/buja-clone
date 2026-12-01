@@ -1,4 +1,5 @@
 import { mapProjection, viewRatio, viewPixelWidth } from './map.js';
+import { footprintPath } from './map-projection.js';
 import { createDongBoundary } from './dong-boundary.js';
 import { buildingDisplayInfo, footprintAnchor } from './building-ui.js';
 import { loadBuildingManifest, loadBuildingTile, visibleBuildingTiles } from './building-data.js';
@@ -43,18 +44,6 @@ function visibleFeatures(features, bounds, boundary) {
     seen.add(feature.properties.id);
     return true;
   });
-}
-function footprintPath(geometry) {
-  const parts=geometry.type==='Polygon' ? [geometry.coordinates] : geometry.coordinates;
-  const paths=[];
-  for (const part of parts) for (const ring of part) {
-    if (ring.length<4 || !ring.every(p=>Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))) return '';
-    paths.push(ring.map(([lon,lat],i)=>{
-      const [x,y]=mapProjection.toXY(lon,lat);
-      return (i?'L':'M')+x.toFixed(4)+','+y.toFixed(4);
-    }).join('')+'Z');
-  }
-  return paths.join('');
 }
 function prepareRows(features, center) {
   // Order by distance so the cap and the "건물로 확대" action cover what's in front of the user.

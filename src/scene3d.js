@@ -3,7 +3,7 @@ import { createMetricScale } from './map-metrics.js';
 import { TERRARIUM_URL, sampleElevations } from './terrain-data.js';
 import { loadBuildingManifest, visibleBuildingTiles, loadBuildingTile } from './building-data.js';
 import { loadVWorldBuildings, mergeBuildingSources, planVWorldBuildingTiles } from './vworld-buildings.js';
-import { createBuildingCard, footprintAnchor, planBuildingLabels, withBuildingIds } from './building-ui.js';
+import { commercialColor, createBuildingCard, footprintAnchor, osmCommercialKinds, planBuildingLabels, withBuildingIds } from './building-ui.js';
 import { createClinicSceneOverlay } from './clinic-map-scene.js';
 import { pathRings, inside } from './dong-boundary.js';
 import { SVG_WORLD_WIDTH, toXY, toLL } from './map-projection.js';
@@ -172,11 +172,20 @@ export function bindSceneMapClick(map, {isPicking, onMapPoint, isClinicActive, o
   });
 }
 
+function buildingPaintColor(commercial, flat = false) {
+  const base = flat ? '#a3b2bd' : ['case',['==',['get','heightSource'],'levels'],'#c4d0da','#e1d4c1'];
+  const color = commercial ? ['case',
+    ['all',['==',['get','source'],'OpenStreetMap'],['in',['get','kind'],['literal',osmCommercialKinds]]],
+    commercialColor,base] : base;
+  return ['case',['boolean',['feature-state','selected'],false],'#4486c8',
+    ['boolean',['feature-state','hover'],false],flat ? '#76a7d5' : '#81add5',color];
+}
+
 /**
  * 3D terrain, score/GTX overlays, and separately sourced actual or sample buildings.
  * The caller owns the container, captions and fallback to SVG. Data remains JSON-backed.
  */
-export async function createSample3D({container,area,center,zoom,signal,buildingRoot,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicMapBackground,isClinicStreetView,onClinicCandidate,onClinicStation,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus,onOsmTileError}) {
+export async function createSample3D({container,area,center,zoom,signal,buildingRoot,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicMapBackground,isClinicStreetView,onClinicCandidate,onClinicStation,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus,onOsmTileError,createSurveyOverlay}) {
   if (!container) throw new Error('3D 지도를 표시할 화면을 찾을 수 없습니다.');
   if (!validCoordinate(center) || !Number.isFinite(zoom)) throw new Error('3D 지도 초기 위치가 없습니다.');
   const { default: workerUrl } = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url');
@@ -194,18 +203,19 @@ export async function createSample3D({container,area,center,zoom,signal,building
   const scheme=terrainMode==='sample' ? addSyntheticDem(hills) : null, sample=sampleFeatures(terrainMode==='sample' ? apartments : [],area);
   let realApartments=actualApartments, showReal=true, showSample=true, showBuildings=true, buildingRevision=0, vworldAbort=null;
   let useVWorldBuildings = terrainMode==='real' && vworldEnabled;
+  let commercialHighlight = null;
   let baseProvider = baseMapProvider === 'vworld' && terrainMode === 'real' ? 'vworld' : 'osm';
   const realMarkers=[], buildingNameMarkers=[];
   let actualFeatures=[], apartmentLabelPlan=[], clearBuildingInteraction=()=>{}, rebuildBuildingMarkers=()=>{}, escapeBuildingHandler;
   let map, canvas, contextLostHandler, cleaned=false, currentArea=area, initialVworldFailed=false;
   const sampleMarkers=[];
-  let clinicOverlay;
+  let clinicOverlay, surveyOverlay;
   const isPicking = () => Boolean(walkPicking?.() || clinicOverlay?.picking);
   const onMapPoint = point => {
     if (walkPicking?.()) walkPoint?.(point);
     else if (clinicOverlay?.picking) queueMicrotask(()=>onClinicPick?.(point));
   };
-  const destroy=()=>{ if(cleaned)return; cleaned=true; clinicOverlay?.destroy(); vworldAbort?.abort(); clearBuildingInteraction(); if (escapeBuildingHandler) document.removeEventListener('keydown',escapeBuildingHandler); if (canvas && contextLostHandler) canvas.removeEventListener('webglcontextlost',contextLostHandler); for (const item of sampleMarkers) item.marker.remove(); for (const marker of [...realMarkers,...buildingNameMarkers]) marker.remove(); map?.remove(); if (scheme) maplibregl.removeProtocol(scheme); };
+  const destroy=()=>{ if(cleaned)return; cleaned=true; surveyOverlay?.destroy(); clinicOverlay?.destroy(); vworldAbort?.abort(); clearBuildingInteraction(); if (escapeBuildingHandler) document.removeEventListener('keydown',escapeBuildingHandler); if (canvas && contextLostHandler) canvas.removeEventListener('webglcontextlost',contextLostHandler); for (const item of sampleMarkers) item.marker.remove(); for (const marker of [...realMarkers,...buildingNameMarkers]) marker.remove(); map?.remove(); if (scheme) maplibregl.removeProtocol(scheme); };
   try {
     map=new maplibregl.Map({container,center,zoom,pitch,bearing,minZoom:1,maxZoom:20,attributionControl:false,dragRotate:true,locale:{'NavigationControl.ZoomIn':'지도 확대','NavigationControl.ZoomOut':'지도 축소','NavigationControl.ResetBearing':'드래그해 지도 회전, 클릭해 북쪽으로 되돌리기','Popup.Close':'닫기'},style:{version:8,sources:{
       'sample-terrain':{type:'raster-dem',encoding:'terrarium',tiles:[scheme ? `${scheme}://tile/{z}/{x}/{y}.png` : TERRARIUM_URL],tileSize:256,maxzoom:15},
@@ -236,8 +246,8 @@ export async function createSample3D({container,area,center,zoom,signal,building
       {id:'gtx-stations',type:'circle',source:'gtx',filter:['==',['get','kind'],'station'],paint:{'circle-color':'#fff','circle-radius':4,'circle-stroke-width':2,'circle-stroke-color':['coalesce',['get','color'],'#8a4fb0']}},
       {id:'walk-route',type:'line',source:'route',paint:{'line-color':'#176ccb','line-width':5,'line-opacity':.9}},
       {id:'sample-buildings',type:'fill-extrusion',source:'buildings',minzoom:12,paint:{'fill-extrusion-color':'#6583ab','fill-extrusion-height':['get','height'],'fill-extrusion-base':0,'fill-extrusion-opacity':.95}},
-      {id:'actual-footprints',type:'fill',source:'actual-buildings',minzoom:14,filter:['==',['get','heightSource'],'unknown'],paint:{'fill-color':['case',['boolean',['feature-state','selected'],false],'#4486c8',['boolean',['feature-state','hover'],false],'#76a7d5','#a3b2bd'],'fill-opacity':.65,'fill-outline-color':'#7794ad'}},
-      {id:'actual-buildings',type:'fill-extrusion',source:'actual-buildings',minzoom:14,filter:['>', ['coalesce',['get','height'],0],0],paint:{'fill-extrusion-color':['case',['boolean',['feature-state','selected'],false],'#4486c8',['boolean',['feature-state','hover'],false],'#81add5',['==',['get','heightSource'],'levels'],'#c4d0da','#e1d4c1'],'fill-extrusion-height':['get','height'],'fill-extrusion-base':['coalesce',['get','minHeight'],0],'fill-extrusion-opacity':.96}}
+      {id:'actual-footprints',type:'fill',source:'actual-buildings',minzoom:14,filter:['==',['get','heightSource'],'unknown'],paint:{'fill-color':buildingPaintColor(false,true),'fill-opacity':.65,'fill-outline-color':'#7794ad'}},
+      {id:'actual-buildings',type:'fill-extrusion',source:'actual-buildings',minzoom:14,filter:['>', ['coalesce',['get','height'],0],0],paint:{'fill-extrusion-color':buildingPaintColor(false),'fill-extrusion-height':['get','height'],'fill-extrusion-base':['coalesce',['get','minHeight'],0],'fill-extrusion-opacity':.96}}
     ],...(terrainAvailable?{terrain:{source:'sample-terrain',exaggeration:1}}:{})}});
     map.addControl(new maplibregl.NavigationControl({showCompass:true,visualizePitch:true}), 'top-right');
     if (terrainMode==='real') map.addControl(new maplibregl.AttributionControl({compact:true}), 'bottom-right');
@@ -421,7 +431,7 @@ export async function createSample3D({container,area,center,zoom,signal,building
       selectedBuildingId=feature.id; state(selectedBuildingId,{selected:true});
       const popup=new maplibregl.Popup({closeButton:true,closeOnClick:false,offset:12,maxWidth:'290px',className:'scene-building-pinned'});
       pinnedBuilding=popup;
-      const card=createBuildingCard(feature.properties,{expanded:true});
+      const card=createBuildingCard(feature.properties,{expanded:true,showOsmUse:commercialHighlight!==null});
       if (clinicOverlay?.active && onClinicPick) {
         // The rendered polygon may be tile-clipped. Save the original footprint anchor.
         const original = actualFeatures.find(f=>f.id===feature.id);
@@ -464,7 +474,7 @@ export async function createSample3D({container,area,center,zoom,signal,building
     for (const layer of ['actual-buildings','actual-footprints']) map.on('mousemove',layer,e=>{
       const feature=e.features?.[0];
       if (!finePointer() || isPicking?.() || !feature || pinnedBuilding) {clearHover(); return;}
-      if (hoveredBuildingId!==feature.id) {clearHover(); hoveredBuildingId=feature.id; state(hoveredBuildingId,{hover:true}); hoverBuilding.setDOMContent(createBuildingCard(feature.properties));}
+      if (hoveredBuildingId!==feature.id) {clearHover(); hoveredBuildingId=feature.id; state(hoveredBuildingId,{hover:true}); hoverBuilding.setDOMContent(createBuildingCard(feature.properties,{showOsmUse:commercialHighlight!==null}));}
       hoverBuilding.setLngLat(e.lngLat).addTo(map);
     });
     for (const layer of ['actual-buildings','actual-footprints']) map.on('mouseleave',layer,clearHover);
@@ -494,12 +504,20 @@ export async function createSample3D({container,area,center,zoom,signal,building
       }
       if (e.error?.name !== 'AbortError') onError?.(e.error || new Error('3D 지도 표시 오류'));
     });
+    surveyOverlay=createSurveyOverlay?.(map,maplibregl.Marker,clearHover);
     return {
       destroy,
       getView,
+      setSurveyOverlay(state) { surveyOverlay?.update(state); },
       getBounds() {
         const b = map.getBounds();
         return [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];
+      },
+      setCommercialHighlight(enabled) {
+        if (commercialHighlight === enabled) return;
+        commercialHighlight = enabled;
+        map.setPaintProperty('actual-buildings','fill-extrusion-color',buildingPaintColor(enabled));
+        map.setPaintProperty('actual-footprints','fill-color',buildingPaintColor(enabled,true));
       },
       setClinicOverlay(state) {
         if (terrainMode==='real') {

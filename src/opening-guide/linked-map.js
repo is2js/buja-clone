@@ -1,10 +1,12 @@
 import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoomMapView} from '../map.js';
-import {clinicSvg} from '../clinic-map.js';
+import {clinicSvg, clinicEventPoint} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
 import {clinicMarkerLabel} from '../clinic-marker-label.js';
 import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from './linked-map-view.js';
 import {OpeningMapScene} from './linked-map-3d.js';
+import {drawSurveySvg, SurveyMapState} from './linked-map-survey.js';
+import {CommercialOutlines} from './commercial-buildings.js';
 import '../clinic-map.css';
 import './linked-map.css';
 
@@ -29,6 +31,7 @@ class OpeningLinkedMap extends HTMLElement {
   constructor() {
     super();
     this.mode3d = new OpeningMapScene(this);
+    this.survey = new SurveyMapState(this);
     this.nav = createMapNavigation();
     this.nav.renderMap = () => this.moving();
     this.rows = [];
@@ -46,11 +49,15 @@ class OpeningLinkedMap extends HTMLElement {
         <button type="button" data-zoom="1.47" aria-label="지도 축소">−</button>
         <button type="button" data-fit>반경 맞춤</button>
       </div></div>
+      <div class="olmap-survey-tools"><button type="button" data-shop-switch aria-pressed="true"><span aria-hidden="true">▤</span> 상가 분포</button>
+        <button type="button" data-room-pick aria-pressed="false">후보 호실 찍기</button><button type="button" data-room-at-center hidden>지도 중심에 찍기</button>
+        <span data-shop-status role="status"></span><button type="button" data-shop-retry hidden>다시 불러오기</button></div>
+      <div class="olmap-survey-guide" data-room-instruction role="status"></div>
       <div class="olmap-frame">
-        <svg class="olmap-surface" role="group" aria-label="후보지 주변 의료기관과 철도 지도" tabindex="0">
+        <svg class="olmap-surface" role="group" aria-label="후보지 주변 의료기관·상가·후보 호실 지도" tabindex="0">
           <g data-tiles aria-hidden="true"></g><g data-ring aria-hidden="true"></g>
-          <g data-transit></g><g data-anchor aria-hidden="true"></g>
-          <g data-facilities></g><g data-highlight aria-hidden="true"></g>
+          <g data-commercial-outlines></g><g data-shops></g><g data-transit></g><g data-anchor aria-hidden="true"></g>
+          <g data-facilities></g><g data-highlight aria-hidden="true"></g><g data-rooms></g>
         </svg>
         <div class="olmap-scene" data-scene hidden></div>
         <div class="olmap-marker-preview" role="tooltip" hidden></div>
@@ -58,11 +65,16 @@ class OpeningLinkedMap extends HTMLElement {
       </div>
       <p class="olmap-notice" data-notice role="status"></p>
       <div class="olmap-detail" aria-live="polite"><strong data-detail></strong><div data-choices></div></div>
+      <p class="olmap-survey-key"><span data-shop-legend><i class="shop-sign">▤</i> 100m 격자 업소 묶음 · <i class="outline-sign"></i> 확대 시 OSM 상업·판매 건물</span>
+        <span><i class="room-unverified">?</i> 용도 미확인</span><span><i class="room-ledger">✓</i> 대장 열람 기록</span><span><i class="room-review">!</i> 변경·추가 확인</span></p>
+      <p class="olmap-source" data-survey-source>가게 표식은 격자 안 업소의 평균 위치입니다. 건물색은 화면 내 OSM 분류를 따릅니다. 공실과 층·호별 허가 용도는 해당 매물과 건축물대장에서 확인하세요.</p>
       <p class="olmap-source" data-3d-credit hidden>건물 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 기여자</a> · 층수 기반 높이는 추정치입니다. 지형 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles / Mapzen · USGS</a></p>
       <p class="olmap-source">◆ 기준점 · 점선은 직선 반경 · 철도선은 역 사이 개략도 <a href="#sources">자료 출처</a></p>`;
     this.surface = this.querySelector('svg');
     this.tileLayer = this.querySelector('[data-tiles]');
     this.frame = this.querySelector('.olmap-frame');
+    this.commercialOutlines = new CommercialOutlines(this.querySelector('[data-commercial-outlines]'),new URL('../data/buildings/',document.baseURI).href,
+      message=>{this.commercialNotice=message;this.updateNotice();});
     this.preview = this.querySelector('.olmap-marker-preview');
     this.preview.id = 'opening-marker-preview-' + (++previewId);
     this.abort = new AbortController();
@@ -78,7 +90,7 @@ class OpeningLinkedMap extends HTMLElement {
       if (this.previewMarker?.contains(e.target) && !this.previewMarker.contains(e.relatedTarget)) this.hideMarkerPreview();
     });
     for (const event of ['pointerdown','wheel']) listen(this.frame,event,()=>this.hideMarkerPreview(),{capture:true,passive:true});
-    listen(document,'keydown',e=>{if (e.key==='Escape') this.hideMarkerPreview();});
+    listen(document,'keydown',e=>{if (e.key==='Escape') {this.hideMarkerPreview();if(this.survey.picking)this.survey.togglePick();}});
     for (const [event,method] of [
       ['pointerdown','onMapPointerDown'],['pointermove','onMapPointerMove'],
       ['pointerup','onMapPointerUp'],['pointercancel','onMapPointerCancel'],
@@ -87,9 +99,16 @@ class OpeningLinkedMap extends HTMLElement {
       // Leave normal page scrolling available while browsing a long guide.
       if (e.ctrlKey || e.metaKey) this.nav.onMapWheel(e);
     },{passive:false});
+    listen(this.surface,'click',e=>{
+      if(this.survey.picking){
+        e.stopPropagation();
+        if (!this.nav.mapDidDrag) this.survey.pick(clinicEventPoint(e,this.nav.mapView,mapProjection));
+      }
+    });
     listen(this,'click',e => this.activate(e.target, e.detail !== 0));
     listen(this.surface,'keydown',e => {
-      const hit = e.target.closest('[data-clinic-group],[data-clinic-metro]');
+      const hit = e.target.closest('[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint]');
+      if (this.survey.picking && hit && (e.key==='Enter' || e.key===' ')) {e.preventDefault();return;}
       if (hit && (e.key==='Enter' || e.key===' ')) {e.preventDefault(); this.activate(hit,false);return;}
       if (e.target!==this.surface || !this.nav.mapView) return;
       const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -111,6 +130,7 @@ class OpeningLinkedMap extends HTMLElement {
       this.nav.mapView=resizeMapView(current,dims);this.draw();
     });
     this.resizeObserver.observe(this.surface);
+    this.survey.controls();
     if ('IntersectionObserver' in window) {
       this.visibility = new IntersectionObserver(entries => {
         this.active=entries.some(entry=>entry.isIntersecting);
@@ -124,6 +144,8 @@ class OpeningLinkedMap extends HTMLElement {
 
   disconnectedCallback() {
     this.hideMarkerPreview();
+    this.commercialOutlines?.update(null);
+    this.survey.reset();
     this.mode3d.close('',false);
     this.abort?.abort();
     this.visibility?.disconnect();
@@ -144,20 +166,56 @@ class OpeningLinkedMap extends HTMLElement {
     this.radius=radius;
     this.selectedIndex=Number.isInteger(pointIndex) ? pointIndex : -1;
     if (changed) {
+      this.survey.reset();
       this.circle=openingMapRadius(site?.coordinate, radius);
       this.nav.mapView=null;
       this.nav.onMapPointerCancel();
     } else if (this.rows[this.selectedIndex]!==previous) {
+      this.survey.selected=null;
       this.nav.mapView=revealOpeningPlace(this.nav.mapView,this.rows[this.selectedIndex]?.coordinate);
     }
     this.groupIndexes=[];
     this.stationLabel='';
+    this.survey.roomChoiceIds=[];
     if (this.surface && (this.active || this.mode3d.active)) this.showMap();
+  }
+
+  setRooms(rows) {
+    this.survey.rooms=Array.from(rows || []);
+    this.survey.refresh();
+  }
+
+  focusShopArea(id) {
+    if (id==null) return;
+    this.survey.focusId=String(id);
+    this.survey.showShops=true;
+    if (this.survey.state==='error') this.survey.state='idle';
+    this.scrollIntoView({block:'center'});
+    if(this.active && this.surface) this.showMap();
+  }
+
+  applyShopFocus() {
+    if (this.survey.focusId==null || !this.survey.data || !this.nav.mapView) return;
+    const area=this.survey.data.areas.find(a=>String(a.id)===this.survey.focusId);
+    this.survey.focusId=null;
+    if (!area) return;
+    const view=this.nav.mapView;
+    const detailView=fitOpeningMap(openingMapRadius(area.coordinate,180),this.dimensions());
+    if(!detailView)return;
+    const w=Math.min(view.w,detailView.w), [x,y]=mapProjection.toXY(...area.coordinate);
+    this.nav.mapView={...view,w,x:x-w/2,y:y-w*view.ratio/2};
+    this.survey.selected=area;
+    this.survey.roomChoiceIds=[];
+    this.stationLabel='';this.groupIndexes=[];
+    if(this.mode3d.active) {this.mode3d.syncCamera();this.mode3d.syncOverlay();}
+    else this.draw();
+    this.updateDetails();
   }
 
   updateMode() {
     this.hideMarkerPreview();
     const active = this.mode3d.active;
+    if (active) this.commercialOutlines?.update(null);
     this.classList.toggle('olmap-is-3d',active);
     this.surface.inert = active;
     this.querySelector('[data-scene]').hidden = !active;
@@ -206,11 +264,14 @@ class OpeningLinkedMap extends HTMLElement {
     const dims=this.dimensions(), view=this.nav.mapView;
     if (!view) this.nav.mapView=fitOpeningMap(this.circle,dims);
     else if (dims.width>0 && dims.height>0 && (view.pixelWidth!==dims.width || Math.abs(view.ratio-dims.height/dims.width)>.001)) this.nav.mapView=resizeMapView(view,dims);
+    this.survey.ensureShops();
+    this.survey.controls();
     if (this.mode3d.active) {
       this.mode3d.syncCamera();
       this.mode3d.syncOverlay();
       this.updateCaption();this.updateDetails();
     } else this.draw();
+    this.applyShopFocus();
     if (!this.transit && !this.loadingTransit && !this.transitFailed) {
       this.loadingTransit=true;
       loadMetro().then(data=>{this.transit=data;}).catch(()=>{this.transitFailed=true;})
@@ -249,6 +310,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.hideMarkerPreview();
     const v=this.nav.mapView;
     if (!v) {
+      this.commercialOutlines.update(null);
       this.querySelector('[data-caption]').textContent=this.site?.name || '';
       for (const layer of this.surface.children) layer.replaceChildren();
       this.tileSignature='';
@@ -259,6 +321,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.updateCaption();
     this.surface.setAttribute('viewBox',[v.x,v.y,v.w,v.w*v.ratio].join(' '));
     this.updateTiles(v);
+    this.drawSurvey();
     const ring = svgElement('polygon',{class:'clinic-radius',points:this.circle.points.map(p=>p.join(',')).join(' ')});
     this.querySelector('[data-ring]').replaceChildren(ring);
     const transit=metroSvg(this.transit,v,mapProjection);
@@ -280,6 +343,13 @@ class OpeningLinkedMap extends HTMLElement {
     this.updateNotice();this.updateDetails();
   }
 
+  drawSurvey() {
+    const v=this.nav.mapView;
+    if (!v) return;
+    drawSurveySvg({shops:this.querySelector('[data-shops]'),rooms:this.querySelector('[data-rooms]')},this.survey.mapState,v);
+    this.commercialOutlines.update(this.survey.showShops ? v : null);
+  }
+
   updateNotice() {
     let notice='';
     if (this.mode3d.active) notice = Object.values(this.mode3d.status).filter(Boolean).join(' ');
@@ -292,15 +362,22 @@ class OpeningLinkedMap extends HTMLElement {
       if(!this.rows.length)messages.push('선택한 조건에 해당하는 기관 좌표가 없습니다.');
       notice=messages.join(' ');
     }
-    this.querySelector('[data-notice]').textContent=notice;
+    this.querySelector('[data-notice]').textContent=[notice,!this.mode3d.active && this.commercialNotice].filter(Boolean).join(' ');
   }
 
   updateDetails() {
     const selected=this.rows[this.selectedIndex];
     const slot=this.querySelector('[data-choices]');
     slot.replaceChildren();
-    let info=this.stationLabel || '';
-    if (this.groupIndexes?.length) {
+    let info=this.survey.selectedDescription() || this.stationLabel || '';
+    const roomChoices=this.survey.roomChoiceIds.map(id=>this.survey.rooms.find(room=>room.id===id)).filter(Boolean);
+    if (roomChoices.length) {
+      info='같은 위치에 기록한 후보 호실 '+roomChoices.length+'개';
+      for (const room of roomChoices) {
+        const button=document.createElement('button');button.type='button';button.dataset.roomChoice=room.id;
+        button.textContent=[room.label,room.unit].filter(Boolean).join(' · ');slot.append(button);
+      }
+    } else if (this.groupIndexes?.length) {
       info=`가까이 표시된 기관 ${this.groupIndexes.length}곳`;
       for (const index of this.groupIndexes) {
         const row=this.rows[index],button=document.createElement('button');
@@ -314,6 +391,8 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   showStation(station) {
+    this.survey.selected=null;
+    this.survey.roomChoiceIds=[];
     const name=metroStationName(station);
     const lines=new Set(station.lines.map(line=>line.name));
     if(this.site?.name===name)for(const line of this.site.lines || [])lines.add(line);
@@ -321,15 +400,25 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   inspectSceneRows(rows) {
+    this.survey.selected=null;
+    this.survey.roomChoiceIds=[];
     const indexes=rows.map(row=>this.rows.indexOf(row)).filter(i=>i>=0);
     if (indexes.length===1) this.dispatchEvent(new CustomEvent('guide-place',{bubbles:true,detail:{index:indexes[0]}}));
     else if (indexes.length) { this.stationLabel='';this.groupIndexes=indexes;this.updateDetails(); }
   }
 
   activate(target, mouseClick) {
-    const hit=target.closest('button,[data-clinic-group],[data-clinic-metro]');
+    const hit=target.closest('button,[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint]');
     if (!hit || !this.contains(hit) || !this.nav.mapView) return;
     this.hideMarkerPreview();
+    if(hit.hasAttribute('data-shop-switch')) {this.survey.toggleShops();return;}
+    if(hit.hasAttribute('data-shop-retry')) {this.survey.state='idle';this.survey.ensureShops();return;}
+    if(hit.hasAttribute('data-room-pick')) {this.survey.togglePick();return;}
+    if(hit.hasAttribute('data-room-at-center')) {
+      const v=this.nav.mapView;
+      this.survey.pick(this.mode3d.scene?.getView().center || mapProjection.toLL(v.x+v.w/2,v.y+v.w*v.ratio/2));
+      return;
+    }
     if (hit.dataset.mode==='3d') {this.mode3d.open();return;}
     if (hit.dataset.mode==='2d') {if(this.mode3d.active)this.mode3d.close();return;}
     if (hit.hasAttribute('data-near')) {this.mode3d.focusBuildings();return;}
@@ -341,6 +430,23 @@ class OpeningLinkedMap extends HTMLElement {
       this.nav.mapView=fitOpeningMap(this.circle,this.dimensions());this.showMap();return;
     }
     if(mouseClick && this.surface.contains(hit) && this.nav.mapDidDrag)return;
+    if(hit.hasAttribute('data-room-pin') || hit.hasAttribute('data-shop-pin')) {
+      const isRoom=hit.hasAttribute('data-room-pin');
+      const items=isRoom?this.survey.mapState.rooms:this.survey.data?.areas;
+      const match=items?.find(row=>String(row.id)===(isRoom?hit.dataset.roomPin:hit.dataset.shopPin));
+      if (match)this.survey.inspect(match,isRoom);
+      return;
+    }
+    if (hit.hasAttribute('data-room-choice')) {
+      const room=this.survey.rooms.find(r=>r.id===hit.dataset.roomChoice);
+      if (room)this.survey.inspect(room,true);
+      return;
+    }
+    if(hit.hasAttribute('data-commercial-footprint')) {
+      this.survey.selected=null;
+      this.survey.roomChoiceIds=[];
+      this.groupIndexes=[];this.stationLabel=hit.dataset.clinicPreview;this.updateDetails();return;
+    }
     if (hit.hasAttribute('data-clinic-metro')) {
       const station=this.transit?.stations.find(s=>s.id===hit.dataset.clinicMetro);
       if(station)this.showStation(station);
@@ -348,6 +454,8 @@ class OpeningLinkedMap extends HTMLElement {
     }
     let index=Number(hit.dataset.place);
     if(hit.hasAttribute('data-clinic-group')) {
+      this.survey.selected=null;
+      this.survey.roomChoiceIds=[];
       const group=this.groups[Number(hit.dataset.clinicGroup)];
       if(!group)return;
       const indexes=group.rows.map(row=>this.rows.indexOf(row)).filter(i=>i>=0);

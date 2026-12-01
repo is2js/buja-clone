@@ -40,6 +40,7 @@ REVIEWED_BORDER_ADDRESSES = {
 }
 DAEJANG_STOP = "bus:GGB206000656:827bdd3675"
 RADII = (500, 1000)
+SHOP_CELL_METERS = 100
 MEDICAL_KEYS = (
     "korean", "clinic", "ortho", "pain", "both", "musculoskeletal",
     "orthoSpecialist", "painSpecialist", "departmentUnknown", "pharmacies",
@@ -244,7 +245,10 @@ def collect_medical(sites, folder, index, legal, snapshot_date):
 
 def collect_shops(sites, folder):
     seen = set()
-    mix = {(site["id"], radius): Counter() for site in sites for radius in RADII}
+    grids = {(site["id"], radius): {} for site in sites for radius in RADII}
+    meters_per_degree = 6_371_008.8 * math.pi / 180
+    longitude_scales = {site["id"]: meters_per_degree * math.cos(math.radians(site["coordinate"][1]))
+                        for site in sites}
     xs, ys = zip(*(s["coordinate"] for s in sites))
     west, east = min(xs) - LNG_MARGIN, max(xs) + LNG_MARGIN
     south, north = min(ys) - LAT_MARGIN, max(ys) + LAT_MARGIN
@@ -267,18 +271,42 @@ def collect_shops(sites, folder):
                     seen.add(uid)
                     category = row["상권업종대분류명"].strip() or "미분류"
                     for site, distance in memberships:
+                        site_id = site["id"]
+                        lng, lat = site["coordinate"]
+                        x = math.floor((coordinate[0] - lng) * longitude_scales[site_id] / SHOP_CELL_METERS)
+                        y = math.floor((coordinate[1] - lat) * meters_per_degree / SHOP_CELL_METERS)
                         for radius in RADII:
                             if distance <= radius:
-                                mix[site["id"], radius][category] += 1
+                                grid = grids[site_id, radius]
+                                if (x, y) not in grid:
+                                    grid[x, y] = [0., 0., Counter()]
+                                cell = grid[x, y]
+                                cell[0] += coordinate[0]
+                                cell[1] += coordinate[1]
+                                cell[2][category] += 1
     if not seen:
         raise ValueError("반경 내 상가 원본 확인 필요")
+    snapshots = {}
     for site in sites:
+        site_id = site["id"]
+        categories = sorted({name for _, _, counts in grids[site_id, max(RADII)].values() for name in counts})
+        rings = {}
         for radius in RADII:
             ring = site["rings"][str(radius)]
-            categories = mix[site["id"], radius]
-            ring["shops"] = categories.total()
+            mix = Counter()
+            cells = []
+            for (x, y), (sum_lng, sum_lat, counts) in sorted(grids[site_id, radius].items()):
+                total = counts.total()
+                mix.update(counts)
+                cells.append([x, y, round(sum_lng / total, 6), round(sum_lat / total, 6),
+                              *[counts[name] for name in categories]])
+            rings[str(radius)] = cells
+            ring["shops"] = mix.total()
             ring["shopMix"] = [{"name": name, "count": count} for name, count in
-                               sorted(categories.items(), key=lambda pair: (-pair[1], pair[0]))]
+                               sorted(mix.items(), key=lambda pair: (-pair[1], pair[0]))]
+        snapshots[site_id] = {"siteId": site_id, "cellMeters": SHOP_CELL_METERS,
+                              "categories": categories, "rings": rings}
+    return snapshots
 
 
 def source(key, label, url, as_of, license_):
@@ -319,9 +347,24 @@ def build(folder, as_of):
     dates = {entry["id"]: entry["asOf"] for entry in sources}
     add_residents_and_stock(sites, folder, dates["pop-legal"], house_date, stock)
     diagnostics = collect_medical(sites, folder, index, legal, date.fromisoformat(dates["hira"]))
-    collect_shops(sites, folder)
-    return {"version": 2, "asOf": as_of, "sources": sources, "diagnostics": diagnostics,
+    shop_areas = collect_shops(sites, folder)
+    for snapshot in shop_areas.values():
+        snapshot["asOf"] = dates["shops"]
+    data = {"version": 2, "asOf": as_of, "sources": sources, "diagnostics": diagnostics,
             "sites": candidates, "comparisonSites": comparisons}
+    return data, shop_areas
+
+
+def publish_json(path, data):
+    content = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as file:
+        temporary = Path(file.name)
+    try:
+        temporary.write_text(content, encoding="utf-8", newline="\n")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def main():
@@ -330,16 +373,10 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "src/opening-guide-data.json")
     parser.add_argument("--as-of", type=date.fromisoformat, required=True)
     args = parser.parse_args()
-    data = build(args.input, args.as_of.isoformat())
-    # Replace only after the complete snapshot serialized successfully.
-    content = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
-    with tempfile.NamedTemporaryFile(dir=args.output.parent, delete=False) as file:
-        temporary = Path(file.name)
-    try:
-        temporary.write_text(content, encoding="utf-8", newline="\n")
-        os.replace(temporary, args.output)
-    finally:
-        temporary.unlink(missing_ok=True)
+    data, shop_areas = build(args.input, args.as_of.isoformat())
+    for site_id, snapshot in shop_areas.items():
+        publish_json(args.output.parent / "opening-guide/shop-areas" / (site_id + ".json"), snapshot)
+    publish_json(args.output, data)
     print(f"{len(data['sites'])} candidates, {len(data['comparisonSites'])} comparison stations.")
 
 

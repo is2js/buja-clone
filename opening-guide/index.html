@@ -75,6 +75,7 @@
         </div>
       </div>
       <details class="rank-method"><summary>배점 기준과 해석</summary><ul><template x-for="line in rankingMethod" :key="line"><li x-text="line"></li></template></ul></details>
+      <div class="visit-queue"><b>이번에 먼저 걸어볼 곳</b><div><template x-for="row in firstVisits" :key="row.siteId"><a href="#field-map" @click="pick(row.siteId)"><small x-text="rankLabel(row)"></small><span x-text="row.siteName"></span> ↗</a></template></div></div>
     </section>
     <section id="analysis" class="analysis" aria-label="후보 분석" x-cloak>
       <aside class="catalog"><header><div class="section-kicker">생활권 탐색</div><h2>후보지 목록</h2>
@@ -184,8 +185,46 @@
       <div class="section-head"><div><p class="section-kicker">부자 지도</p><h2 id="field-map-title">후보지 임장 지도</h2></div>
         <div class="directory-controls"><label>후보지 <select aria-label="지도 후보지" :value="siteId" @change="pick($event.target.value)"><template x-for="row in allSites" :key="row.id"><option :value="row.id" :selected="row.id===siteId" x-text="row.name"></option></template></select></label>
         <label>반경 <select :value="radius" @change="setRadius(Number($event.target.value))"><option value="500">500m</option><option value="1000">1km</option></select></label></div></div>
+      <div class="visit-walk">
+        <div class="walk-heading"><h3 x-text="site.name+'에서 걸어볼 순서'"></h3><small x-text="siteRankText"></small></div>
+        <p class="walk-question" x-text="advice[practice]"></p>
+        <ol>
+          <li><b x-text="site.anchorType==='bus' ? '정류장 → 생활상가' : '역 출구 → 생활상가'"></b><span>업소가 모인 길과 주거지 쪽 길을 하나씩 고르세요. 같은 시간대에 각 입구를 10분씩 관찰해 통과 인원과 실제 건물로 들어가는 인원을 구분해 적으세요.</span>
+            <div class="first-shop" x-data="firstShopStop" x-effect="selectShopStop(site,radius)"><p x-text="stopSummary"></p><button type="button" x-show="stopId" @click="showShopStop(stopId)">이 상권 지도에서 보기 ↓</button></div>
+          </li>
+          <li><b>단지 출입구 → 기존 의료기관</b><span x-text="siteDecision.priorities[1].body"></span><span>횡단보도 대기와 경사, 보호자 하차 후 승강기까지 걸리는 시간을 재세요.</span></li>
+          <li><b>임대 안내가 있는 호실 두 곳</b><span>건물명·층호와 임대 확인일을 남기세요. 같은 전용면적 기준으로 월세·관리비·부가세·주차비를 받고, 진료 종료 시간에도 출입문과 승강기를 쓸 수 있는지 확인하세요.</span></li>
+          <li><b>계약 전 → 서류 확인과 재방문</b><span>아래 수첩에 호실 용도를 기록하고 도면을 관할 건축부서·보건소와 대조하세요. 평일 퇴근 시간이나 토요일에 같은 출입구를 다시 걸은 뒤 두 호실을 비교하세요.</span></li>
+        </ol>
+      </div>
       <p class="section-copy" x-text="site.name+' · '+scopeLabel+' '+nearbyRows.length+'곳'"></p>
-      <opening-linked-map x-effect="$el.setSelection(site, nearbyRows, radius, pointIndex)" @guide-place="selectPoint($event.detail.index)"></opening-linked-map>
+      <div x-data="visitRooms" @storage.window="reloadRooms()" @guide-room-picked="newRoom($event.detail.coordinate)" @guide-room-open="editRoom($event.detail.id)">
+        <opening-linked-map id="survey-map" x-effect="$el.setSelection(site, nearbyRows, radius, pointIndex)" x-init="$watch('rooms', rows => $el.setRooms(rows)); $nextTick(() => $el.setRooms(rooms))" @guide-place="selectPoint($event.detail.index)"></opening-linked-map>
+        <div class="visit-notebook">
+          <div class="walk-heading"><h3>후보 호실 수첩</h3><small>이 브라우저에 저장</small></div>
+          <p x-show="!rooms.length && !draft">지도에서 ‘후보 호실 찍기’를 누르고 건물 위치를 선택하세요. 같은 건물의 호실도 따로 기록할 수 있습니다.</p>
+          <div class="room-list"><template x-for="room in rooms" :key="room.id"><button type="button" @click="editRoom(room.id)"><b x-text="room.label"></b><small x-text="roomCaption(room)"></small></button></template></div>
+          <template x-if="draft"><form class="room-form" @submit.prevent="saveRoom()">
+            <label>호실 이름<input x-ref="roomName" x-model="draft.label" required maxlength="100" placeholder="예: 역 앞 상가 202호"></label>
+            <label>확인 상태<select x-model="draft.status"><template x-for="(label,key) in roomStatus" :key="key"><option :value="key" x-text="label"></option></template></select></label>
+            <label>도로명 또는 지번 주소<input x-model="draft.address" maxlength="160" :required="draft.status==='ledger'"></label>
+            <label>동·층·호<input x-model="draft.unit" maxlength="60" :required="draft.status==='ledger'"></label>
+            <label>대장상 세부 용도<input x-model="draft.use" maxlength="100" :required="draft.status==='ledger'" placeholder="해당 층·호의 표기 그대로"></label>
+            <label>대장 열람일<input type="date" x-model="draft.checkedOn" :required="draft.status==='ledger'"></label>
+            <label class="room-note">현장 메모<textarea rows="2" maxlength="800" x-model="draft.note" placeholder="보행·승강기 시간, 임대조건, 건축부서에 물어볼 내용"></textarea></label>
+            <div class="room-actions"><button type="submit">호실 저장</button><button type="button" @click="draft=null;roomMessage=''">닫기</button><button x-show="rooms.some(r => r.id===draft?.id)" type="button" @click="removeRoom()">이 기록 삭제</button></div>
+          </form></template>
+          <p role="status" x-show="roomMessage" x-text="roomMessage"></p>
+          <details class="visit-ledger"><summary>이 호실에 한의원·의원을 열 수 있는지 확인하기</summary>
+            <ol>
+              <li>의원·한의원은 건축법 시행령 별표 1 제3호 라목의 제1종 근린생활시설에 해당합니다. 병원·한방병원은 제9호 가목 의료시설에 해당합니다. <a href="https://www.law.go.kr/LSW/flDownload.do?bylClsCd=110201&amp;flSeq=171205713" target="_blank" rel="noopener">용도 분류 원문 ↗</a></li>
+              <li>일반건축물은 해당 층의 용도를, 집합건축물은 표제부와 임차할 호실의 전유부를 열람하세요. 도로명·동·층·호, 세부 용도, 면적과 위반건축물 표시를 현장 도면과 대조하세요. <a href="https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098" target="_blank" rel="noopener">정부24 건축물대장 열람 ↗</a></li>
+              <li>같은 제1종의 소매점이어도 의원 용도로 변경하는 경우 대장 기재변경 면제 대상에서 제외됩니다. 건축부서에 현 용도와 계획을 제시해 필요한 변경 절차, 피난·편의시설과 공사 가능 여부를 확인하세요. <a href="https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1030364847" target="_blank" rel="noopener">건축법 시행령 제14조 제4항 ↗</a></li>
+              <li>계약금 지급 전 관할 보건소와 평면도·출입구·약국 전용 통로 여부를 확인하세요. 의원·한의원은 개설신고, 병원·한방병원은 개설허가 대상입니다. 답변 일자·부서와 임대인의 공사 동의를 호실별로 기록하세요. <a :href="siteDecision.localOffice.url" x-text="siteDecision.localOffice.label+' ↗'" target="_blank" rel="noopener"></a> · <a href="https://law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&amp;lsJoLnkSeq=1031170865" target="_blank" rel="noopener">의료법 제33조 ↗</a></li>
+            </ol>
+          </details>
+        </div>
+      </div>
     </section>
     <section class="wide-panel" id="compare" aria-labelledby="compare-title" x-cloak>
       <div class="section-head"><div><div class="section-kicker">후보지와 비교역</div><h2 id="compare-title">같은 반경으로 비교하기</h2></div><div class="seg"><button type="button" :aria-pressed="radius===500" @click="setRadius(500)">500m</button><button type="button" :aria-pressed="radius===1000" @click="setRadius(1000)">1km</button></div></div>

@@ -6,6 +6,9 @@
   background:var(--bg);color:var(--ink);scroll-behavior:smooth;scroll-padding-top:12px;
 }
 *,*::before,*::after{box-sizing:border-box}
+.olmap-surface [data-commercial-footprint]{fill-opacity:.37;stroke:#995320;stroke-width:1.3;vector-effect:non-scaling-stroke;cursor:pointer}
+.olmap-surface [data-commercial-footprint]:is(:hover,:focus-visible){fill-opacity:.73;stroke:#65350b;stroke-width:2.4}
+.olmap-scene .building-info-use{color:#894608;font-size:12px;line-height:1.4;font-weight:650;margin:.35em 0}
 body{margin:0;min-width:320px;background:radial-gradient(ellipse at 9% 0%,#14333085,transparent 43rem),radial-gradient(ellipse at 92% 3%,#42371f40,transparent 32rem),linear-gradient(#08151a,#060f12 44%)}
 a{color:inherit;text-decoration:none} button,select{font:inherit;color:inherit}
 button{cursor:pointer} button:focus-visible,a:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--mint);outline-offset:3px}

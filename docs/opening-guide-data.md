@@ -35,12 +35,16 @@
 
 ## 재생성과 검증
 
+임장지도의 상권 표식은 각 후보지 중심에서 가로·세로 약 100m 격자로 집계한다. 업소별 원좌표에서 먼저 500m·1km 반경을 판정하고 업종 대분류별로 센다. 표식은 해당 격자에 포함된 업소 좌표의 평균점이다. 한 표식이 여러 건물 또는 길 양쪽을 포함할 수 있다. 지도에서 고른 격자는 걸어볼 상권 구간이며, 특정 건물의 입점 현황·용도나 공실 매물을 식별하는 좌표로 사용할 수 없다.
+
+후보지별 정적 파일(`src/opening-guide/shop-areas/*.json`)은 선택한 후보지만 불러온다. 각 파일은 격자 번호, 대표점 좌표, 업종별 건수와 기준일을 담는다. 각 반경의 모든 표식에 표시된 건수를 합하면 본문에 있는 같은 반경의 업소 수와 일치한다. 상호·호실·상가업소번호는 배포하지 않는다. [소진공 상가(상권)정보](https://www.data.go.kr/data/15083033/fileData.do)
+
 Python 3.11 이상과 Shapely 2.x가 필요하다. 프로젝트 루트에서 실행한다. 원천은 Git에서 제외된 `work/clinic-input`에 저장한다. 새 자료를 받을 때는 실제 확인일을 입력하고, 반경과 법정동 원천이 달라졌는지 살펴본 뒤 임장 가설·배점을 재검토한다.
 
 ```shell
 python scripts/clinic-core-download.py hira shops pop-legal households-legal
 python scripts/build-opening-guide.py --as-of 2026-12-01
-node --test test/opening-guide-data.test.js
+node --test test/opening-guide-data.test.js test/opening-shop-areas.test.js
 ```
 
 철도·TAGO·법정 경계·공동주택 자료가 바뀔 때는 [철도](clinic-metro.md), [정류장](clinic-context.md), [경계](legal-geography.md), [단지](apartment-sources.md)의 정적 스냅샷도 갱신한다. 기준일 이후 원천, 연결되지 않은 기준점, 필수 인구·세대 결측, 원천 읽기 오류가 발생하면 빌더는 이전 JSON을 보존한다. 검증은 23개 기준점의 노선과 좌표, 기관 종별·표시 거리·개설일·중복 과목, 업종 합계, 법정동 공동주택 집계를 대조한다. 공개 JSON에 암호화 기관키·주소·전화번호·원장 정보는 포함하지 않는다.

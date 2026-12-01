@@ -1,5 +1,12 @@
 // Building names and provider metadata remain separate. Never infer an apartment
 // identity from a nearby point or render provider strings as HTML.
+export const osmCommercialKinds = ['commercial','retail'];
+export const commercialColor = '#d58a43';
+export const commercialUseNote = 'OSM 상업·판매 건물 · 호실 용도·공실 미확인';
+export function isOsmCommercial(properties) {
+  return properties?.source === 'OpenStreetMap' && osmCommercialKinds.includes(properties.kind);
+}
+
 export function buildingDisplayInfo(properties = {}) {
   const name = typeof properties.name === 'string' ? properties.name.trim() : '';
   const descriptiveName = name && !/^[\d\s_.\-]+$/u.test(name);
@@ -18,11 +25,14 @@ export function buildingDisplayInfo(properties = {}) {
   return {title:descriptiveName ? name : '이름 미등록 건물', rawName:name && !descriptiveName ? name : '', meta:[levelText,heightText].filter(Boolean).join(' · '), source, alternative};
 }
 
-export function createBuildingCard(properties, {document:doc = globalThis.document, expanded = false} = {}) {
+export function createBuildingCard(properties, {document:doc = globalThis.document, expanded = false, showOsmUse = false} = {}) {
   const info = buildingDisplayInfo(properties);
   const card = doc.createElement('article'); card.className = 'building-info-card';
   const title = doc.createElement('strong'); title.className = 'building-info-title'; title.textContent = info.title; card.appendChild(title);
   const meta = doc.createElement('p'); meta.className = 'building-info-meta'; meta.textContent = info.meta; card.appendChild(meta);
+  if (showOsmUse && isOsmCommercial(properties)) {
+    const use = doc.createElement('p'); use.className = 'building-info-use'; use.textContent = commercialUseNote; card.appendChild(use);
+  }
   if (expanded) {
     card.classList.add('is-pinned');
     const details = doc.createElement('details'); details.className = 'building-info-details';
