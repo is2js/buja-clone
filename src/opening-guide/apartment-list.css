@@ -7,6 +7,12 @@ opening-apartment-list {
   color: #e7d8ee;
 }
 opening-apartment-list[compact] { color: #c2dfd8; }
+.point-detail opening-apartment-list {
+  border:1px solid var(--line);
+  border-radius:5px;
+  padding:.7rem;
+  background:var(--panel);
+}
 opening-apartment-list[hidden], opening-apartment-list [hidden] { display: none; }
 opening-apartment-list .apartment-list-status { margin: 0 0 .35rem; color: inherit; font-size: .82rem; line-height: 1.6; }
 opening-apartment-list .apartment-list-source { margin: .35rem 0 0; font-size: .73rem; color: #c9b8ce; }
@@ -15,7 +21,7 @@ opening-apartment-list button { min-height: 40px; text-decoration: underline; te
   display: block;
   margin: 0;
   padding: 0 .65rem;
-  max-block-size: 10rem;
+  max-block-size: 13rem;
   overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior-y: contain;

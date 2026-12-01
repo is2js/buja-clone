@@ -1,5 +1,6 @@
 import {isFieldFacility, validCoordinate} from './clinic-notebook.js';
 import {nearestObservedStation, trafficCoverage, trafficVolume} from './opening-guide/station-ridership.js';
+import {footfallReviewDate} from './footfall-reviews.js';
 import './frontage-observation.js';
 import './facility-footfall.css';
 
@@ -19,30 +20,28 @@ class FacilityFootfall extends HTMLElement {
     if (!this.rail) {
       this.setAttribute('role', 'group');
       this.innerHTML = `
-        <section data-staff><small>심평원 신고 의료인력</small><strong></strong>
-          <details><summary>원장 수와 신고매출 확인 범위</summary>
+        <section class="provider-fact" data-staff><details><summary>
+            <small>심평원 신고 의료인력</small><strong data-staff-value></strong>
+            <span class="provider-unknowns"><span>원장 수 <b>자료 없음</b></span><span>개별 신고매출 <b>자료 없음</b></span></span>
+          </summary><div class="provider-fact-body">
+            <p data-staff-period></p>
             <p>신고 인력은 해당 면허의 일반의·인턴·레지던트·전문의 수를 합한 값입니다. 대표·공동원장 직위, 요일별 근무표는 자료에서 확인되지 않습니다.</p>
             <a href="https://www.data.go.kr/data/15051059/fileData.do" target="_blank" rel="noopener noreferrer">심평원 기관 원자료 ↗</a>
-            <p>개별 기관 세무 신고매출 · 공개 확인 자료 없음. 기관별 과세정보의 제공은 법률상 제한됩니다. 건강보험 청구액·상권 추정매출을 이 기관의 매출로 환산하지 않습니다.</p>
+            <p>개별 기관 세무 신고매출을 확인할 공개 자료가 없습니다. 기관별 과세정보 제공은 법률상 제한됩니다.</p>
             <a href="https://law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1018488795" target="_blank" rel="noopener noreferrer">국세기본법 제81조의13 ↗</a>
-          </details>
-        </section>
-        <frontage-observation></frontage-observation>
-        <section data-area>
-          <small data-area-label>상권 유동인구</small><strong data-area-value></strong>
-          <details hidden><summary>집계 범위와 출처</summary><p></p><ul></ul><div></div></details>
-        </section>
-        <section data-market-sales hidden><small>상권 전체 · 한의원 업종 추정매출</small><strong></strong><p>서울시가 상권 내 한의원 업종 전체에 대해 공표한 추정액입니다. 개별 기관 신고액과 구분하며 점수 산식에서 제외합니다.</p><div></div></section>
-        <section data-gg-market-sales hidden><small>경기 상권 · 한의원 업종 추정매출</small><strong></strong>
-          <details><summary>금액·건수의 의미와 출처</summary><p></p>
-            <a href="https://www.data.go.kr/data/15106677/openapi.do" target="_blank" rel="noopener noreferrer">경기도 업종별 분기 추정매출 ↗</a>
-            <a href="https://sbiz.gmr.or.kr/map/trdArea.do" target="_blank" rel="noopener noreferrer">경기도 공식 상권지도 ↗</a>
-          </details>
-        </section>
-        <section data-rail>
-          <small>주변 역 승하차 참고</small><strong data-rail-value></strong>
-          <details hidden><summary>역 이용량 근거</summary><p></p><div></div></details>
-        </section>`;
+            <section data-market-sales hidden><h4>서울 상권 전체 · 한의원 업종 추정매출</h4><strong></strong><p>서울시가 상권 내 한의원 업종 전체에 대해 공표한 추정액입니다. 개별 기관의 매출은 미확인이며 이 추정액은 후보 점수에서 제외합니다.</p><div></div></section>
+            <section data-gg-market-sales hidden><h4>경기 상권 전체 · 한의원 업종 추정매출</h4><strong></strong><p></p>
+              <a href="https://www.data.go.kr/data/15106677/openapi.do" target="_blank" rel="noopener noreferrer">경기도 업종별 분기 추정매출 ↗</a>
+              <a href="https://sbiz.gmr.or.kr/map/trdArea.do" target="_blank" rel="noopener noreferrer">경기도 공식 상권지도 ↗</a>
+            </section>
+          </div></details></section>
+        <section class="provider-fact" data-area><details><summary>
+          <small data-area-label>유동인구</small><strong data-area-value></strong><span class="provider-period" data-area-period></span>
+        </summary><div class="provider-fact-body"><p></p><ul></ul><div data-sources></div></div></details></section>
+        <section class="provider-fact" data-rail><details><summary>
+          <small>주변 역 승하차 참고</small><strong data-rail-value></strong><span class="provider-period" data-rail-distance></span>
+        </summary><div class="provider-fact-body"><p></p><div data-sources></div></div></details></section>
+        <frontage-observation></frontage-observation>`;
       this.area = this.querySelector('[data-area]');
       this.rail = this.querySelector('[data-rail]');
       this.staff = this.querySelector('[data-staff]');
@@ -71,31 +70,35 @@ class FacilityFootfall extends HTMLElement {
     if (!eligible) return;
     this.setAttribute('aria-label', row.name + '의 의료인력·유동인구·현장 기록');
     this.staff.querySelector('details').open = false;
-    this.staff.querySelector('strong').textContent = '자료 확인 중';
+    this.staff.querySelector('[data-staff-value]').textContent = '자료 확인 중';
+    this.staff.querySelector('[data-staff-period]').textContent = '';
     this.showStaff(row, key);
     for (const section of [this.area, this.rail]) {
       const details = section.querySelector('details');
       details.open = false;
-      details.hidden = true;
       section.querySelector('strong').textContent = '자료 확인 중';
+      section.querySelector('.provider-period').textContent = '';
+      details.querySelector('p').textContent = '';
+      details.querySelector('[data-sources]').replaceChildren();
     }
-    this.area.querySelector('small').textContent = '상권 유동인구';
+    this.area.querySelector('small').textContent = '유동인구';
+    this.area.querySelector('ul').replaceChildren();
     this.querySelector('[data-market-sales]').hidden = true;
     this.querySelector('[data-gg-market-sales]').hidden = true;
-    this.querySelector('[data-gg-market-sales] details').open = false;
     this.showArea(row, key);
     this.showRail(row.coordinate, key);
   }
 
   async showStaff(row, key) {
-    const value=this.staff.querySelector('strong');
+    const value=this.staff.querySelector('[data-staff-value]');
     try {
       const {providerStaffing} = await import('./clinic-staffing.js');
       if (key !== this.key) return;
       const report=providerStaffing(row);
       value.textContent = report
-        ? report.rows.map(r=>r.label+' '+(r.count==null?'미확인':number.format(r.count)+'명')).join(' · ')+' · '+report.asOf
+        ? report.rows.map(r=>r.label+' '+(r.count==null?'미확인':number.format(r.count)+'명')).join(' · ')
         : '이 기관의 신고 인력 자료 미확인';
+      if(report)this.staff.querySelector('[data-staff-period]').textContent='심평원 기관 자료 기준 '+report.asOf;
     } catch {
       if (this.key===key) value.textContent='의료인력 자료를 불러오지 못했습니다.';
     }
@@ -109,13 +112,14 @@ class FacilityFootfall extends HTMLElement {
       const station = nearestObservedStation(coordinate, data);
       if (!station) {
         value.textContent = '직선 1km 안에 승하차 자료가 있는 역 없음';
+        this.rail.querySelector('p').textContent = '후보지 자료에 수록된 역의 대표 좌표와 이 기관의 좌표를 비교했습니다. 집계 기간 '+data.period+'.';
         return;
       }
-      value.textContent = station.name + ' · 직선 ' + number.format(Math.round(station.meters)) + 'm · ' + trafficVolume(station);
+      value.textContent = station.name + ' · ' + trafficVolume(station);
+      this.rail.querySelector('[data-rail-distance]').textContent='기관에서 직선 '+number.format(Math.round(station.meters))+'m';
       const details = this.rail.querySelector('details');
       details.querySelector('p').textContent = trafficCoverage(station) + '. 기관에서 직선 1km 안에 있는 집계 역 중 가장 가까운 역의 이용 건수입니다.';
-      details.querySelector('div').replaceChildren(...station.sources.map(s => sourceLink(s.url, s.label)));
-      details.hidden = false;
+      details.querySelector('[data-sources]').replaceChildren(...station.sources.map(s => sourceLink(s.url, s.label)));
     } catch {
       if (this.key === key) value.textContent = '역 승하차 자료를 불러오지 못했습니다.';
     }
@@ -157,16 +161,18 @@ class FacilityFootfall extends HTMLElement {
       if (!area) {
         value.textContent = tradeFailed ? '상권 자료를 불러오지 못했고, 연결된 지역 통계가 없습니다.'
           : '이 위치에 연결된 상권·지역 유동 자료 없음';
+        this.area.querySelector('p').textContent = '기관 좌표에 연결되는 공개 상권·행정구역 통계가 있어야 집계값을 표시할 수 있습니다.';
         return;
       }
       const scope = trade ? '상권 전체' : area.scopeLabel;
       const repeated = area.granularity === 'repeated-district';
       const volume = Number.isFinite(area.total) ? number.format(area.total) + area.unit : '시간대별 추정치';
-      this.area.querySelector('small').textContent = '유동인구 · ' + (repeated ? '지역 자료' : scope) + ' · ' + area.period;
-      value.textContent = repeated ? (area.adminName || '해당 동') + ' 개별 유동인구 미확인'
+      this.area.querySelector('small').textContent = '유동인구 · ' + (repeated ? '지역 자료' : scope);
+      const checked=footfallReviewDate(area.sourceUrl,area.period);
+      this.area.querySelector('[data-area-period]').textContent='집계 '+area.period+' · '+(checked?'자료 확인 '+checked:'자료 확인일 미기록');
+      value.textContent = repeated ? (area.adminName?.split(' ').at(-1) || '해당 동') + ' 개별 유동인구 미확인'
         : [area.areaName, area.areaType, volume].filter(Boolean).join(' · ');
       const details = this.area.querySelector('details');
-      details.querySelector('summary').textContent = repeated ? '시군구 내 공통값과 출처' : '집계 범위와 출처';
       details.querySelector('p').textContent = [repeated ? area.areaName + ' · ' + scope + ' · ' + volume + '.' : area.period + ' · ' + scope + '.',
         tradeFailed ? '상권 자료를 불러오지 못해 지역 통계를 표시합니다.' : '',
         trade ? '분기별로 공표한 상권 전체 추정치입니다. 이 자료로 일평균 보행자 수나 이 의료기관 방문자 수를 알 수 없습니다.'
@@ -182,8 +188,7 @@ class FacilityFootfall extends HTMLElement {
       if (!trade && area.sourceUrl === 'https://www.data.go.kr/data/15151641/fileData.do') {
         links.push(sourceLink('https://sbiz.gmr.or.kr/map/trdArea.do', '경기 상권지도에서 길단위 보기'));
       }
-      details.querySelector('div').replaceChildren(...links);
-      details.hidden = false;
+      details.querySelector('[data-sources]').replaceChildren(...links);
     } catch {
       if (this.key === key) value.textContent = '주변 유동인구 자료를 불러오지 못했습니다.';
     }

@@ -40,7 +40,7 @@ if(globalThis.customElements)customElements.define('clinic-distribution',class e
     this.svg=this.querySelector('.distribution-map');
     this.tooltip=this.querySelector('.distribution-tooltip');
     this.picker=this.querySelector('[data-plot-picker]');
-    this.nav=createMapNavigation(zoomDistribution);
+    this.nav=createMapNavigation(zoomDistribution,{rightDrag:true});
     this.nav.mapView={...fullView};
     this.nav.renderMap=()=>{this.hidePreview();this.paintView();};
     const svg=this.svg;
@@ -48,6 +48,10 @@ if(globalThis.customElements)customElements.define('clinic-distribution',class e
     svg.addEventListener('pointermove',e=>this.nav.onMapPointerMove(e));
     svg.addEventListener('pointerup',e=>this.nav.onMapPointerUp(e));
     svg.addEventListener('pointercancel',e=>this.nav.onMapPointerCancel(e));
+    svg.addEventListener('lostpointercapture',e=>{
+      if(e.target===svg)this.nav.onMapPointerCancel(e);
+    });
+    svg.addEventListener('contextmenu',e=>{if(e.button===2)e.preventDefault();});
     svg.addEventListener('wheel',e=>this.nav.onMapWheel(e),{passive:false});
     svg.addEventListener('keydown',e=>{
       const group=this.groupFrom(e.target);
@@ -64,7 +68,7 @@ if(globalThis.customElements)customElements.define('clinic-distribution',class e
       }else if(e.key==='Escape'){this.hidePreview();this.closePicker(true);}
     });
     svg.addEventListener('click',e=>{
-      if(this.nav.mapDidDrag && e.detail>0)return;
+      if(e.button!==0 || (this.nav.mapDidDrag && e.detail>0))return;
       const group=this.groupFrom(e.target);
       if(group)this.activate(group,false);
       else {this.hidePreview();this.closePicker(false);}

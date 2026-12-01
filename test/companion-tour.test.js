@@ -5,9 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {providerPedestrianContext} from '../src/clinic-trade-footfall.js';
 import sales from '../src/clinic-market-sales-data.json' with {type:'json'};
 
-test('the guide presents housing, the companion tour, traffic, the rationale and broker contacts in field visit order',async()=>{
+test('the guide opens the map before the walk and keeps candidate reading in field visit order',async()=>{
   const html=await readFile(new URL('../opening-guide/index.html',import.meta.url),'utf8');
-  const sections=['id="market-context"','id="companion-tour"','<div class="station-traffic-lines">','<h3>이곳을 검토하는 이유</h3>','id="site-premises"'];
+  const sections=['id="market-context"','id="candidate-rationale"','id="companion-tour"','id="station-traffic"','id="site-premises"','id="survey-map"','id="visit-walk"','id="room-notebook"'];
   let previous=-1;
   for(const section of sections){
     const position=html.indexOf(section);

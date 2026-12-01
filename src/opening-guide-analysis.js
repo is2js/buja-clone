@@ -191,14 +191,28 @@ export const fieldPlaybook = [
 ];
 
 export const fieldSources = [
-  {label:'성남시 성남역 GTX-A·경강선 환승 안내',url:'https://snvision.seongnam.go.kr/18836'},
-  {label:'신분당선 운영사 역별 이용 안내',url:'https://www.shinbundang.co.kr/dxline/dxline6.jsp'},
-  {label:'신세계 사우스시티 교통·죽전역 연결 안내',url:'https://addir.shinsegae.com/store/main.do?storeCd=SC00007'},
-  {label:'한국교통연구원 신분당선 광교–정자 사업 구간',url:'https://cppr.koti.re.kr/site/railwyDetail?railwyId=RID241201000003'},
-  {label:'한국교통연구원 신분당선 정자–강남 사업 구간',url:'https://cppr.koti.re.kr/site/railwyDetail?railwyId=RID241201000002'},
-  {label:'한국교통연구원 역별 월 승하차 확인',url:'https://cppr.koti.re.kr/site/stats'},
-  {label:'경기도 2025년 판교테크노밸리 실태조사',url:'https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=S017&number=68843'},
-  {label:'소상공인365 상권분석 이용 안내',url:'https://www.data.go.kr/data/15143517/fileData.do'},
-  {label:'국토교통 통계누리 상업용부동산 임대동향조사',url:'https://stat.molit.go.kr/portal/cate/statMetaView.do?hRsId=497'},
-  {label:'국가법령정보센터 의료법 시행규칙 제25조',url:'https://law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1032323837'},
+  {label:'성남시 성남역 GTX-A·경강선 환승 안내',url:'https://snvision.seongnam.go.kr/18836',dateLabel:'기사 게시일',asOf:'2024-03-29'},
+  {label:'신분당선 운영사 역별 이용 안내',url:'https://www.shinbundang.co.kr/dxline/dxline6.jsp',dateLabel:'역사 안내 확인일',asOf:'2026-12-01'},
+  {label:'신세계 사우스시티 교통·죽전역 연결 안내',url:'https://www.shinsegae.com/store/main.do?storeCd=SC00007',dateLabel:'교통 안내 확인일',asOf:'2026-12-01'},
+  {label:'한국교통연구원 신분당선 광교–정자 사업 구간',url:'https://cppr.koti.re.kr/site/railwyDetail?railwyId=RID241201000003',dateLabel:'노선 안내 확인일',asOf:'2026-12-01'},
+  {label:'한국교통연구원 신분당선 정자–강남 사업 구간',url:'https://cppr.koti.re.kr/site/railwyDetail?railwyId=RID241201000002',dateLabel:'노선 안내 확인일',asOf:'2026-12-01'},
+  {label:'한국교통연구원 역별 월 승하차 확인',url:'https://cppr.koti.re.kr/site/stats',dateLabel:'통계 조회 화면 확인일',asOf:'2026-12-01'},
+  {label:'경기도 2025년 판교테크노밸리 실태조사',url:'https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=S017&number=68843',dateLabel:'조사 결과 발표일',asOf:'2025-12-25'},
+  {label:'소상공인365 상권분석 이용 안내',url:'https://www.data.go.kr/data/15143517/fileData.do',dateLabel:'포털 안내 수정일',asOf:'2025-05-22'},
+  {label:'국토교통 통계누리 상업용부동산 임대동향조사',url:'https://stat.molit.go.kr/portal/cate/statMetaView.do?hRsId=497',dateLabel:'통계 설명 확인일',asOf:'2026-12-01'},
+  {label:'국가법령정보센터 의료법 시행규칙 제25조',url:'https://law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1032323837',dateLabel:'열람한 시행규칙 시행일',asOf:'2026-06-12'},
 ];
+
+const dateLabels = {
+  metro:'노선 확인일',
+  'gtx-transfer':'보도자료 게시일',
+  boundary:'경계 배포일',
+  'https://data.seoul.go.kr/dataList/OA-15818/S/1/datasetView.do':'단지 자료 수집일',
+};
+
+export function sourceCaption(source) {
+  const dateLabel = source.dateLabel || dateLabels[source.id || source.url] || '자료 기준일';
+  let date = source.asOf ? dateLabel+' '+source.asOf : '자료 기준일 미확인';
+  if (source.period) date = '승하차 집계기간 '+source.period.replace('~',' ~ ');
+  return [date,source.pointCollectedAt && '위치 확인일 '+source.pointCollectedAt,source.license].filter(Boolean).join(' · ');
+}

@@ -1,5 +1,12 @@
+clinic-distribution .plot-footer {
+  display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;
+  margin-top:auto;padding:4px 6px;border-top:1px solid var(--line);
+}
+clinic-distribution .map-foot {
+  display:flex;flex-wrap:wrap;justify-content:flex-start;gap:2px 5px;padding:0;border:0;text-align:left;
+}
 clinic-distribution .plot-tools {
-  display:flex;align-items:center;justify-content:center;gap:3px;margin:5px auto 1px;
+  display:flex;align-items:center;justify-content:flex-end;gap:3px;margin-left:auto;
   color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;
 }
 .plot-tools button,.plot-picker button {min-height:36px;color:var(--ink)}

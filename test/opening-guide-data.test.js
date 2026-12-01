@@ -3,10 +3,23 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {getApartmentCatchment} from '../src/apartment-catchment.js';
 import {diagramStops, routes} from '../src/opening-guide/route-diagram.js';
+import {fieldSources, sourceCaption} from '../src/opening-guide-analysis.js';
 
 const read = async path => JSON.parse(await readFile(new URL(path, import.meta.url)));
 const guide = await read('../src/opening-guide-data.json');
 const all = [...guide.sites, ...guide.comparisonSites];
+
+test('출처마다 집계기간, 기준일, 참고자료의 날짜 종류를 표시한다', async () => {
+  const traffic = await read('../src/opening-guide/station-traffic.json');
+  const catchments = await read('../src/opening-guide/candidate-catchments.json');
+  const rows = [...guide.sources,...catchments.sources,...fieldSources];
+  for (const source of rows) assert.match(sourceCaption(source), /\d{4}-\d{2}-\d{2}/, source.label);
+  for (const source of fieldSources) assert.ok(source.dateLabel, source.label);
+  assert.equal(sourceCaption({period:traffic.period}), '승하차 집계기간 '+traffic.period.replace('~',' ~ '));
+  const located = catchments.sources.find(source=>source.pointCollectedAt);
+  assert.ok(sourceCaption(located).includes('위치 확인일 '+located.pointCollectedAt));
+  assert.equal(sourceCaption({license:'출처표시'}),'자료 기준일 미확인 · 출처표시');
+});
 
 test('the top diagram includes every candidate once and connects only its rail corridors', () => {
   const stops=diagramStops(all);

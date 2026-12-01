@@ -94,8 +94,10 @@ class OpeningLinkedMap extends HTMLElement {
         <button type="button" data-catchment-retry hidden>다시 불러오기</button>
         <details data-catchment-list hidden><summary>반경 내 단지 보기</summary><ul class="guide-apartment-rows" tabindex="0" aria-label="선택한 기관 주변 아파트, 가까운 순"></ul></details>
       </section>
-      <facility-footfall hidden></facility-footfall>
-      <field-walk data-provider hidden></field-walk>
+      <div class="provider-facts">
+        <facility-footfall hidden></facility-footfall>
+        <field-walk data-provider hidden></field-walk>
+      </div>
       <p class="olmap-survey-key"><span data-shop-legend><i class="shop-sign">▤</i> 100m 격자 업소 묶음 · <i class="outline-sign"></i> 확대 시 OSM 상업·판매 건물</span>
         <span><i class="use-first-key">1</i> 건물 주용도 제1종</span><span><i class="use-mixed-key">복</i> 기타용도에 제1종 포함</span>
         <span><i class="room-unverified">?</i> 호실 용도 미확인</span><span><i class="room-ledger">✓</i> 대장 열람 기록</span><span data-room-first-key hidden><i class="room-verifiedFirst">1</i> 내가 대장으로 확인한 제1종 호실</span><span><i class="room-review">!</i> 변경·추가 확인</span></p>

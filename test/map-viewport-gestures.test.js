@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMapController,fitMapBounds,resizeMapView,zoomMapView,viewRatio,mapProjection,apartmentsMarkup} from '../src/map.js';
+import {createMapController,createMapNavigation,fitMapBounds,resizeMapView,zoomMapView,viewRatio,mapProjection,apartmentsMarkup} from '../src/map.js';
 import {createWalkController} from '../src/walk-ui.js';
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} differs from ${b}`);
@@ -71,6 +71,23 @@ test('pointer cancellation clears stale gestures and suppresses a synthetic clic
   c.onMapPointerCancel(pointer(1,100,100));
   assert.deepEqual(c.mapPointers,{});assert.equal(c.mapDrag,null);assert.equal(c.mapDidDrag,true);
   c.onMapPointerDown(pointer(2,10,10));assert.equal(c.mapDidDrag,false);
+});
+
+test('secondary mouse drags opt in without changing primary clicks on the next gesture',()=>{
+  const right={...pointer(3,100,100),pointerType:'mouse',button:2};
+  const normal=controller();
+  normal.onMapPointerDown(right);
+  assert.equal(normal.mapDrag,null);
+  const plot=createMapNavigation(zoomMapView,{rightDrag:true});
+  plot.mapView={...initial};plot.renderMap=()=>{};
+  plot.onMapPointerDown(right);
+  plot.onMapPointerMove({...right,clientX:130});
+  assert.equal(plot.mapView.x,initial.x-30);
+  plot.onMapPointerUp(right);
+  assert.equal(plot.mapDrag,null);
+  assert.equal(plot.mapDidDrag,true);
+  plot.onMapPointerDown(pointer(3,100,100));
+  assert.equal(plot.mapDidDrag,false);
 });
 
 test('apartment culling and walking picking use the same dynamic viewport height',()=>{

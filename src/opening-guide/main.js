@@ -6,7 +6,7 @@ import trafficData from './station-traffic.json';
 import staffingData from './staffing-rings.json';
 import {stationTrafficFor, trafficVolume, trafficCoverage} from './station-ridership.js';
 import {housingText, housingCoverage} from './candidate-housing.js';
-import {siteAdvice, fieldPlaybook, fieldSources} from '../opening-guide-analysis.js';
+import {siteAdvice, fieldPlaybook, fieldSources, sourceCaption} from '../opening-guide-analysis.js';
 import '../opening-guide-rent.js';
 import {rankOpeningSites, rankingMethod, reportedRevenue, painFieldChecks, rankLabel, scoreLabel, partLabel} from './ranking.js';
 import {decisionPanel} from './decision-panel.js';
@@ -84,19 +84,30 @@ Alpine.data('openingGuide',()=>{
   const initialBasis=params.get('basis')==='station'?'station':'integrated';
   const initialRanking = rankTable(initialPractice,initialRadius,initialBasis);
   const initialSite = byId.get(params.get('site')) || byId.get(initialRanking[0].siteId);
-  const sourceRows = [...guideData.sources, ...catchments.sources, ...trafficData.sources, ...fieldSources];
+  const trafficSources = trafficData.sources.map(source=>({...source,period:trafficData.period}));
+  const sourceRows = [...guideData.sources, ...catchments.sources, ...trafficSources, ...fieldSources];
   const openingCutoff = new Date(sourceDates.hira+'T00:00:00Z');
   openingCutoff.setUTCFullYear(openingCutoff.getUTCFullYear()-2);
   const openingStart = openingCutoff.toISOString().slice(0,10);
   return {
     sites:candidates, allSites:candidates, routeStops:stops, railRoutes:routes,
-    playbook:fieldPlaybook, dates:sourceDates, rankingMethod, reportedRevenue, painFieldChecks, categoryLabels:pointNames,
+    playbook:fieldPlaybook, dates:sourceDates, sourceCaption, rankingMethod, reportedRevenue, painFieldChecks, categoryLabels:pointNames,
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
     city:'', siteId:initialSite.id, practice:initialPractice, basis:initialBasis, scoreId:initialSite.id, rankExpanded:false, rankingOpen:false,
     radius:initialRadius, pointIndex:-1, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
     init(){this.updateSection(); this.$nextTick(()=>this.draw());},
+    reopenSectionLink(event){
+      const href=event.target.closest?.('a[href^="#"]')?.getAttribute('href');
+      if(!event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && href===location.hash)this.updateSection();
+    },
     updateSection(){
       const target=location.hash.slice(1);
+      const destination=document.getElementById(target);
+      const disclosure=destination?.closest('details.guide-disclosure');
+      if(disclosure){
+        disclosure.open=true;
+        this.$nextTick(()=>destination.scrollIntoView({block:'start'}));
+      }
       const scoreTarget=target==='rank-scorecard' || target==='score-practice';
       this.section=scoreTarget ? 'ranking' : target;
       if(this.section==='ranking'){

@@ -31,4 +31,26 @@
 .companion-tour blockquote{border-left:3px solid var(--mint);margin:0 0 12px;padding:4px 12px;color:var(--ink);font-size:15px;line-height:1.75}
 .companion-tour summary{cursor:pointer;color:var(--mint);font-weight:650}
 .companion-tour ol{padding-inline-start:22px}.companion-tour li{margin-block:8px}
+
+.guide-disclosure > summary {
+  display:flex;align-items:center;gap:.45rem .85rem;min-height:44px;
+  cursor:pointer;list-style:none;color:var(--ink);
+}
+.guide-disclosure > summary::-webkit-details-marker{display:none}
+.guide-disclosure > summary::after {
+  content:"";flex:0 0 .55rem;width:.55rem;height:.55rem;margin:0 .3rem .22rem auto;
+  border:solid var(--mint);border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+.guide-disclosure[open] > summary::after{transform:rotate(225deg);margin-bottom:-.22rem}
+.guide-disclosure > summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.guide-disclosure > summary:hover h3,.guide-disclosure > summary:hover h2{color:var(--mint)}
+.guide-disclosure > summary h3{margin:0;font-size:clamp(1rem,2vw,1.2rem);letter-spacing:-.035em}
+.guide-disclosure > summary small{margin-left:auto;color:var(--muted);font-size:.75rem;font-weight:500;text-align:right}
+.guide-disclosure > summary:has(small)::after{margin-left:0}
+.guide-disclosure > summary .section-kicker{display:block;margin-bottom:.15rem}
+.guide-disclosure[open] > summary{margin-bottom:.65rem}
+.reader-body .guide-disclosure.reader-section{margin-top:0;padding-block:.3rem;border-top:1px solid var(--line)}
+.reader-body .guide-disclosure.reader-section[open]{padding-bottom:1.1rem}
+.reader-body #market-context{margin-bottom:1rem}
+.field-map-panel .visit-walk{padding-block:.45rem}
 .visit-queue .tour-start{color:var(--mint)}

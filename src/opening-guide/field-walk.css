@@ -9,4 +9,8 @@ field-walk[hidden],[data-field-note][hidden]{display:none}
 .field-walk-card button{color:var(--mint);background:transparent;border:1px solid var(--line-light);padding:4px 8px}
 .field-walk-card a{text-decoration:underline;text-underline-offset:2px}
 .field-walk-card details{margin-top:5px}
+.provider-fact .field-walk-controls { display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px; margin:6px 0 }
+.provider-fact .field-walk-controls button { color:var(--fact-accent);border:1px solid var(--line-light);border-radius:4px;background:transparent;padding:5px 8px }
+.provider-fact.walk-status { display:grid;gap:4px;padding:10px 12px }
+.provider-fact.walk-status strong { color:var(--fact-accent) }
 .field-walk-line{fill:none;stroke:#11776d;stroke-width:4;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1px white)}

@@ -517,14 +517,19 @@ export function createMapController() {
 }
 
 // Share drag, touch pinch and cursor-anchored zoom with the field guide.
-export function createMapNavigation(zoomView = zoomMapView) {
+export function createMapNavigation(zoomView = zoomMapView, {rightDrag=false} = {}) {
   return {
     mapDrag: null, mapPointers: {}, mapDidDrag: false,
     onMapPointerDown(event) {
-      if (!this.mapView || (event.button !== undefined && event.button !== 0)) return;
+      const secondary = rightDrag && event.pointerType === 'mouse' && event.button === 2;
+      if (!this.mapView || (event.button !== undefined && event.button !== 0 && !secondary)) return;
       if (!Object.keys(this.mapPointers).length) this.mapDidDrag = false;
       this.mapPointers[event.pointerId ?? 0] = {x:event.clientX,y:event.clientY};
       this.beginMapGesture(event.currentTarget);
+      if (secondary) {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        event.preventDefault();
+      }
       if (Object.keys(this.mapPointers).length > 1) {
         this.mapDidDrag = true;
         for (const id of Object.keys(this.mapPointers)) event.currentTarget.setPointerCapture?.(Number(id));
