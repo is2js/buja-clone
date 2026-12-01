@@ -1,0 +1,269 @@
+import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoomMapView} from '../map.js';
+import {clinicSvg} from '../clinic-map.js';
+import {metroSvg, metroStationName} from '../clinic-metro-map.js';
+import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
+import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from './linked-map-view.js';
+import '../clinic-map.css';
+import './linked-map.css';
+
+const svgNS = 'http://www.w3.org/2000/svg';
+function svgElement(tag, attributes) {
+  const el = document.createElementNS(svgNS, tag);
+  for (const [k,v] of Object.entries(attributes)) el.setAttribute(k, v);
+  return el;
+}
+let metroRequest;
+function loadMetro() {
+  if (!metroRequest) {
+    metroRequest = fetch(new URL('../data/clinic-metro.json',document.baseURI))
+      .then(response => {if (!response.ok) throw Error(String(response.status)); return response.json();})
+      .catch(error => {metroRequest = null; throw error;});
+  }
+  return metroRequest;
+}
+
+class OpeningLinkedMap extends HTMLElement {
+  constructor() {
+    super();
+    this.nav = createMapNavigation();
+    this.nav.renderMap = () => this.moving();
+    this.rows = [];
+    this.selectedIndex = -1;
+    this.active = false;
+    this.tileFailures = new Set();
+  }
+
+  connectedCallback() {
+    this.innerHTML = `
+      <div class="olmap-bar"><p data-caption></p><div class="olmap-tools">
+        <button type="button" data-zoom=".68" aria-label="지도 확대">＋</button>
+        <button type="button" data-zoom="1.47" aria-label="지도 축소">−</button>
+        <button type="button" data-fit>반경 맞춤</button>
+      </div></div>
+      <div class="olmap-frame">
+        <svg class="olmap-surface" role="group" aria-label="후보지 주변 의료기관과 철도 지도" tabindex="0">
+          <g data-tiles aria-hidden="true"></g><g data-ring aria-hidden="true"></g>
+          <g data-transit></g><g data-anchor aria-hidden="true"></g>
+          <g data-facilities></g><g data-highlight aria-hidden="true"></g>
+        </svg>
+        <a class="olmap-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>
+      </div>
+      <p class="olmap-notice" data-notice role="status"></p>
+      <div class="olmap-detail" aria-live="polite"><strong data-detail></strong><div data-choices></div></div>
+      <p class="olmap-source">◆ 기준점 · 점선은 직선 반경 · 철도선은 역 사이 개략도 <a href="#sources">자료 출처</a></p>`;
+    this.surface = this.querySelector('svg');
+    this.tileLayer = this.querySelector('[data-tiles]');
+    this.abort = new AbortController();
+    const listen = (target,event,fn,options={}) => target.addEventListener(event,fn,{...options,signal:this.abort.signal});
+    for (const [event,method] of [
+      ['pointerdown','onMapPointerDown'],['pointermove','onMapPointerMove'],
+      ['pointerup','onMapPointerUp'],['pointercancel','onMapPointerCancel'],
+    ]) listen(this.surface,event,e => this.nav[method](e));
+    listen(this.surface,'wheel',e => {
+      // Leave normal page scrolling available while browsing a long guide.
+      if (e.ctrlKey || e.metaKey) this.nav.onMapWheel(e);
+    },{passive:false});
+    listen(this,'click',e => this.activate(e.target, e.detail !== 0));
+    listen(this.surface,'keydown',e => {
+      const hit = e.target.closest('[data-clinic-group],[data-clinic-metro]');
+      if (hit && (e.key==='Enter' || e.key===' ')) {e.preventDefault(); this.activate(hit,false);return;}
+      if (e.target!==this.surface || !this.nav.mapView) return;
+      const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+      if (directions[e.key]) {
+        const [dx,dy]=directions[e.key],v=this.nav.mapView;
+        e.preventDefault(); this.nav.mapView={...v,x:v.x+v.w*.2*dx,y:v.y+v.w*v.ratio*.2*dy}; this.draw();
+      }
+    });
+    listen(this.tileLayer,'error',e => {
+      if (e.target.localName!=='image' || !this.tileLayer.contains(e.target)) return;
+      this.tileFailures.add(e.target.getAttribute('href'));this.updateNotice();
+    },{capture:true});
+    this.resizeObserver = new ResizeObserver(() => {
+      if (!this.active || !this.nav.mapView) return;
+      const dims=this.dimensions(),current=this.nav.mapView;
+      if(!dims.width || !dims.height || (dims.width===current.pixelWidth && Math.abs(dims.height/dims.width-current.ratio)<.001))return;
+      this.nav.mapView=resizeMapView(current,dims);this.draw();
+    });
+    this.resizeObserver.observe(this.surface);
+    if ('IntersectionObserver' in window) {
+      this.visibility = new IntersectionObserver(entries => {
+        this.active=entries.some(entry=>entry.isIntersecting);
+        if (this.active) this.showMap();
+      });
+      this.visibility.observe(this);
+    } else {
+      this.active=true;this.showMap();
+    }
+  }
+
+  disconnectedCallback() {
+    this.abort?.abort();
+    this.visibility?.disconnect();
+    this.resizeObserver?.disconnect();
+    clearTimeout(this.drawTimer);
+    this.nav.onMapPointerCancel();
+    this.nav.mapView=null;
+    this.active=false;
+    this.tileSignature='';
+  }
+
+  setSelection(site, rows, radius, pointIndex) {
+    const changed = this.site?.id!==site?.id || this.radius!==radius;
+    const previous = this.rows[this.selectedIndex];
+    this.rows = Array.from(rows || []);
+    this.site=site;
+    this.radius=radius;
+    this.selectedIndex=Number.isInteger(pointIndex) ? pointIndex : -1;
+    if (changed) {
+      this.circle=openingMapRadius(site?.coordinate, radius);
+      this.nav.mapView=null;
+      this.nav.onMapPointerCancel();
+    } else if (this.rows[this.selectedIndex]!==previous) {
+      this.nav.mapView=revealOpeningPlace(this.nav.mapView,this.rows[this.selectedIndex]?.coordinate);
+    }
+    this.groupIndexes=[];
+    this.stationLabel='';
+    if (this.active && this.surface) this.showMap();
+  }
+
+  dimensions() {
+    const box=this.surface.getBoundingClientRect();
+    return {width:box.width,height:box.height};
+  }
+
+  showMap() {
+    const dims=this.dimensions(), view=this.nav.mapView;
+    if (!view) this.nav.mapView=fitOpeningMap(this.circle,dims);
+    else if (dims.width>0 && dims.height>0 && (view.pixelWidth!==dims.width || Math.abs(view.ratio-dims.height/dims.width)>.001)) this.nav.mapView=resizeMapView(view,dims);
+    this.draw();
+    if (!this.transit && !this.loadingTransit && !this.transitFailed) {
+      this.loadingTransit=true;
+      loadMetro().then(data=>{this.transit=data;}).catch(()=>{this.transitFailed=true;})
+        .finally(()=>{this.loadingTransit=false;if(this.isConnected && this.active)this.draw();});
+    }
+  }
+
+  moving() {
+    const v=this.nav.mapView;
+    if (!v || !this.active) return;
+    this.surface.setAttribute('viewBox',[v.x,v.y,v.w,v.w*v.ratio].join(' '));
+    clearTimeout(this.drawTimer);
+    this.drawTimer=setTimeout(()=>this.draw(),100);
+  }
+
+  updateTiles(view) {
+    const tiles=visibleMapTiles(view);
+    const signature=tiles.map(tile=>tile.href).join('|');
+    if(signature===this.tileSignature) return;
+    this.tileSignature=signature;
+    const existing=new Map([...this.tileLayer.children].map(tile=>[tile.getAttribute('href'),tile]));
+    for (const tile of tiles) {
+      if (existing.has(tile.href)) {existing.delete(tile.href);continue;}
+      const {href,x,y,width,height}=tile;
+      this.tileLayer.append(svgElement('image',{href,x,y,width,height,preserveAspectRatio:'none'}));
+    }
+    for(const [key,tile] of existing) {tile.remove();this.tileFailures.delete(key);}
+  }
+
+  draw() {
+    if (!this.active || !this.isConnected) return;
+    const v=this.nav.mapView;
+    if (!v) {
+      this.querySelector('[data-caption]').textContent=this.site?.name || '';
+      for (const layer of this.surface.children) layer.replaceChildren();
+      this.tileSignature='';
+      this.tileFailures.clear();
+      this.updateNotice();this.updateDetails();
+      return;
+    }
+    this.querySelector('[data-caption]').textContent=`${this.site.name} · 반경 ${this.radius===1000?'1km':this.radius+'m'} · 기관 ${this.rows.length}곳`;
+    this.surface.setAttribute('viewBox',[v.x,v.y,v.w,v.w*v.ratio].join(' '));
+    this.updateTiles(v);
+    const ring = svgElement('polygon',{class:'clinic-radius',points:this.circle.points.map(p=>p.join(',')).join(' ')});
+    this.querySelector('[data-ring]').replaceChildren(ring);
+    const transit=metroSvg(this.transit,v,mapProjection);
+    this.querySelector('[data-transit]').innerHTML=transit.routes+transit.stops;
+    const facilities=clinicSvg({active:true,points:this.rows},v,mapProjection);
+    this.groups=facilities.groups;
+    this.querySelector('[data-facilities]').innerHTML=facilities.markup;
+    const unit=v.w/v.pixelWidth;
+    const transform = point=>'translate('+mapProjection.toXY(...point).join(' ')+') scale('+unit+')';
+    this.querySelector('[data-anchor]').replaceChildren(svgElement('path',{
+      class:'olmap-anchor',d:'M0 -8 8 0 0 8 -8 0Z',transform:transform(this.site.coordinate),
+    }));
+    const point=this.rows[this.selectedIndex];
+    const highlight=this.querySelector('[data-highlight]');
+    highlight.replaceChildren();
+    if(validCoordinate(point?.coordinate)) {
+      highlight.append(svgElement('circle',{class:'olmap-selected',cx:0,cy:0,r:16,transform:transform(point.coordinate)}));
+    }
+    this.updateNotice();this.updateDetails();
+  }
+
+  updateNotice() {
+    let notice='';
+    if(!this.nav.mapView)notice='이 후보지의 지도 좌표를 확인할 수 없습니다.';
+    else {
+      const messages=[];
+      if(!this.tileSignature)messages.push('지도를 확대하면 도로 배경을 표시합니다.');
+      if(this.tileFailures.size)messages.push('일부 배경지도를 불러오지 못했습니다. 기준점과 기관은 등록 좌표에 표시합니다.');
+      if(this.transitFailed)messages.push('철도 레이어를 불러오지 못했습니다.');
+      if(!this.rows.length)messages.push('선택한 조건에 해당하는 기관 좌표가 없습니다.');
+      notice=messages.join(' ');
+    }
+    this.querySelector('[data-notice]').textContent=notice;
+  }
+
+  updateDetails() {
+    const selected=this.rows[this.selectedIndex];
+    const slot=this.querySelector('[data-choices]');
+    slot.replaceChildren();
+    let info=this.stationLabel || '';
+    if (this.groupIndexes?.length) {
+      info=`가까이 표시된 기관 ${this.groupIndexes.length}곳`;
+      for (const index of this.groupIndexes) {
+        const row=this.rows[index],button=document.createElement('button');
+        button.type='button';button.dataset.place=String(index);button.textContent=row.name;slot.append(button);
+      }
+    } else if (!info && selected) {
+      const label=selected.typeLabel || FACILITY_LABELS[selected.kind];
+      info=[selected.name,label,selected.openedOn?'개설 '+selected.openedOn:'개설일 미제공'].filter(Boolean).join(' · ');
+    }
+    this.querySelector('[data-detail]').textContent=info;
+  }
+
+  activate(target, mouseClick) {
+    const hit=target.closest('button,[data-clinic-group],[data-clinic-metro]');
+    if (!hit || !this.contains(hit) || !this.nav.mapView) return;
+    if (hit.hasAttribute('data-zoom')) {
+      this.nav.mapView=zoomMapView(this.nav.mapView,Number(hit.dataset.zoom));this.draw();return;
+    }
+    if (hit.hasAttribute('data-fit')) {
+      this.nav.mapView=fitOpeningMap(this.circle,this.dimensions());this.draw();return;
+    }
+    if(mouseClick && this.surface.contains(hit) && this.nav.mapDidDrag)return;
+    if (hit.hasAttribute('data-clinic-metro')) {
+      const station=this.transit?.stations.find(s=>s.id===hit.dataset.clinicMetro);
+      if(station) {
+        const name=metroStationName(station);
+        const lines=new Set(station.lines.map(line=>line.name));
+        if(this.site?.name===name)for(const line of this.site.lines || [])lines.add(line);
+        this.groupIndexes=[];this.stationLabel=[name,...lines].join(' · ');this.updateDetails();
+      }
+      return;
+    }
+    let index=Number(hit.dataset.place);
+    if(hit.hasAttribute('data-clinic-group')) {
+      const group=this.groups[Number(hit.dataset.clinicGroup)];
+      if(!group)return;
+      const indexes=group.rows.map(row=>this.rows.indexOf(row)).filter(i=>i>=0);
+      if(indexes.length>1) {this.stationLabel='';this.groupIndexes=indexes;this.updateDetails();return;}
+      index=indexes[0];
+    }
+    if(Number.isInteger(index) && this.rows[index]) {
+      this.dispatchEvent(new CustomEvent('guide-place',{bubbles:true,detail:{index}}));
+    }
+  }
+}
+
+customElements.define('opening-linked-map',OpeningLinkedMap);

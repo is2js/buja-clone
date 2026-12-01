@@ -6,20 +6,24 @@ const read = async path => JSON.parse(await readFile(new URL(path, import.meta.u
 const guide = await read('../src/opening-guide-data.json');
 const all = [...guide.sites, ...guide.comparisonSites];
 
-test('nine Shinbundang stations and the Daejang bus stop keep their actual source coordinates', async () => {
+test('extended Shinbundang corridor, transfer stations and the Daejang stop use source coordinates', async () => {
   const metro = await read('../public/data/clinic-metro.json');
   const context = await read('../public/data/clinic/context-public.json');
-  const names = ['광교', '광교중앙', '상현', '성복', '수지구청', '동천', '미금', '정자', '판교'];
+  const names = ['광교', '광교중앙', '상현', '성복', '수지구청', '동천', '미금', '정자', '판교', '청계산입구',
+    '양재시민의숲', '양재', '강남', '신논현', '논현', '신사'];
   assert.deepEqual(guide.sites.map(site => site.name), [...names.map(name => name + '역'), '판교대장동']);
-  assert.deepEqual(guide.comparisonSites.map(site => site.name), ['오리역', '수내역']);
-  assert.equal(new Set(all.map(site => site.id)).size, 12);
+  assert.deepEqual(guide.comparisonSites.map(site => site.name), ['오리역', '수내역', '서현역', '이매역', '죽전역', '성남역']);
+  assert.equal(new Set(all.map(site => site.id)).size, 23);
   for (const site of all.filter(site => site.anchorType === 'station')) {
-    const line = guide.comparisonSites.includes(site) ? '수인분당선' : '신분당선';
+    const corridorLine = guide.comparisonSites.includes(site) ? '수인분당선' : '신분당선';
+    const line = site.id === 'seongnam' ? '경강선' : corridorLine;
     const matches = metro.stations.filter(station => station.name + '역' === site.name
       && station.lines.some(entry => entry.name === line));
     assert.equal(matches.length, 1);
     assert.deepEqual(site.coordinate, matches[0].coordinate);
-    assert.deepEqual(site.lines, matches[0].lines.map(entry => entry.name));
+    const actualLines = matches[0].lines.map(entry => entry.name);
+    if (site.id === 'seongnam') actualLines.push('GTX-A');
+    assert.deepEqual(site.lines, [...new Set(actualLines)]);
   }
   const daejang = guide.sites.at(-1);
   assert.equal(daejang.anchorType, 'bus');
@@ -39,16 +43,24 @@ function distance(a, b) {
 }
 
 test('the institution list and both cumulative radii agree for every candidate', () => {
+  const hiraDate = guide.sources.find(source => source.id === 'hira').asOf;
+  const labels = {koreanClinic:['한의원'], clinic:['의원'], koreanHospital:['한방병원'],
+    hospital:['병원','요양병원','정신병원','상급종합','상급종합병원','종합병원']};
   for (const site of all) {
     let previous = 0;
     for (const point of site.nearby) {
       assert.deepEqual(Object.keys(point).sort(),
-        ['name', 'kind', 'orthopedics', 'pain', 'meters', 'coordinate'].sort());
+        ['name', 'kind', 'orthopedics', 'pain', 'meters', 'coordinate', 'openedOn', 'typeLabel'].sort());
       assert.ok(point.name.trim());
-      assert.ok(['koreanClinic', 'clinic'].includes(point.kind));
+      assert.ok(labels[point.kind]?.includes(point.typeLabel));
+      if (point.openedOn !== null) {
+        assert.match(point.openedOn, /^\d{4}-\d{2}-\d{2}$/);
+        assert.equal(new Date(point.openedOn).toISOString().slice(0,10), point.openedOn);
+        assert.ok(point.openedOn <= hiraDate);
+      }
       assert.equal(typeof point.orthopedics, 'boolean');
       assert.equal(typeof point.pain, 'boolean');
-      assert.ok(point.kind === 'koreanClinic' || point.orthopedics || point.pain);
+      if (point.kind !== 'clinic') assert.ok(!point.orthopedics && !point.pain);
       assert.ok(point.meters >= previous && point.meters <= 1000);
       assert.ok(Math.abs(distance(site.coordinate, point.coordinate) - point.meters) < 1.15);
       previous = point.meters;
@@ -56,6 +68,7 @@ test('the institution list and both cumulative radii agree for every candidate',
     for (const radius of [500, 1000]) {
       const listed = site.nearby.filter(point => point.meters <= radius);
       const ring = site.rings[radius];
+      assert.equal(ring.clinic, listed.filter(p => p.kind === 'clinic').length);
       assert.equal(ring.korean, listed.filter(p => p.kind === 'koreanClinic').length);
       assert.equal(ring.ortho, listed.filter(p => p.orthopedics).length);
       assert.equal(ring.pain, listed.filter(p => p.pain).length);
@@ -76,13 +89,14 @@ test('the institution list and both cumulative radii agree for every candidate',
 });
 
 test('housing and demographics use the same legal-dong code for shared regions', async () => {
-  const apartments = await read('../public/data/real/apartments/41.json');
+  const provinces = await Promise.all(['11', '41'].map(code => read('../public/data/real/apartments/' + code + '.json')));
+  const apartments = provinces.flatMap(province => province.items);
   for (const site of all) {
     const region = site.region;
-    assert.match(region.code, /^41\d{8}$/);
+    assert.match(region.code, /^(11|41)\d{8}$/);
     assert.ok(region.households > 0 && region.population >= region.age65Plus);
     assert.deepEqual(region, all.find(other => other.region.code === region.code).region);
-    const stock = apartments.items.filter(record => record.sourceLegalCode === region.code && record.kind === 'apartment');
+    const stock = apartments.filter(record => record.sourceLegalCode === region.code && record.kind === 'apartment');
     const counted = stock.filter(record => record.households != null);
     assert.equal(region.apartmentComplexes, stock.length || null);
     assert.equal(region.apartmentUnits, counted.length ? counted.reduce((total, record) => total + record.households, 0) : null);
@@ -90,5 +104,5 @@ test('housing and demographics use the same legal-dong code for shared regions',
   }
   assert.ok(guide.sources.every(source => /^https:\/\//.test(source.url) && source.asOf <= guide.asOf && source.license));
   assert.deepEqual(guide.sources.map(s => s.id).sort(),
-    ['hira','shops','pop-legal','households-legal','apartments','metro','bus','boundary'].sort());
+    ['hira','shops','pop-legal','households-legal','apartments','metro','bus','boundary','gtx-transfer'].sort());
 });

@@ -60,8 +60,8 @@ function pathBounds(path) {
   }
   return Number.isFinite(left) && right > left && bottom > top ? [left, top, right - left, bottom - top] : null;
 }
-export function tileMarkup(view, provider = 'osm') {
-  if (scaleWidth(view) > 160) return '';
+export function visibleMapTiles(view, provider = 'osm') {
+  if (scaleWidth(view) > 160) return [];
   // EPSG:3857 raster tiles are mapped into the boundary dataset's local projection.
   // Limit requests to tiles visible in the current view; never prefetch or bulk-download.
   const z = Math.max(7, Math.min(17, Math.ceil(Math.log2(SVG_WORLD_WIDTH * viewPixelWidth(view) / (256 * view.w)) - .25)));
@@ -74,19 +74,26 @@ export function tileMarkup(view, provider = 'osm') {
   const [east, south] = toLL(view.x + view.w, view.y + view.w * viewRatio(view));
   const minX = Math.max(0, tx(west)), maxX = Math.min(n - 1, tx(east));
   const minY = Math.max(0, ty(north)), maxY = Math.min(n - 1, ty(south));
-  let out = '';
+  const tiles = [];
   for (let x = minX; x <= maxX; x++) for (let y = minY; y <= maxY; y++) {
     const [left, top] = toXY(lonAt(x), latAt(y));
     const [right, bottom] = toXY(lonAt(x + 1), latAt(y + 1));
     const osm = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
     const base = import.meta.env?.BASE_URL || '/';
     const primary = provider === 'vworld' ? `${base}api/vworld/tiles/${z}/${x}/${y}.png` : osm;
-    const fallback = provider === 'vworld' ? ` data-vworld-fallback="${osm}"` : '';
     // Neighbouring tiles share the projected edge. Padding in map units would
     // stretch streets away from the boundaries by more screen pixels at each zoom.
-    out += `<image href="${primary}"${fallback} x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" preserveAspectRatio="none"/>`;
+    tiles.push({href:primary, fallback:provider === 'vworld' ? osm : null,
+      x:left, y:top, width:right-left, height:bottom-top});
   }
-  return out;
+  return tiles;
+}
+
+export function tileMarkup(view, provider = 'osm') {
+  return visibleMapTiles(view, provider).map(tile => {
+    const fallback = tile.fallback ? ` data-vworld-fallback="${tile.fallback}"` : '';
+    return `<image href="${tile.href}"${fallback} x="${tile.x}" y="${tile.y}" width="${tile.width}" height="${tile.height}" preserveAspectRatio="none"/>`;
+  }).join('');
 }
 function routeMarkup(data, view, detailedView) {
   const inView = p => p[0] >= view.x && p[0] <= view.x + view.w && p[1] >= view.y && p[1] <= view.y + view.w * viewRatio(view);
@@ -255,7 +262,7 @@ export function createMapController() {
     mapMarkup: '', mapLegend: {lo:'',hi:'',swatches:[],note:''}, mapView: null, mapRenderedArea: null, mapGtx: true, mapTileVisible: false,
     mapBaseProvider: 'osm', mapBaseError: '', showBoundaryOverlay: true,
     clinicMarkerGroups:[],
-    mapDrag: null, mapPointers: {}, mapDidDrag: false, selectedGtx: null,
+    selectedGtx: null,
     mapApartments: true, mapSampleApartments: false, mapApartmentGroups: {}, selectedApartment: null, selectedApartmentGroup: null,
     mapTerrain: false, mapTerrainAvailable: 0,
     fitMapBounds(box,padding=.08) { return fitMapBounds(box,padding,this.mapDimensions || this.mapView); },
@@ -496,6 +503,14 @@ export function createMapController() {
         this.area = el.dataset.sido; this.selectedGu = ''; this.mapView = null; this.renderMap();
       }
     },
+    ...createMapNavigation(),
+  };
+}
+
+// Share drag, touch pinch and cursor-anchored zoom with the field guide.
+export function createMapNavigation() {
+  return {
+    mapDrag: null, mapPointers: {}, mapDidDrag: false,
     onMapPointerDown(event) {
       if (!this.mapView || (event.button !== undefined && event.button !== 0)) return;
       if (!Object.keys(this.mapPointers).length) this.mapDidDrag = false;

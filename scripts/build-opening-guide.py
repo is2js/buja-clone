@@ -26,10 +26,18 @@ spec.loader.exec_module(core)
 CORRIDOR = [
     ("gwanggyo", "광교"), ("gwanggyo-jungang", "광교중앙"), ("sanghyeon", "상현"),
     ("seongbok", "성복"), ("suji-gu-office", "수지구청"), ("dongcheon", "동천"),
-    ("migeum", "미금"), ("jeongja", "정자"), ("pangyo", "판교"),
+    ("migeum", "미금"), ("jeongja", "정자"), ("pangyo", "판교"), ("cheonggyesan", "청계산입구"),
+    ("yangjae-forest", "양재시민의숲"), ("yangjae", "양재"), ("gangnam", "강남"),
+    ("sinnonhyeon", "신논현"), ("nonhyeon", "논현"), ("sinsa", "신사"),
 ]
-COMPARISONS = [("ori", "오리"), ("sunae", "수내")]
-TARGET_GU = {"41117", "41465", "41135"}
+BUNDANG_STATIONS = [("ori", "오리"), ("sunae", "수내"), ("seohyeon", "서현"), ("imae", "이매"), ("jukjeon", "죽전")]
+TARGET_GU = {"41117", "41465", "41135", "11650", "11680"}
+# Only used when the station sits in a simplification gap. Checked against KRIC's
+# published interchange addresses; the district is a housing reference, not a catchment.
+REVIEWED_BORDER_ADDRESSES = {
+    "gangnam": ("1168010100", "강남구 강남대로 지하396 (역삼동)"),
+    "nonhyeon": ("1168010800", "강남구 학동로 지하102 (논현동)"),
+}
 DAEJANG_STOP = "bus:GGB206000656:827bdd3675"
 RADII = (500, 1000)
 MEDICAL_KEYS = (
@@ -60,7 +68,11 @@ def station_site(site_id, name, line, stations):
 
 def make_sites(metro, context):
     candidates = [station_site(key, name, "신분당선", metro["stations"]) for key, name in CORRIDOR]
-    comparisons = [station_site(key, name, "수인분당선", metro["stations"]) for key, name in COMPARISONS]
+    comparisons = [station_site(key, name, "수인분당선", metro["stations"]) for key, name in BUNDANG_STATIONS]
+    seongnam = station_site("seongnam", "성남", "경강선", metro["stations"])
+    # Use the Gyeonggang station point for distance, and the official GTX transfer notice for lines.
+    seongnam["lines"] = list(dict.fromkeys([*seongnam["lines"], "GTX-A"]))
+    comparisons.append(seongnam)
     stop, = [p for p in context["points"] if p["id"] == DAEJANG_STOP and p["kind"] == "bus"]
     candidates.append({
         "id": "daejang", "name": "판교대장동", "coordinate": stop["coordinate"], "lines": [],
@@ -78,9 +90,18 @@ def match_regions(sites):
     by_code = {r["code"]: r for r in legal}
     index = core.DistrictIndex((r["code"], r["path"]) for r in legal)
     for site in sites:
-        code = index.region(Point(*site["coordinate"]))
+        point = Point(*site["coordinate"])
+        code = index.region(point)
+        adjacent = [key for key in by_code if index.shapes[key].distance(point) <= .00035]
         if not code:
-            raise ValueError(f"법정동 경계 내부에 있는지 확인할 기준점: {site['name']}")
+            address_code, address = REVIEWED_BORDER_ADDRESSES.get(site["id"], (None, None))
+            if address_code not in adjacent:
+                raise ValueError(f"법정동에 연결할 수 없는 기준점: {site['name']}")
+            code = address_code
+            site["boundaryNote"] = f"구 경계에 있어 배후세대에는 역사 주소 {address}의 법정동을 사용합니다."
+        elif len(adjacent) > 1:
+            names = "·".join(sorted({by_code[key]["name"] for key in adjacent}))
+            site["boundaryNote"] = f"{names} 경계 부근입니다. 배후세대는 대표점이 속한 {by_code[code]['name']} 전체 값입니다."
         region = by_code[code]
         site["area"] = region["full"].removeprefix("경기도 ").removesuffix(" " + region["name"])
         site["region"] = {"code": code, "name": region["name"]}
@@ -130,52 +151,67 @@ def catchments(sites, coordinate):
                 yield site, distance
 
 
-def read_providers(sites, archive, index, legal):
+def registered_opening(value, snapshot_date):
+    try:
+        opening = date.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    return opening.isoformat() if opening <= snapshot_date else None
+
+
+def read_providers(sites, archive, index, legal, snapshot_date):
     selected = {}
     # HIRA uses e.g. 성남분당구 for the administrative 시군구 column.
     addresses = {}
     for region in legal:
-        _, city, district, _ = region["full"].split()
-        addresses[city.removesuffix("시") + district, region["name"]] = region["code"]
+        parts = region["full"].split()
+        if parts[0] == "서울특별시":
+            district = ("서울", parts[1])
+        else:
+            district = ("경기", parts[1].removesuffix("시") + parts[2])
+        addresses[district, region["name"]] = region["code"]
     districts = {district for district, _ in addresses}
     diagnostics = {
-        "missingCoordinatesInThreeDistricts": 0, "addressConflictsInThreeDistricts": 0,
-        "unmatchedAddressInThreeDistricts": 0,
+        "missingCoordinatesInDistricts": 0, "addressConflictsInDistricts": 0,
+        "unmatchedAddressInDistricts": 0,
     }
     for number in ("1.", "2."):
         member, = [n for n in archive.namelist() if n.startswith(number) and n.endswith(".csv")]
         with core.csv_member(archive, member, "cp949") as file:
             for row in csv.DictReader(file):
-                kind = core.KINDS.get(row["종별코드명"])
-                if kind not in ("koreanClinic", "clinic", "pharmacy"):
+                label = row["종별코드명"].strip()
+                kind = core.KINDS.get(label)
+                if not kind:
                     continue
                 coordinate = core.numbers(row["좌표(X)"], row["좌표(Y)"])
-                in_scope = row["시도코드명"] == "경기" and row["시군구코드명"] in districts
+                district = (row["시도코드명"], row["시군구코드명"])
+                in_scope = district in districts
                 if not coordinate:
                     if in_scope:
-                        diagnostics["missingCoordinatesInThreeDistricts"] += 1
+                        diagnostics["missingCoordinatesInDistricts"] += 1
                     continue
                 if in_scope:
-                    code = addresses.get((row["시군구코드명"], row["읍면동"].strip()))
+                    code = addresses.get((district, row["읍면동"].strip()))
                     if not code:
-                        diagnostics["unmatchedAddressInThreeDistricts"] += 1
+                        diagnostics["unmatchedAddressInDistricts"] += 1
                     elif index.shapes[code].distance(Point(*coordinate)) > .002:
-                        diagnostics["addressConflictsInThreeDistricts"] += 1
+                        diagnostics["addressConflictsInDistricts"] += 1
                         continue
                 memberships = list(catchments(sites, coordinate))
                 if memberships:
                     uid = row["암호화요양기호"]
                     if not uid or uid in selected:
                         raise ValueError("심평원 기관키 누락 또는 중복")
-                    point = {"name": row["요양기관명"].strip(), "kind": kind,
+                    point = {"name": row["요양기관명"].strip(), "kind": kind, "typeLabel": label,
+                             "openedOn": registered_opening(row["개설일자"], snapshot_date),
                              "coordinate": [round(c, 6) for c in coordinate]}
                     selected[uid] = (point, memberships, {})
     return selected, diagnostics
 
 
-def collect_medical(sites, folder, index, legal):
+def collect_medical(sites, folder, index, legal, snapshot_date):
     with ZipFile(folder / "hira.bin") as archive:
-        providers, diagnostics = read_providers(sites, archive, index, legal)
+        providers, diagnostics = read_providers(sites, archive, index, legal, snapshot_date)
         if not providers:
             raise ValueError("반경 내 의료기관 원본 확인 필요")
         member, = [n for n in archive.namelist() if n.startswith("5.") and "진료과목" in n]
@@ -206,7 +242,7 @@ def collect_medical(sites, folder, index, legal):
                     ring = site["rings"][str(radius)]
                     for key, present in metrics.items():
                         ring[key] += int(present)
-            if korean or ortho or pain:
+            if point["kind"] != "pharmacy":
                 site["nearby"].append({**point, "orthopedics": ortho, "pain": pain,
                                        "meters": math.ceil(distance)})
     for site in sites:
@@ -221,26 +257,27 @@ def collect_shops(sites, folder):
     west, east = min(xs) - LNG_MARGIN, max(xs) + LNG_MARGIN
     south, north = min(ys) - LAT_MARGIN, max(ys) + LAT_MARGIN
     with ZipFile(folder / "shops.bin") as archive:
-        member, = [n for n in archive.namelist() if "_경기_" in n and n.endswith(".csv")]
-        with core.csv_member(archive, member, "utf-8-sig") as file:
-            for row in csv.DictReader(file):
-                coordinate = core.numbers(row["경도"], row["위도"])
-                if not coordinate or not (west <= coordinate[0] <= east and south <= coordinate[1] <= north):
-                    continue
-                memberships = list(catchments(sites, coordinate))
-                if not memberships:
-                    continue
-                uid = row["상가업소번호"].strip()
-                if not uid:
-                    raise ValueError("상가업소번호 결측")
-                if uid in seen:
-                    continue
-                seen.add(uid)
-                category = row["상권업종대분류명"].strip() or "미분류"
-                for site, distance in memberships:
-                    for radius in RADII:
-                        if distance <= radius:
-                            mix[site["id"], radius][category] += 1
+        for province in ("경기", "서울"):
+            member, = [n for n in archive.namelist() if f"_{province}_" in n and n.endswith(".csv")]
+            with core.csv_member(archive, member, "utf-8-sig") as file:
+                for row in csv.DictReader(file):
+                    coordinate = core.numbers(row["경도"], row["위도"])
+                    if not coordinate or not (west <= coordinate[0] <= east and south <= coordinate[1] <= north):
+                        continue
+                    memberships = list(catchments(sites, coordinate))
+                    if not memberships:
+                        continue
+                    uid = row["상가업소번호"].strip()
+                    if not uid:
+                        raise ValueError("상가업소번호 결측")
+                    if uid in seen:
+                        continue
+                    seen.add(uid)
+                    category = row["상권업종대분류명"].strip() or "미분류"
+                    for site, distance in memberships:
+                        for radius in RADII:
+                            if distance <= radius:
+                                mix[site["id"], radius][category] += 1
     if not seen:
         raise ValueError("반경 내 상가 원본 확인 필요")
     for site in sites:
@@ -259,7 +296,10 @@ def source(key, label, url, as_of, license_):
 def build(folder, as_of):
     metro = core.read_json(DATA / "clinic-metro.json")
     context = core.read_json(DATA / "clinic/context-public.json")
-    stock = core.read_json(DATA / "real/apartments/41.json")
+    stocks = [core.read_json(DATA / f"real/apartments/{code}.json") for code in ("11", "41")]
+    if stocks[0]["source"] != stocks[1]["source"]:
+        raise ValueError("서울과 경기 단지의 기준일·원천이 다릅니다.")
+    stock = {"source": stocks[0]["source"], "items": [item for part in stocks for item in part["items"]]}
     candidates, comparisons = make_sites(metro, context)
     sites = candidates + comparisons
     sources = []
@@ -275,6 +315,8 @@ def build(folder, as_of):
         source("apartments", apartments["label"], apartments["basicUrl"], apartments["asOf"], apartments["license"]),
         source("metro", "국가철도공단 도시철도 역사정보 · 노선 확인일", rail["url"], rail["checkedAt"],
                "국가철도공단 표준데이터 이용허락범위 제한 없음"),
+        source("gtx-transfer", "국토교통부 성남역 GTX-A·경강선 환승 안내",
+               "https://gits.gg.go.kr/web/newboard/3386.do?idx=193074272&mode=view", "2024-03-21", "노선 사실 대조"),
         source("bus", "국토교통부 TAGO 버스정류장 위치정보", bus["url"], bus["asOf"], bus["license"]),
         source("boundary", "국가공간정보포털 법정동 경계 가공 KnellBalm",
                "https://github.com/KnellBalm/kr-admin-geojson", "2023-07-29", "출처표시"),
@@ -284,9 +326,9 @@ def build(folder, as_of):
     legal, index = match_regions(sites)
     dates = {entry["id"]: entry["asOf"] for entry in sources}
     add_residents_and_stock(sites, folder, dates["pop-legal"], house_date, stock)
-    diagnostics = collect_medical(sites, folder, index, legal)
+    diagnostics = collect_medical(sites, folder, index, legal, date.fromisoformat(dates["hira"]))
     collect_shops(sites, folder)
-    return {"version": 1, "asOf": as_of, "sources": sources, "diagnostics": diagnostics,
+    return {"version": 2, "asOf": as_of, "sources": sources, "diagnostics": diagnostics,
             "sites": candidates, "comparisonSites": comparisons}
 
 

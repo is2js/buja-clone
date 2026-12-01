@@ -4,32 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#061014">
-  <meta name="description" content="광교역에서 판교역까지, 판교대장동을 포함한 의원·한의원 개원 임장 가이드. 의료기관과 상권·배후 세대를 거리권별로 비교합니다.">
-  <title>광교–판교 개원 후보지 분석 · 돌범 부동산 지도</title>
+  <meta name="description" content="광교·분당·판교와 청계산입구의 통증 한의원·의원 개원 임장 가이드. 후보별 점수표와 의료기관 개설일을 지도에서 비교하세요.">
+  <title>신분당선·분당권 개원 후보지 분석 · 돌범 부동산 지도</title>
 </head>
 <body x-data="openingGuide" @hashchange.window="updateSection()">
   <a class="skip" href="#analysis">후보 분석으로 이동</a>
   <header class="topbar"><div class="top-inner">
     <a class="brand" href="../#clinic"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>돌범 부동산 지도</b></a>
     <nav class="topnav" aria-label="가이드 메뉴">
-      <a href="#analysis" :aria-current="section==='analysis'?'location':null">후보 분석</a>
+      <a href="#ranking" :aria-current="section==='ranking'?'location':null">개원 우선순위</a>
+      <a href="#field-map" :aria-current="section==='field-map'?'location':null">임장 지도</a>
       <a href="#compare" :aria-current="section==='compare'?'location':null">생활권 비교</a>
       <a href="#visit" :aria-current="section==='visit'?'location':null">임장 가이드</a>
     </nav>
-    <a class="map-return" href="../#clinic"><span aria-hidden="true">←</span> 임장 지도</a>
+    <a class="map-return" href="../#clinic"><span aria-hidden="true">←</span> 부자 지도</a>
   </div></header>
   <main class="shell">
     <header class="cover">
       <div class="cover-intro"><p class="eyebrow"><i></i> 개원 입지 가이드</p>
-        <h1>광교–판교<br><em>개원 후보지 분석</em></h1>
-        <p class="intro-copy">신분당선 역세권과 판교대장동을 따라 정형외과·마취통증의학과 의원과 한의원의 분포, 상권과 배후 세대를 함께 살펴봅니다.</p>
-        <div class="cover-facts"><span>신분당선 <b>9역</b></span><span>대장동 <b>1곳</b></span><span>수인분당선 비교 <b>2역</b></span></div>
+        <h1>신분당선·분당권<br><em>개원 후보지 분석</em></h1>
+        <p class="intro-copy">통증 중심 한의원과 정형·통증 의원을 위한 입지 비교입니다. 먼저 답사할 곳을 고르고, 주변 병·의원의 개설일과 단지에서 이어지는 길을 지도에서 확인하세요.</p>
+        <div class="cover-facts"><span>신분당선 광교–신사</span><span>분당·죽전</span><span>판교대장동</span></div>
       </div>
       <section class="route-card" aria-label="후보지 노선도">
         <header><h2>임장 노선도</h2><span>역 사이 거리를 단순화한 그림</span></header>
         <div class="rail-diagram">
           <svg class="rail-lines" viewBox="0 0 1000 240" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M80 68H873L915 110V143L875 177H245" class="line-main"/>
+            <path d="M80 68H873L915 110V143L875 177H65" class="line-main"/>
             <path d="M650 189H450" class="line-transfer"/>
           </svg>
           <template x-for="stop in routeStops" :key="stop.id">
@@ -40,31 +41,57 @@
         </div>
         <footer><div class="line-keys"><span><i></i>신분당선</span><span><i></i>수인분당선 환승</span></div>
           <button type="button" class="branch" :aria-pressed="siteId==='daejang'" @click="readSite('daejang')"><i aria-hidden="true"></i>판교대장동 <small>버스 생활권</small></button></footer>
+        <div class="other-lines">
+          <div><b>신분당선 서울 구간</b><div><template x-for="stop in seoulStops" :key="stop.id"><button type="button" :aria-pressed="siteId===stop.id" @click="readSite(stop.id)" x-text="stop.name.replace(/역$/, '')"></button></template></div></div>
+          <div><b>수인분당선</b><div><template x-for="stop in suinStops" :key="stop.id"><button type="button" :aria-pressed="siteId===stop.id" @click="readSite(stop.id)" x-text="stop.name.replace(/역$/, '')"></button></template></div></div>
+          <div><b>경강선 · GTX-A</b><div><button type="button" :aria-pressed="siteId==='seongnam'" @click="readSite('seongnam')">성남역</button></div></div>
+        </div>
       </section>
     </header>
     <noscript><p>기관 분포도와 후보 비교를 보려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
-    <section class="first-visits" aria-label="개원 유형별 첫 방문 후보" x-cloak>
-      <div class="first-heading"><div><p class="section-kicker">개원 유형별 추천 순서</p><h2>먼저 가볼 두 곳</h2></div>
-        <div class="seg" aria-label="첫 방문 후보 진료 유형"><button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button><button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">한의원</button></div>
+    <section class="wide-panel rank-panel" id="ranking" aria-labelledby="ranking-title" x-cloak>
+      <div class="section-head"><div><p class="section-kicker">개원 입지 비교</p><h2 id="ranking-title">먼저 임장할 후보지</h2></div>
+        <div class="seg" aria-label="랭킹 진료 유형">
+          <button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button>
+          <button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button>
+        </div>
       </div>
-      <div class="first-grid"><template x-for="(visit,i) in recommended" :key="visit.id"><button type="button" @click="readSite(visit.id)"><small x-text="i===0?'먼저 방문':'이어서 방문'"></small><b x-text="visit.name"></b><span x-text="visit.why"></span><i aria-hidden="true">↗</i></button></template></div>
+      <div class="rank-intro"><p>의료기관 분포, 상권, 배후 세대로 매긴 <strong>현장 방문 우선순위</strong>입니다. 후보 위에 마우스를 올리거나 눌러 점수표를 확인하세요.</p>
+        <label>비교 반경 <select :value="radius" @change="setRadius(Number($event.target.value))"><option value="500">500m</option><option value="1000">1km</option></select></label>
+      </div>
+      <div class="rank-layout">
+        <div><ol class="rank-list"><template x-for="row in displayedRanks" :key="row.siteId">
+          <li><button type="button" class="rank-row" :aria-pressed="scoreCard?.siteId===row.siteId" aria-controls="rank-scorecard"
+            @pointerenter="if($event.pointerType==='mouse') scoreId=row.siteId" @focus="scoreId=row.siteId" @click="openScore(row.siteId)">
+            <span class="rank-num" x-text="rankLabel(row)"></span><b x-text="row.siteName"></b><span class="rank-track" aria-hidden="true"><i :style="{width:(row.score ?? 0)+'%'}"></i></span><strong x-text="row.score==null?'미산정':row.score+'점'"></strong>
+          </button></li>
+        </template></ol>
+        <button class="rank-more" type="button" @click="toggleRanks()" :aria-expanded="rankExpanded" x-text="rankExpanded?'상위 5곳만 보기':'전체 '+allSites.length+'곳 보기'"></button></div>
+        <div class="scorecard" id="rank-scorecard" tabindex="-1">
+          <div class="score-title"><div><span x-text="practiceLabel+' · '+radiusLabel+' · '+rankLabel(scoreCard)"></span><h3 x-text="scoreCard?.siteName+' 점수표'"></h3></div><b x-text="scoreCard?.score==null?'미산정':scoreCard.score+' / 100'"></b></div>
+          <dl class="score-parts"><template x-for="part in scoreCard?.components || []" :key="part.id"><div><dt x-text="part.label"></dt><dd x-text="part.points==null?'자료 없음':part.points+' / '+part.max+'점'"></dd><small x-text="part.raw"></small><small class="formula" x-text="part.formula"></small></div></template></dl>
+          <p class="radius-readout" x-text="radiusComparison"></p><p class="fine" x-text="supplyComparison"></p>
+          <button class="score-read" type="button" @click="readSite(scoreCard.siteId)">이 후보지 상세 보기 <span aria-hidden="true">↓</span></button>
+        </div>
+      </div>
+      <details class="rank-method"><summary>배점 기준과 해석</summary><ul><template x-for="line in rankingMethod" :key="line"><li x-text="line"></li></template></ul></details>
     </section>
     <section id="analysis" class="analysis" aria-label="후보 분석" x-cloak>
       <aside class="catalog"><header><div class="section-kicker">생활권 탐색</div><h2>후보지 목록</h2>
-        <label class="region-select"><span>지역</span><select x-model="city" @change="applyCity()" aria-label="후보지 지역 필터"><option value="">전체 지역</option><option value="수원">수원</option><option value="용인">용인</option><option value="성남">성남</option></select></label></header>
+        <label class="region-select"><span>지역</span><select x-model="city" @change="applyCity()" aria-label="후보지 지역 필터"><option value="">전체 지역</option><option value="서울">서울</option><option value="수원">수원</option><option value="용인">용인</option><option value="성남">성남</option></select></label></header>
         <div class="station-list" aria-label="후보지 선택"><template x-for="row in visibleSites" :key="row.id">
           <button type="button" class="station-row" :aria-pressed="siteId===row.id" @click="pick(row.id)"><i aria-hidden="true"></i><span><b x-text="row.name"></b><small x-text="row.region?.name || row.area"></small></span><em aria-hidden="true">›</em></button>
         </template></div>
       </aside>
       <article class="reader" id="site-reader" aria-labelledby="site-name">
         <div class="reader-heading"><div class="site-meta"><span x-text="site.area"></span><span x-text="site.anchorType==='bus'?'버스 생활권':(site.lines || []).join(' · ')"></span></div>
-          <div class="title-row"><h2 id="site-name" x-text="site.name"></h2><a :href="mapLink(site.anchorName || site.name,site.coordinate)" target="_blank" rel="noopener">지도 위치 ↗</a></div>
+          <div class="title-row"><h2 id="site-name" x-text="site.name"></h2><a href="#field-map">아래 임장 지도 ↓</a></div>
           <p class="headline" x-show="advice.headline" x-text="advice.headline"></p>
-          <div class="decision-line" x-show="advice.priority"><i></i><strong x-text="advice.priority"></strong></div>
+          <div class="decision-line"><i></i><strong x-text="siteRankText"></strong></div>
         </div>
         <div class="reader-body">
           <div class="controls">
-            <fieldset><legend>개원 유형</legend><div class="seg"><button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button><button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">한의원</button></div></fieldset>
+            <fieldset><legend>개원 유형</legend><div class="seg"><button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button><button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button></div></fieldset>
             <fieldset><legend>기준점 반경</legend><div class="seg"><button type="button" :aria-pressed="radius===500" @click="setRadius(500)">500m</button><button type="button" :aria-pressed="radius===1000" @click="setRadius(1000)">1km</button></div></fieldset>
           </div>
           <div class="reader-section">
@@ -73,18 +100,20 @@
             <p class="fine" x-text="medicalNote"></p>
             <p class="specialist" x-show="practice==='western'"><strong>전문의 보유 기관</strong> 정형외과 <b x-text="unit(ring.orthoSpecialist,'곳')"></b> · 마취통증의학과 <b x-text="unit(ring.painSpecialist,'곳')"></b></p>
             <p class="data-date" x-text="'심평원 기관·약국 기준 '+dates.hira"></p>
+            <div class="directory-controls"><label>표시 기관 <select :value="directoryScope" @change="setScope($event.target.value)"><option value="pain">한의원 + 정형·통증 의원</option><option value="practice">선택한 개원 유형</option><option value="all">병·의원 전체 (치과 제외)</option></select></label>
+              <label>정렬 <select :value="pointOrder" @change="setOrder($event.target.value)"><option value="distance">가까운 순</option><option value="opened">최근 개설 순</option></select></label>
+            </div><p class="fine" x-text="openingSummary"></p>
             <div class="distribution">
-              <div class="map-frame"><div class="map-legend" x-show="practice==='western'"><span class="ortho">정형</span><span class="pain">통증</span><span class="both">둘 다</span></div>
-                <div class="map-legend" x-show="practice==='korean'"><span class="oriental">한의원</span></div>
+              <div class="map-frame"><div class="map-legend"><template x-for="key in visibleCategories" :key="key"><span :class="key" x-text="categoryLabels[key]"></span></template></div>
                 <svg x-ref="distributionMap" class="distribution-map" viewBox="0 0 260 240" role="img" :aria-label="site.name+' 중심 '+radiusLabel+' 의료기관 방향·거리 분포도'"></svg>
                 <div class="map-foot"><span><i></i> 기준점</span><b x-text="site.anchorName || site.name"></b></div>
               </div>
-              <div class="nearby"><header><b>기준점 가까운 순</b><small x-text="nearbyRows.length+'곳'"></small></header>
-                <p class="empty" x-show="!nearbyRows.length" x-text="(practice==='western'?ring.musculoskeletal:ring.korean)==null?'기관 좌표 자료를 확인 중입니다.':'이 반경 안에 표시할 기관 좌표가 없습니다.'"></p>
-                <div class="nearby-list"><template x-for="(row,i) in nearbyRows" :key="i"><button type="button" :aria-pressed="pointIndex===i" @click="selectPoint(i)"><i :class="pointClass(row)" aria-hidden="true"></i><span><b x-text="row.name"></b><small x-text="pointLabel(row)"></small></span><em x-text="distance(row.meters)"></em></button></template></div>
+              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설 순':'기준점 가까운 순'"></span></b><small x-text="nearbyRows.length+'곳'"></small></header>
+                <p class="empty" x-show="!nearbyRows.length">선택한 반경과 유형에 해당하는 기관이 없습니다. 1km로 넓히거나 표시 기관을 바꿔 보세요.</p>
+                <div class="nearby-list"><template x-for="(row,i) in nearbyRows.slice(0,listLimit)" :key="i"><button type="button" :aria-pressed="pointIndex===i" @click="selectPoint(i)"><i :class="pointClass(row)" aria-hidden="true"></i><span><b x-text="row.name"></b><small x-text="pointLabel(row)"></small><small class="opening-date" x-text="openedLabel(row)"></small></span><em x-text="distance(row.meters)"></em></button></template><button class="show-more" type="button" x-show="nearbyRows.length>listLimit" @click="moreInstitutions()">기관 더 보기</button></div>
               </div>
             </div>
-            <div class="point-detail" x-show="activePoint"><span><b x-text="activePoint?.name"></b> · <span x-text="pointLabel(activePoint)"></span></span><a :href="mapLink(activePoint?.name,activePoint?.coordinate)" target="_blank" rel="noopener">지도에서 확인 ↗</a></div>
+            <div class="point-detail" x-show="activePoint"><span><b x-text="activePoint?.name"></b> · <span x-text="pointLabel(activePoint)"></span></span><span x-text="openedLabel(activePoint)"></span><a href="#field-map">아래 임장 지도 ↓</a></div>
           </div>
           <div class="reader-section">
             <div class="section-head"><h3>상권과 배후 세대</h3></div>
@@ -92,25 +121,34 @@
               <ul class="shop-mix" x-show="ring.shopMix?.length"><template x-for="mix in (ring.shopMix || []).slice(0,3)" :key="mix.name"><li><span x-text="mix.name"></span><span x-text="unit(mix.count,'곳')"></span></li></template></ul></div>
               <div><h4 x-text="(site.region?.name || '배후 지역')+' 전체'"></h4><dl><dt>주민등록 세대</dt><dd x-text="unit(site.region?.households,'세대')"></dd><dt>주민등록 인구</dt><dd x-text="unit(site.region?.population,'명')"></dd><dt>65세 이상</dt><dd x-text="unit(site.region?.age65Plus,'명')"></dd><dt>등록 아파트 세대</dt><dd x-text="unit(site.region?.apartmentUnits,'세대')"></dd></dl></div></div>
             <p class="fine">세대·인구는 기준점이 속한 법정동 전체 집계입니다. 반경 안 실제 거주 세대와 차이가 있습니다.</p>
+            <p class="fine" x-show="site.boundaryNote" x-text="site.boundaryNote"></p>
             <p class="data-date" x-text="'상가 '+dates.shops+' · 세대 '+dates['households-legal']+' · 등록 아파트 '+dates.apartments"></p>
           </div>
           <section class="reader-section commentary"><div class="section-head"><h3>이곳을 검토하는 이유</h3></div>
             <p x-text="prose(advice.rationale)"></p><div class="practice-note"><h4 x-text="practice==='western'?'정형외과·마취통증의학과 관점':'한의원 관점'"></h4><p x-text="prose(advice.profiles?.[practice])"></p></div>
             <h4>판단이 달라지는 조건</h4><p x-text="prose(advice.risk)"></p>
-            <h4>이 후보지에서 확인할 점</h4><ul class="check-list"><template x-for="check in advice.checks || []" :key="check"><li x-text="check"></li></template></ul>
+            <h4 x-show="advice.checks?.length">이 후보지에서 확인할 점</h4><ul class="check-list" x-show="advice.checks?.length"><template x-for="check in advice.checks || []" :key="check"><li x-text="check"></li></template></ul>
           </section>
         </div>
       </article>
     </section>
+    <section class="wide-panel field-map-panel" id="field-map" aria-labelledby="field-map-title" x-cloak>
+      <div class="section-head"><div><p class="section-kicker">부자 지도</p><h2 id="field-map-title">후보지 임장 지도</h2></div>
+        <div class="directory-controls"><label>후보지 <select aria-label="지도 후보지" :value="siteId" @change="pick($event.target.value)"><template x-for="row in allSites" :key="row.id"><option :value="row.id" :selected="row.id===siteId" x-text="row.name"></option></template></select></label>
+        <label>반경 <select :value="radius" @change="setRadius(Number($event.target.value))"><option value="500">500m</option><option value="1000">1km</option></select></label></div></div>
+      <p class="section-copy" x-text="site.name+' · '+scopeLabel+' '+nearbyRows.length+'곳'"></p>
+      <opening-linked-map x-effect="$el.setSelection(site, nearbyRows, radius, pointIndex)" @guide-place="selectPoint($event.detail.index)"></opening-linked-map>
+    </section>
     <section class="wide-panel" id="compare" aria-labelledby="compare-title" x-cloak>
       <div class="section-head"><div><div class="section-kicker">후보지와 비교역</div><h2 id="compare-title">같은 반경으로 비교하기</h2></div><div class="seg"><button type="button" :aria-pressed="radius===500" @click="setRadius(500)">500m</button><button type="button" :aria-pressed="radius===1000" @click="setRadius(1000)">1km</button></div></div>
-      <p class="section-copy">정형·통증은 두 과목 중 하나 이상을 신고한 의원 수입니다. 수인분당선 오리·수내역도 같은 기준으로 비교하세요.</p>
+      <p class="section-copy">정형·통증은 두 과목 중 하나 이상을 신고한 의원 수입니다. 성남역은 경강선·GTX-A 환승역입니다. 수인분당선 역세권과 같은 반경으로 비교할 수 있습니다.</p>
       <div class="table-scroll" tabindex="0" role="region" aria-label="후보지 및 비교역 지표"><table><thead><tr><th scope="col">생활권</th><th scope="col">한의원</th><th scope="col">정형·통증</th><th scope="col">약국</th><th scope="col">상권 업소</th><th scope="col">법정동 세대</th></tr></thead>
-        <tbody><template x-for="row in allSites" :key="row.id"><tr :class="{chosen:row.id===siteId,benchmark:isBenchmark(row)}"><th scope="row"><template x-if="!isBenchmark(row)"><a href="#site-reader" @click.prevent="readSite(row.id)" x-text="row.name"></a></template><template x-if="isBenchmark(row)"><span><small>비교역</small> <span x-text="row.name"></span></span></template></th><td x-text="number(row.rings?.[radius]?.korean)"></td><td x-text="number(row.rings?.[radius]?.musculoskeletal)"></td><td x-text="number(row.rings?.[radius]?.pharmacies)"></td><td x-text="number(row.rings?.[radius]?.shops)"></td><td x-text="number(row.region?.households)"></td></tr></template></tbody></table></div>
+        <tbody><template x-for="row in allSites" :key="row.id"><tr :class="{chosen:row.id===siteId}"><th scope="row"><a href="#site-reader" @click.prevent="readSite(row.id)" x-text="row.name"></a></th><td x-text="number(row.rings?.[radius]?.korean)"></td><td x-text="number(row.rings?.[radius]?.musculoskeletal)"></td><td x-text="number(row.rings?.[radius]?.pharmacies)"></td><td x-text="number(row.rings?.[radius]?.shops)"></td><td x-text="number(row.region?.households)"></td></tr></template></tbody></table></div>
       <p class="fine">기관·업소 단위는 곳, 세대 단위는 세대입니다. — 표시는 자료 없음이며 반경이 겹치는 후보는 중복될 수 있습니다.</p>
     </section>
     <section class="wide-panel" id="visit" aria-labelledby="visit-title" x-cloak>
       <div class="section-kicker">현장 방문과 임대차</div><h2 id="visit-title">임장 가이드</h2>
+      <div class="pain-guide" x-show="practice==='korean'"><h3>통증 한의원 현장 체크</h3><div class="playbook"><template x-for="check in painFieldChecks" :key="check.title"><div><h4 x-text="check.title"></h4><p x-text="check.body"></p></div></template></div></div>
       <div class="playbook"><template x-for="row in playbook" :key="row.title"><div><h3 x-text="row.title"></h3><p x-text="prose(row.body)"></p></div></template></div>
       <opening-rent-check></opening-rent-check>
     </section>
