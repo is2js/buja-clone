@@ -7,9 +7,9 @@ import './help.css';
 
 const examples = {
   ranking: {
-    src:scoreImage, width:860, height:761,
-    alt:'후보지 점수표에서 의료기관, 주변 아파트 세대수와 등록 업소의 산정 근거를 확인하는 화면.',
-    caption:'점수표의 원자료와 기준값을 읽고, 비교 반경을 바꿔 포함되는 단지와 기관을 확인하세요.',
+    src:scoreImage, width:860, height:927,
+    alt:'미금역 점수표에 의료기관, 아파트 세대수, 등록 업소, 역 승하차의 원자료와 배점이 표시된 화면.',
+    caption:'역 승하차 항목에서 일평균 이용 건수와 집계 노선을 확인하세요. 반경을 바꾸면 주변 의료기관·아파트·업소 집계가 달라집니다.',
   },
   map: {
     src:mapImage, width:826, height:585,

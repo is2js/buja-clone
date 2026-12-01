@@ -2,10 +2,11 @@ import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoom
 import {clinicSvg, clinicEventPoint} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
-import {clinicMarkerLabel} from '../clinic-marker-label.js';
+import {clinicPreviewLines, createOpeningBadge, is2026ClinicOpening, renderClinicPreview} from '../clinic-marker-label.js';
 import {catchmentGroupLabel,catchmentGroups,catchmentSvg} from '../clinic-catchment-overlay.js';
 import {FacilityCatchment,facilityCatchmentSummary} from '../clinic-catchment.js';
 import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from './linked-map-view.js';
+import {trafficVolume,trafficCoverage} from './station-ridership.js';
 import {OpeningMapScene} from './linked-map-3d.js';
 import {drawSurveySvg, SurveyMapState} from './linked-map-survey.js';
 import {CommercialOutlines} from './commercial-buildings.js';
@@ -256,7 +257,9 @@ class OpeningLinkedMap extends HTMLElement {
     marker.removeAttribute('title');
     marker.querySelector(':scope > title')?.remove();
     marker.setAttribute('aria-describedby',this.preview.id);
-    this.preview.textContent=marker.dataset.clinicPreview;
+    const lines=marker.clinicPreviewLines || this.groups?.[marker.dataset.clinicGroup]?.previewLines;
+    if (lines) renderClinicPreview(this.preview,lines);
+    else this.preview.textContent=marker.dataset.clinicPreview;
     this.preview.hidden=false;
     const box=marker.getBoundingClientRect(), frame=this.frame.getBoundingClientRect();
     const x=box.left+box.width/2-frame.left-this.frame.clientLeft;
@@ -451,6 +454,7 @@ class OpeningLinkedMap extends HTMLElement {
     const slot=this.querySelector('[data-choices]');
     slot.replaceChildren();
     let info=this.survey.selectedDescription() || this.stationLabel || '';
+    let showNew=false;
     const roomChoices=this.survey.roomChoiceIds.map(id=>this.survey.rooms.find(room=>room.id===id)).filter(Boolean);
     if (roomChoices.length) {
       info='같은 위치에 기록한 후보 호실 '+roomChoices.length+'개';
@@ -462,13 +466,16 @@ class OpeningLinkedMap extends HTMLElement {
       info=`가까이 표시된 기관 ${this.groupIndexes.length}곳`;
       for (const index of this.groupIndexes) {
         const row=this.rows[index],button=document.createElement('button');
-        button.type='button';button.dataset.place=String(index);button.textContent=clinicMarkerLabel(row.name,row.openedOn);slot.append(button);
+        button.type='button';button.dataset.place=String(index);renderClinicPreview(button,clinicPreviewLines([row]));slot.append(button);
       }
     } else if (!info && selected) {
       const label=selected.typeLabel || FACILITY_LABELS[selected.kind];
       info=[selected.name,label,selected.openedOn?'개설 '+selected.openedOn:'개설일 미제공'].filter(Boolean).join(' · ');
+      showNew=is2026ClinicOpening(selected);
     }
-    this.querySelector('[data-detail]').textContent=info;
+    const detail=this.querySelector('[data-detail]');
+    detail.textContent=info;
+    if(showNew)detail.append(' ',createOpeningBadge());
   }
 
   showStation(station) {
@@ -476,8 +483,15 @@ class OpeningLinkedMap extends HTMLElement {
     this.survey.roomChoiceIds=[];
     const name=metroStationName(station);
     const lines=new Set(station.lines.map(line=>line.name));
-    if(this.site?.name===name)for(const line of this.site.lines || [])lines.add(line);
-    this.groupIndexes=[];this.stationLabel=[name,...lines].join(' · ');this.updateDetails();
+    const site=this.stationCandidates?.find(candidate=>candidate.name===name &&
+      candidate.coordinate.every((v,i)=>v===station.coordinate[i]));
+    if(site)for(const line of site.lines)lines.add(line);
+    const detail=[name,...lines];
+    if(site?.traffic){
+      const volume=trafficVolume(site.traffic);
+      detail.push(Number.isFinite(site.traffic.dailyEvents)?'승하차 '+volume:volume,trafficCoverage(site.traffic));
+    }
+    this.groupIndexes=[];this.stationLabel=detail.filter(Boolean).join(' · ');this.updateDetails();
   }
 
   inspectSceneRows(rows) {

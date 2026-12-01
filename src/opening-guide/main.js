@@ -1,6 +1,8 @@
 import Alpine from 'alpinejs';
 import guideData from '../opening-guide-data.json';
 import catchments from './candidate-catchments.json';
+import trafficData from './station-traffic.json';
+import {stationTrafficFor, trafficVolume, trafficCoverage} from './station-ridership.js';
 import {housingText, housingCoverage} from './candidate-housing.js';
 import {siteAdvice, fieldPlaybook, fieldSources} from '../opening-guide-analysis.js';
 import '../opening-guide-rent.js';
@@ -9,7 +11,7 @@ import {decisionPanel} from './decision-panel.js';
 import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
 import './linked-map.js';
-import {clinicMarkerLabel} from '../clinic-marker-label.js';
+import {clinicPreviewLines, clinicPreviewText, renderClinicPreview, is2026ClinicOpening} from '../clinic-marker-label.js';
 import {visitRooms} from './visit-rooms.js';
 import {firstShopStop} from './first-shop-stop.js';
 import './visit-survey.css';
@@ -27,7 +29,8 @@ const stops = [
 const practices = ['western','korean'];
 const num = new Intl.NumberFormat('ko-KR');
 const benchmarks = guideData.comparisonSites || [];
-const candidates = [...guideData.sites, ...benchmarks].map(site=>({...site, housing:catchments.sites[site.id]}));
+const candidates = [...guideData.sites, ...benchmarks].map(site=>({...site, housing:catchments.sites[site.id],
+  traffic:stationTrafficFor(site,trafficData)}));
 const byId = new Map(candidates.map(site=>[site.id,site]));
 const sourceDates = Object.fromEntries(guideData.sources.map(source=>[source.id,source.asOf]));
 const rankTables = new Map();
@@ -92,14 +95,15 @@ function renderDistribution(svg, site, rows, radius, selectedIndex) {
     frag.append(hitLayer);
     for (const group of locations.values()) {
       const {place}=group[0], [x,y]=project(place.coordinate);
-      const label=group.map(({place})=>clinicMarkerLabel(place.name,place.openedOn)).join('\n');
+      const lines=clinicPreviewLines(group.map(item=>item.place));
+      const label=clinicPreviewText(lines);
       const marker=node('g',{class:'distribution-point',tabindex:0,role:'button','aria-label':label});
       const hit=node('circle',{cx:x,cy:y,r:8,fill:'transparent',cursor:'pointer'});
       hitLayer.append(hit);
       const dot=node('circle',{class:'distribution-dot',cx:x,cy:y,r:3.4,fill:pointColors[category(place)],stroke:'#09191c','stroke-width':.95});
       marker.append(dot);
       const show=()=>{
-        tooltip.textContent=label;
+        renderClinicPreview(tooltip,lines);
         tooltip.hidden=false;
         const box=frame.getBoundingClientRect(), point=dot.getBoundingClientRect();
         const left=point.left+point.width/2-box.left-tooltip.offsetWidth/2;
@@ -150,7 +154,7 @@ Alpine.data('openingGuide',()=>{
   const initialRadius = params.get('radius')==='1000' ? 1000 : 500;
   const initialRanking = rankTables.get(initialPractice + initialRadius);
   const initialSite = byId.get(params.get('site')) || byId.get(initialRanking[0].siteId);
-  const sourceRows = [...guideData.sources, ...catchments.sources, ...fieldSources];
+  const sourceRows = [...guideData.sources, ...catchments.sources, ...trafficData.sources, ...fieldSources];
   const openingCutoff = new Date(sourceDates.hira+'T00:00:00Z');
   openingCutoff.setUTCFullYear(openingCutoff.getUTCFullYear()-2);
   const openingStart = openingCutoff.toISOString().slice(0,10);
@@ -200,11 +204,11 @@ Alpine.data('openingGuide',()=>{
     get siteDecision(){return getSiteReport(this.siteId,this.practice,this.radius);},
     get preparationStages(){return [...new Set(this.siteDecision.checks.map(check=>check.stage))];},
     get visibleSites(){return this.sites.filter(s=>!this.city || s.area.includes(this.city));},
-    catalogLines, catalogLineColors, compactOpeningMonth,
+    catalogLines, catalogLineColors, compactOpeningMonth, is2026ClinicOpening,
     catalogRank(id){return this.rankLabel(this.ranks.find(row=>row.siteId===id));},
     get ring(){return this.site.rings?.[this.radius] || {};},
     get housing(){return this.site.housing?.[this.radius];},
-    housingText, housingCoverage,
+    housingText, housingCoverage, trafficVolume, trafficCoverage,
     get radiusLabel(){return this.radius===1000?'1km':'500m';},
     get scopeLabel(){return this.directoryScope==='all'?'병·의원 전체':this.directoryScope==='practice'?this.practiceLabel:'한의원 + 정형·통증 의원';},
     get nearbyRows(){

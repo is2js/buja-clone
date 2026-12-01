@@ -1,0 +1,358 @@
+{
+  "period": "2026-10-18~2026-10-31",
+  "days": 14,
+  "sources": [
+    {
+      "id": "seoul-transit",
+      "label": "서울특별시 지하철호선별 역별 승하차 인원 정보",
+      "url": "https://data.seoul.go.kr/dataList/OA-12914/F/1/datasetView.do",
+      "note": "교통카드 일별 승차·하차 합계. 원자료 분당선은 수인분당선으로 연결."
+    },
+    {
+      "id": "molit-stcis",
+      "label": "국토교통부 교통카드빅데이터 통합정보시스템 정류장별 이용량",
+      "url": "https://www.data.go.kr/data/15071607/fileData.do",
+      "queryUrl": "https://stcis.go.kr/pivotIndi/wpsPivotIndicator.do?siteGb=P&indiClss=IC03&indiSel=IC0308",
+      "note": "철도 정류장ID별 시간대 승차·하차 합계. 환승·왕복 이용자의 중복 제거 자료 없음."
+    }
+  ],
+  "sites": {
+    "gwanggyo": {
+      "status": "available",
+      "dailyEvents": 7173,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 7173,
+          "sourceId": "molit-stcis",
+          "stationId": "4319"
+        }
+      ],
+      "missingLines": []
+    },
+    "gwanggyo-jungang": {
+      "status": "available",
+      "dailyEvents": 25127,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 25127,
+          "sourceId": "molit-stcis",
+          "stationId": "4318"
+        }
+      ],
+      "missingLines": []
+    },
+    "sanghyeon": {
+      "status": "available",
+      "dailyEvents": 18495,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 18495,
+          "sourceId": "molit-stcis",
+          "stationId": "4317"
+        }
+      ],
+      "missingLines": []
+    },
+    "seongbok": {
+      "status": "available",
+      "dailyEvents": 32649,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 32649,
+          "sourceId": "molit-stcis",
+          "stationId": "4316"
+        }
+      ],
+      "missingLines": []
+    },
+    "suji-gu-office": {
+      "status": "available",
+      "dailyEvents": 28594,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 28594,
+          "sourceId": "molit-stcis",
+          "stationId": "4315"
+        }
+      ],
+      "missingLines": []
+    },
+    "dongcheon": {
+      "status": "available",
+      "dailyEvents": 18631,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 18631,
+          "sourceId": "molit-stcis",
+          "stationId": "4314"
+        }
+      ],
+      "missingLines": []
+    },
+    "migeum": {
+      "status": "available",
+      "dailyEvents": 58547,
+      "lines": [
+        {
+          "name": "수인분당선",
+          "dailyEvents": 30614,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "신분당선",
+          "dailyEvents": 27932,
+          "sourceId": "molit-stcis",
+          "stationId": "4313"
+        }
+      ],
+      "missingLines": []
+    },
+    "jeongja": {
+      "status": "available",
+      "dailyEvents": 53852,
+      "lines": [
+        {
+          "name": "수인분당선",
+          "dailyEvents": 37954,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "신분당선",
+          "dailyEvents": 15898,
+          "sourceId": "molit-stcis",
+          "stationId": "4312"
+        }
+      ],
+      "missingLines": []
+    },
+    "pangyo": {
+      "status": "available",
+      "dailyEvents": 77618,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 65341,
+          "sourceId": "molit-stcis",
+          "stationId": "4311"
+        },
+        {
+          "name": "경강선",
+          "dailyEvents": 12277,
+          "sourceId": "seoul-transit"
+        }
+      ],
+      "missingLines": []
+    },
+    "cheonggyesan": {
+      "status": "available",
+      "dailyEvents": 10348,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 10348,
+          "sourceId": "molit-stcis",
+          "stationId": "4310"
+        }
+      ],
+      "missingLines": []
+    },
+    "yangjae-forest": {
+      "status": "available",
+      "dailyEvents": 27599,
+      "lines": [
+        {
+          "name": "신분당선",
+          "dailyEvents": 27599,
+          "sourceId": "molit-stcis",
+          "stationId": "4309"
+        }
+      ],
+      "missingLines": []
+    },
+    "yangjae": {
+      "status": "available",
+      "dailyEvents": 94273,
+      "lines": [
+        {
+          "name": "3호선",
+          "dailyEvents": 74955,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "신분당선",
+          "dailyEvents": 19319,
+          "sourceId": "molit-stcis",
+          "stationId": "4308"
+        }
+      ],
+      "missingLines": []
+    },
+    "gangnam": {
+      "status": "available",
+      "dailyEvents": 194380,
+      "lines": [
+        {
+          "name": "2호선",
+          "dailyEvents": 153747,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "신분당선",
+          "dailyEvents": 40632,
+          "sourceId": "molit-stcis",
+          "stationId": "4307"
+        }
+      ],
+      "missingLines": []
+    },
+    "sinnonhyeon": {
+      "status": "available",
+      "dailyEvents": 85294,
+      "lines": [
+        {
+          "name": "9호선",
+          "dailyEvents": 63022,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "신분당선",
+          "dailyEvents": 22272,
+          "sourceId": "molit-stcis",
+          "stationId": "4306"
+        }
+      ],
+      "missingLines": []
+    },
+    "nonhyeon": {
+      "status": "available",
+      "dailyEvents": 47100,
+      "lines": [
+        {
+          "name": "7호선",
+          "dailyEvents": 37101,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "신분당선",
+          "dailyEvents": 9999,
+          "sourceId": "molit-stcis",
+          "stationId": "4305"
+        }
+      ],
+      "missingLines": []
+    },
+    "sinsa": {
+      "status": "available",
+      "dailyEvents": 68475,
+      "lines": [
+        {
+          "name": "3호선",
+          "dailyEvents": 52656,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "신분당선",
+          "dailyEvents": 15819,
+          "sourceId": "molit-stcis",
+          "stationId": "4304"
+        }
+      ],
+      "missingLines": []
+    },
+    "daejang": {
+      "status": "not-applicable",
+      "dailyEvents": null,
+      "lines": [],
+      "missingLines": []
+    },
+    "ori": {
+      "status": "available",
+      "dailyEvents": 20422,
+      "lines": [
+        {
+          "name": "수인분당선",
+          "dailyEvents": 20422,
+          "sourceId": "seoul-transit"
+        }
+      ],
+      "missingLines": []
+    },
+    "sunae": {
+      "status": "available",
+      "dailyEvents": 23931,
+      "lines": [
+        {
+          "name": "수인분당선",
+          "dailyEvents": 23931,
+          "sourceId": "seoul-transit"
+        }
+      ],
+      "missingLines": []
+    },
+    "seohyeon": {
+      "status": "available",
+      "dailyEvents": 47499,
+      "lines": [
+        {
+          "name": "수인분당선",
+          "dailyEvents": 47499,
+          "sourceId": "seoul-transit"
+        }
+      ],
+      "missingLines": []
+    },
+    "imae": {
+      "status": "available",
+      "dailyEvents": 13045,
+      "lines": [
+        {
+          "name": "수인분당선",
+          "dailyEvents": 10980,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "경강선",
+          "dailyEvents": 2065,
+          "sourceId": "seoul-transit"
+        }
+      ],
+      "missingLines": []
+    },
+    "jukjeon": {
+      "status": "available",
+      "dailyEvents": 29695,
+      "lines": [
+        {
+          "name": "수인분당선",
+          "dailyEvents": 29695,
+          "sourceId": "seoul-transit"
+        }
+      ],
+      "missingLines": []
+    },
+    "seongnam": {
+      "status": "available",
+      "dailyEvents": 6394,
+      "lines": [
+        {
+          "name": "경강선",
+          "dailyEvents": 2786,
+          "sourceId": "seoul-transit"
+        },
+        {
+          "name": "GTX-A",
+          "dailyEvents": 3608,
+          "sourceId": "molit-stcis",
+          "stationId": "9008"
+        }
+      ],
+      "missingLines": []
+    }
+  }
+}

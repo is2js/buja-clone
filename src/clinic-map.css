@@ -16,6 +16,10 @@ button.catchment-scene-pin { z-index:4;display:grid;place-items:center;width:24p
 .clinic-hit-area { fill:transparent; pointer-events:all; }
 .clinic-map-symbol .clinic-glyph { fill:var(--clinic-ink); stroke:white; stroke-width:1.6px; }
 .clinic-map-symbol text { fill:white; font:700 10px system-ui,sans-serif; dominant-baseline:central; text-anchor:middle; pointer-events:none; }
+.clinic-new-badge { display:inline-block; vertical-align:.15em; padding:1px 3px; border-radius:3px; background:#ffdf93; color:#553200; font:750 8px/1.2 system-ui,sans-serif; letter-spacing:.025em; white-space:nowrap; }
+.clinic-map-symbol .clinic-new-flag rect { fill:#ffdf93; stroke:#735019; stroke-width:.5; }
+.clinic-map-symbol .clinic-new-flag text { fill:#553200; font:750 6px system-ui,sans-serif; }
+.clinic-scene-symbol > .clinic-new-badge { position:absolute; top:-5px; right:-10px; padding:1px 2px; font-size:7px; pointer-events:none; }
 .clinic-map-symbol:hover .clinic-glyph, .clinic-map-symbol:focus-visible .clinic-glyph, .clinic-map-symbol.is-selected .clinic-glyph { stroke:#3e260c; stroke-width:2.5px; }
 .clinic-scene-symbol { --size:24px; width:var(--size); height:var(--size); padding:0; display:grid; place-items:center; border:1.5px solid white; border-radius:50%; background:var(--clinic-ink); color:white; font:700 10px/1 system-ui,sans-serif; box-shadow:0 1px 4px #152d3f66; cursor:pointer; z-index:5; }
 .clinic-scene-symbol.clinic-pharmacy { border-radius:5px; }

@@ -6,6 +6,7 @@ import { createClinicController } from '../src/clinic-ui.js';
 import { metroFeatures, metroSvg, visibleMetroStations } from '../src/clinic-metro-map.js';
 import { createMapController, mapProjection } from '../src/map.js';
 import { distanceMeters } from '../src/walking.js';
+import {is2026ClinicOpening} from '../src/clinic-marker-label.js';
 
 const center = [127.07,37.35];
 const [cx,cy] = mapProjection.toXY(...center);
@@ -37,6 +38,15 @@ test('field markers distinguish the four clinical types and exclude dental and u
   assert.deepEqual(group.rows.map(row=>row.id),['의원']);
 });
 
+test('NEW uses the registered 2026 date and is restricted to clinics and Korean clinics',()=>{
+  for (const kind of ['clinic','koreanClinic']) {
+    for (const date of ['2026-01-01','2026-12-31']) assert.equal(is2026ClinicOpening({kind,openedOn:date}),true);
+    for (const date of [null,'2025-12-31','2027-01-01','2026-02-29','2026-04-31','2026-13-01']) assert.equal(is2026ClinicOpening({kind,openedOn:date}),false);
+  }
+  for (const kind of ['pharmacy','hospital','koreanHospital','dentalClinic']) assert.equal(is2026ClinicOpening({kind,openedOn:'2026-01-15'}),false);
+  assert.equal(is2026ClinicOpening({kind:'clinic',typeLabel:'치과의원',openedOn:'2026-02-04'}),false);
+});
+
 test('facility previews use the registered month for each row and keep grouped marker actions',()=>{
   const rows=[
     {...facility('한결한의원',center),openedOn:'2026-03-01'},
@@ -45,10 +55,12 @@ test('facility previews use the registered month for each row and keep grouped m
     facility('나무한방병원',center,'koreanHospital'),
   ];
   const [single]=clinicGroups(rows.slice(0,1),profile);
-  assert.equal(single.label,'한결한의원 · 개설 26. 03');
-  const expected='한결한의원 · 개설 26. 03\n동네의원 · 개설일 미상\n열린약국 · 약국\n외 1곳';
+  assert.equal(single.label,'한결한의원 · 개설 26. 03 · NEW');
+  assert.match(clinicSvg({active:true,points:rows.slice(0,1)},view,mapProjection).markup,/clinic-new-flag/);
+  const expected='한결한의원 · 개설 26. 03 · NEW\n동네의원 · 개설일 미상\n열린약국 · 약국\n외 1곳';
   const {markup,groups}=clinicSvg({active:true,points:rows},view,mapProjection);
   assert.equal(groups[0].preview,expected);
+  assert.doesNotMatch(markup,/clinic-new-flag/);
   assert.match(groups[0].label,/4곳 · 목록 보기/);
   assert.ok(markup.includes('data-clinic-preview="'+expected+'"'));
 });
@@ -236,7 +248,7 @@ test('3D marker focus, pinned details, walking and candidate picking share one e
   layer.setState(state);
   assert.equal(drawn.size,2);
   const [group,candidate]=[...drawn].map(m=>m.element);
-  assert.equal(group.attrs['data-clinic-preview'],'하나한의원 · 개설 26. 03\n함께약국 · 약국');
+  assert.equal(group.attrs['data-clinic-preview'],'하나한의원 · 개설 26. 03 · NEW\n함께약국 · 약국');
   assert.equal(candidate.attrs['data-clinic-preview'],undefined);
   layer.setState({...state,candidates:state.candidates.map(c=>({...c,coordinate:[...c.coordinate]}))});
   assert.equal([...drawn][0].element,group);

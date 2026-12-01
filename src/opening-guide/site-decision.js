@@ -2,6 +2,7 @@
 // A station's jurisdiction is a starting point; a candidate unit may lie across a boundary.
 import {housingText, housingCoverage} from './candidate-housing.js';
 import {rankLabel, scoreLabel} from './ranking.js';
+import {trafficVolume} from './station-ridership.js';
 const localOffices = {
   '41117': {label:'수원시 영통구보건소 보건행정과', url:'https://health.suwon.go.kr/departments_04.asp?page_code=sub01010204&part=37401060000'},
   '41465': {label:'용인시 수지구보건소 개설신고 안내', url:'https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1036&q_bbscttSn=20220929171909403'},
@@ -122,9 +123,9 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
   }
   const missing = selectedRank?.missing?.join(', ') || '산출 자료';
   const coverageNote = selectedRank?.maxScore === 80
-    ? ' 아파트 자료가 불완전해 100점 순위를 보류하고 의료·상권 80점 기준으로 비교합니다.' : '';
+    ? ' 참고 순위는 의료기관·등록 업소·역 승하차를 합친 80점 기준입니다.' : '';
   const provisionalNote = selectedRank?.lowerBoundScore != null
-    ? ' 확인된 세대를 포함한 잠정 합계는 ' + selectedRank.lowerBoundScore + ' / 100점입니다.' : '';
+    ? ' 아파트 세대와 역 승하차 확인분을 포함한 잠정 합계는 ' + selectedRank.lowerBoundScore + ' / 100점입니다.' : '';
   return {
     headline:advice?.headline || site.name + ' 후보 호실 점검',
     verdict:site.name + '의 ' + currentRadius + ' 답사 순위는 ' + rankText(selectedRank) + '입니다. ' +
@@ -135,9 +136,13 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
         ', ' + adjacentName + ' ' + adjacentCount + '. ' + competitorVisit},
       {title:'주변 아파트와 상권',body:site.name + ' 반경 ' + currentRadius + ' 아파트 ' + housingText(housing) +
         ', 등록 업소 ' + quantity(ring.shops,'곳') + '. ' + housingCoverage(housing)},
+      {title:'역세권 유동',body:trafficVolume(site.traffic) + '. ' + (site.anchorType==='bus'
+        ? '정류장에서 생활상가로 향하는 보행을 출퇴근과 토요일에 각각 확인하세요.'
+        : '출구별 승강기 위치와 횡단 대기를 기록하고, 역에서 나온 보행자가 후보 건물 앞을 실제로 지나는지 확인하세요.')},
     ],
     scoreRows:selectedRank?.components || [],
-    scoreNote:selectedRank?.score == null ? missing + ' 확인이 필요해 점수를 보류합니다.' :
+    scoreNote:selectedRank?.score == null ? missing + ' 자료 조건을 충족하지 않아 순위를 보류합니다.' +
+      (selectedRank?.medicalAndShops != null ? ' 의료기관·등록 업소 소계는 ' + selectedRank.medicalAndShops + ' / 70점입니다.' : '') + provisionalNote :
       '직접 비교 대상인 ' + directName + '은 500m 안 ' + directCounts[0] + ', 1km 안 ' + directCounts[1] +
         '입니다.' + coverageNote + provisionalNote + ' 호실 월세·보행시간은 현장에서 확인하세요.',
     decisions:[
@@ -148,6 +153,7 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
     ],
     checks:preparationChecks(korean),
     localOffice,
-    sourceDate:'의료기관 ' + (dates.hira || '기준일 미상') + ' · 상가 ' + (dates.shops || '기준일 미상') + ' · 아파트 ' + (housing?.asOf || '기준일 미상'),
+    sourceDate:'의료기관 ' + (dates.hira || '기준일 미상') + ' · 상가 ' + (dates.shops || '기준일 미상') + ' · 아파트 ' + (housing?.asOf || '기준일 미상') +
+      (site.traffic?.lines?.length ? ' · 역 승하차 ' + site.traffic.period : ''),
   };
 }

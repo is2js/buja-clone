@@ -1,6 +1,7 @@
 import { clinicGroups, clinicRadiusRing } from './clinic-map.js';
 import { metroFeatures, visibleMetroStations } from './clinic-metro-map.js';
 import {createCatchmentSceneOverlay} from './clinic-catchment-overlay.js';
+import {createOpeningBadge} from './clinic-marker-label.js';
 
 const collection = features => ({type:'FeatureCollection',features});
 
@@ -75,6 +76,12 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
         } else onInspect?.(group.rows,true);
       },()=>{ if (!group.zoomable) onInspect?.(group.rows,false); },group.rows.includes(state.selectedPoint));
       button.setAttribute('data-clinic-preview',group.preview);
+      button.clinicPreviewLines=group.previewLines;
+      if (group.newOpening) {
+        const badge=createOpeningBadge();
+        badge.setAttribute('aria-hidden','true');
+        button.appendChild(badge);
+      }
       // MapLibre also listens on the canvas container that holds these buttons.
       // Only the top marker owns hover; keep drag movement available to the map.
       button.addEventListener('mousemove',event=>{ if (!event.buttons) event.stopPropagation(); });

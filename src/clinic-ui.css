@@ -56,7 +56,7 @@
 .clinic-data-stamp {flex-wrap:wrap;margin:5px 0 10px;color:#476350;font-size:12px}
 .clinic-data-stamp a,.clinic-field .clinic-muted a {color:#125d4a;font-weight:650;text-decoration:underline}
 .clinic-panel .clinic-find-row {display:grid;grid-template-columns:1fr auto;min-height:48px;width:100%;gap:0 6px;padding:7px 0;border:0;border-bottom:1px solid #e0e9e4;text-align:left;background:transparent}
-.clinic-find-row span {font-size:11px;font-weight:400;color:#587064}.clinic-find-row i {grid-column:2;grid-row:1 / span 2;align-self:center;font:inherit;color:#1b624d}
+.clinic-find-row > span {font-size:11px;font-weight:400;color:#587064}.clinic-find-row i {grid-column:2;grid-row:1 / span 2;align-self:center;font:inherit;color:#1b624d}
 .clinic-candidate-brief {padding:12px;margin:8px 0;background:#eff6f1;border:1px solid #ccdfd1;border-radius:9px}
 .clinic-candidate-brief h3 {font-weight:bold;font-size:17px}
 .clinic-walk-link {display:inline-flex;align-items:center;min-height:44px;color:#195b49;font-weight:650;text-decoration:underline}

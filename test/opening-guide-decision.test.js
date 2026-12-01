@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import data from '../src/opening-guide-data.json' with {type:'json'};
 import housing from '../src/opening-guide/candidate-catchments.json' with {type:'json'};
+import trafficData from '../src/opening-guide/station-traffic.json' with {type:'json'};
+import {stationTrafficFor, trafficVolume} from '../src/opening-guide/station-ridership.js';
 import {siteAdvice} from '../src/opening-guide-analysis.js';
 import {buildSiteDecision} from '../src/opening-guide/site-decision.js';
 import {rankOpeningSites} from '../src/opening-guide/ranking.js';
 
-const sites = [...data.sites, ...data.comparisonSites].map(site=>({...site,housing:housing.sites[site.id]}));
+const sites = [...data.sites, ...data.comparisonSites].map(site=>({...site,housing:housing.sites[site.id],
+  traffic:stationTrafficFor(site,trafficData)}));
 const dates = Object.fromEntries(data.sources.map(s => [s.id,s.asOf]));
 
 test('each site dossier matches its own score, catchment, clinic profile and official district office', () => {
@@ -23,7 +26,9 @@ test('each site dossier matches its own score, catchment, clinic profile and off
         assert.deepEqual(dossier.scoreRows, rank.components);
         assert.equal(dossier.headline,siteAdvice[site.id].headline);
         assert.ok(dossier.priorities[0].body.includes(siteAdvice[site.id].profiles[practice]));
-        assert.equal(dossier.priorities.length,3);
+        assert.equal(dossier.priorities.length,4);
+        assert.ok(dossier.priorities[3].body.includes(trafficVolume(site.traffic)));
+        assert.ok(rank.components.find(c=>c.id==='traffic').raw.includes(trafficVolume(site.traffic)));
         assert.ok(dossier.priorities[2].body.includes(site.name + ' 반경 ' + (radius===500?'500m':'1km') + ' 아파트'));
         if (rank.maxScore===80 && rank.rank!=null) assert.match(dossier.verdict,/참고 .*위.*80점/);
         assert.ok(dossier.localOffice.label.includes(site.area.split(' ')[1]));
