@@ -16,6 +16,14 @@
         "missingCount": 0,
         "source": "수원시 공동주택현황 · 한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-09-15 / 2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 10132,
+        "complexCount": 17,
+        "missingCount": 0,
+        "source": "수원시 공동주택현황 · 한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-09-15 / 2026-08-31"
       }
     },
     "gwanggyo-jungang": {
@@ -34,6 +42,14 @@
         "missingCount": 0,
         "source": "수원시 공동주택현황",
         "asOf": "2026-09-15"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 16727,
+        "complexCount": 20,
+        "missingCount": 0,
+        "source": "수원시 공동주택현황 · 한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-09-15 / 2026-08-31"
       }
     },
     "sanghyeon": {
@@ -49,6 +65,14 @@
         "status": "partial",
         "households": 10573,
         "complexCount": 15,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치 · 수원시 공동주택현황",
+        "asOf": "2026-08-31 / 2026-09-15"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 22097,
+        "complexCount": 33,
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치 · 수원시 공동주택현황",
         "asOf": "2026-08-31 / 2026-09-15"
@@ -70,6 +94,14 @@
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 41692,
+        "complexCount": 62,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
       }
     },
     "suji-gu-office": {
@@ -85,6 +117,14 @@
         "status": "partial",
         "households": 10014,
         "complexCount": 18,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 23155,
+        "complexCount": 36,
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
@@ -106,6 +146,14 @@
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 17904,
+        "complexCount": 36,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
       }
     },
     "migeum": {
@@ -121,6 +169,14 @@
         "status": "partial",
         "households": 11000,
         "complexCount": 14,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 16813,
+        "complexCount": 25,
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
@@ -142,6 +198,14 @@
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 13188,
+        "complexCount": 19,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
       }
     },
     "pangyo": {
@@ -160,6 +224,14 @@
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 21284,
+        "complexCount": 28,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
       }
     },
     "cheonggyesan": {
@@ -172,6 +244,14 @@
         "asOf": "2026-11-05"
       },
       "1000": {
+        "status": "partial",
+        "households": 4521,
+        "complexCount": 7,
+        "missingCount": 0,
+        "source": "서울시 공동주택 아파트 정보",
+        "asOf": "2026-11-05"
+      },
+      "1500": {
         "status": "partial",
         "households": 4521,
         "complexCount": 7,
@@ -196,6 +276,14 @@
         "missingCount": 0,
         "source": "서울시 공동주택 아파트 정보",
         "asOf": "2026-11-05"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 5862,
+        "complexCount": 12,
+        "missingCount": 0,
+        "source": "서울시 공동주택 아파트 정보",
+        "asOf": "2026-11-05"
       }
     },
     "yangjae": {
@@ -214,6 +302,14 @@
         "missingCount": 0,
         "source": "서울시 공동주택 아파트 정보",
         "asOf": "2026-11-05"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 13916,
+        "complexCount": 36,
+        "missingCount": 1,
+        "source": "서울시 공동주택 아파트 정보",
+        "asOf": "2026-11-05"
       }
     },
     "gangnam": {
@@ -229,6 +325,14 @@
         "status": "partial",
         "households": 12061,
         "complexCount": 24,
+        "missingCount": 1,
+        "source": "서울시 공동주택 아파트 정보",
+        "asOf": "2026-11-05"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 20534,
+        "complexCount": 41,
         "missingCount": 1,
         "source": "서울시 공동주택 아파트 정보",
         "asOf": "2026-11-05"
@@ -250,6 +354,14 @@
         "missingCount": 0,
         "source": "서울시 공동주택 아파트 정보",
         "asOf": "2026-11-05"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 24069,
+        "complexCount": 39,
+        "missingCount": 2,
+        "source": "서울시 공동주택 아파트 정보",
+        "asOf": "2026-11-05"
       }
     },
     "nonhyeon": {
@@ -266,6 +378,14 @@
         "households": 8750,
         "complexCount": 15,
         "missingCount": 3,
+        "source": "서울시 공동주택 아파트 정보",
+        "asOf": "2026-11-05"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 28926,
+        "complexCount": 52,
+        "missingCount": 5,
         "source": "서울시 공동주택 아파트 정보",
         "asOf": "2026-11-05"
       }
@@ -286,6 +406,14 @@
         "missingCount": 4,
         "source": "서울시 공동주택 아파트 정보",
         "asOf": "2026-11-05"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 21947,
+        "complexCount": 42,
+        "missingCount": 5,
+        "source": "서울시 공동주택 아파트 정보",
+        "asOf": "2026-11-05"
       }
     },
     "daejang": {
@@ -298,6 +426,14 @@
         "asOf": "2026-08-31"
       },
       "1000": {
+        "status": "partial",
+        "households": 2783,
+        "complexCount": 4,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
+      },
+      "1500": {
         "status": "partial",
         "households": 2783,
         "complexCount": 4,
@@ -322,6 +458,14 @@
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 23323,
+        "complexCount": 46,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
       }
     },
     "sunae": {
@@ -337,6 +481,14 @@
         "status": "partial",
         "households": 3290,
         "complexCount": 5,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 16618,
+        "complexCount": 18,
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
@@ -358,6 +510,14 @@
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 23957,
+        "complexCount": 29,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
       }
     },
     "imae": {
@@ -373,6 +533,14 @@
         "status": "partial",
         "households": 14213,
         "complexCount": 19,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 23121,
+        "complexCount": 27,
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
@@ -394,6 +562,14 @@
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 18570,
+        "complexCount": 44,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
       }
     },
     "seongnam": {
@@ -409,6 +585,14 @@
         "status": "partial",
         "households": 16780,
         "complexCount": 22,
+        "missingCount": 0,
+        "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
+        "asOf": "2026-08-31"
+      },
+      "1500": {
+        "status": "partial",
+        "households": 23141,
+        "complexCount": 30,
         "missingCount": 0,
         "source": "한국부동산원 단지 세대수 · 경기데이터드림 단지 내 놀이시설 위치",
         "asOf": "2026-08-31"

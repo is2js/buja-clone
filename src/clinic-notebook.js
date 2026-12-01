@@ -1,3 +1,5 @@
+import {guideRadii} from './opening-guide/radii.js';
+
 export const CLINIC_KINDS = Object.freeze({koreanClinic:'한의원', clinic:'의원', koreanHospital:'한방병원', hospital:'양방병원'});
 // Keep original category IDs for existing notebooks and labels for nearby pharmacies.
 export const FACILITY_LABELS = Object.freeze({...CLINIC_KINDS, pharmacy:'약국', dentalClinic:'치과의원', other:'기타 의료기관'});
@@ -16,7 +18,7 @@ export const CHECKS = [
 ];
 export const COSTS = [['deposit','보증금'],['rent','월세'],['management','월 관리비'],['premium','권리금'],['parkingFee','월 주차비']];
 export const SLOTS = ['A','B','C'];
-export const RADII = [300,500,1000];
+export const RADII = [300,...guideRadii];
 const str = (s,max) => typeof s === 'string' ? s.slice(0,max) : '';
 export function costValue(value) {
   if(typeof value!=='number' && (typeof value!=='string' || !value.trim()))return null;

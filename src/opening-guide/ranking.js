@@ -1,5 +1,6 @@
 import {housingText} from './candidate-housing.js';
 import {trafficCoverage, trafficVolume} from './station-ridership.js';
+import {guideRadii, radiusLabel} from './radii.js';
 
 const number = new Intl.NumberFormat('ko-KR');
 const directWeight = 45;
@@ -18,8 +19,8 @@ export const rankingMethod = [
   '전체 후보 순위는 같은 진료 유형 공급 45점, 인접 유형 공급 15점, 주변 등록 업소 10점을 합친 70점 만점입니다. 역과 판교대장동 정류장에 같은 기준을 적용합니다. 배점과 기준값은 임장 비교를 위한 가정입니다.',
   '한의원 공급은 한의원 수와 심평원 신고 한의사 수의 평균으로 비교합니다. 한의원 한 곳에 한 명이 신고돼 있으면 1, 두 명이면 1.5로 셉니다. 인력 가중치는 입지를 비교하기 위해 정한 가정입니다. 실제 진료 요일과 교대 여부는 현장에서 확인하세요.',
   '한의원 모드의 인접 공급은 정형외과·마취통증의학과 중 하나 이상을 신고한 의원 수입니다. 의원 모드에서는 이 의원 수가 직접 공급, 한의원과 한의사 수가 인접 공급에 들어갑니다. 심평원 집계로 개별 의원의 통증진료 담당 인원과 진료시간을 구분하기 어렵습니다.',
-  '반경 내 아파트는 대표 좌표가 확인된 단지의 등록 세대수를 합산해 참고 정보로 보여줍니다. 역세권 순위에서 세대수가 완전 집계되면 500m에서 3,000세대, 면적이 4배인 1km에서 12,000세대가 20점입니다. 기관·업소 기준값도 면적에 비례해 조정합니다.',
-  '역세권 유동의 대리 지표로 역별 하루 평균 승차·하차 건수를 사용합니다. 일평균 5만 건을 만점으로 두며 역 이용량은 500m와 1km에서 같습니다. 한 사람이 왕복하거나 환승하는 과정에서 여러 건이 기록될 수 있습니다. 호실 앞 통행과 방문 수요는 출구별로 직접 확인하세요.',
+  '반경 안에 대표 좌표가 있는 아파트의 등록 세대수를 합산합니다. 역세권 순위에서 세대수가 완전 집계되면 500m는 3,000세대, 1km는 12,000세대, 1.5km는 27,000세대에서 20점입니다. 의료기관과 등록 업소의 기준값도 500m 원의 면적에 비례해 각각 1배·4배·9배로 조정합니다.',
+  '역별 하루 평균 승차·하차 건수는 세 반경에 같은 값을 적용하며 일평균 5만 건에서 10점입니다. 한 사람이 왕복하거나 환승하는 과정에서 여러 건이 기록될 수 있습니다. 출구에서 후보 호실까지 이어지는 통행은 직접 확인하세요.',
   '역세권 순위에서는 의료기관·업소에 역 승하차 10점과 아파트 20점을 더합니다. 다섯 항목이 완전한 역이 없으면 아파트를 제외한 80점 기준을 적용합니다. 정류장 후보는 전체 후보 순위에서 비교하고, 승하차가 일부만 집계된 역은 역세권 순위를 보류합니다.',
   '각 항목을 정수로 반올림해 더합니다. 같은 기준에서 동점이면 공동 순위입니다. 진료과목이나 신고 인력 등 선택한 순위에 필요한 자료가 빠지면 해당 후보의 순위를 보류합니다. 반경을 바꿨을 때 순서가 달라지는 곳은 두 반경 사이의 동선을 걸어 보세요.',
 ];
@@ -87,18 +88,18 @@ function scalePart({id, label, value, max, reference, area, unit}) {
 function evaluate(site, practice, radius) {
   const ring = site.rings?.[radius];
   const areaFactor = (radius / 500) ** 2;
-  const radiusLabel = radius === 500 ? '500m' : '1km';
-  const korean = koreanSupply(site,radius,radiusLabel,count(ring?.korean));
+  const area = radiusLabel(radius) + ' 안';
+  const korean = koreanSupply(site,radius,radiusLabel(radius),count(ring?.korean));
   const westernCount = count(ring?.musculoskeletal);
   const western = {name:'정형·통증 신고 의원', measure:'신고 의원 수',
     value:ring?.departmentUnknown===0 ? westernCount : null,
-    raw:(westernCount===null ? '기관 수 미확인' : radiusLabel+' 안 '+number.format(westernCount)+'곳') +
+    raw:(westernCount===null ? '기관 수 미확인' : area+' '+number.format(westernCount)+'곳') +
       (ring?.departmentUnknown===0 ? '' : ' · 진료과목 연결 미확인')};
   const [direct, adjacent] = practice === 'korean' ? [korean, western] : [western, korean];
   const housing = site.housing?.[radius];
   const housingPart = scalePart({id:'housing', label:'주변 아파트 세대', value:count(housing?.households),
-    max:housingWeight, reference:areaFactor * householdReference, area:radiusLabel + ' 안', unit:'세대'});
-  housingPart.raw = radiusLabel + ' 안 ' + housingText(housing);
+    max:housingWeight, reference:areaFactor * householdReference, area, unit:'세대'});
+  housingPart.raw = area + ' ' + housingText(housing);
   if (housing?.status !== 'available' || housing.missingCount > 0) {
     housingPart.observedPoints = housing?.status === 'partial' ? housingPart.points : null;
     housingPart.points = null;
@@ -113,7 +114,7 @@ function evaluate(site, practice, radius) {
     applicable:traffic?.status !== 'not-applicable',
     observedPoints:traffic?.status === 'partial' ? observedTraffic : null,
     raw:[trafficVolume(traffic),trafficCoverage(traffic)].filter(Boolean).join(' · '),
-    formula:traffic?.status==='not-applicable' ? '' : `${trafficWeight} × 일평균 승하차 ÷ ${number.format(trafficReference)}를 반올림합니다 (최대 ${trafficWeight}점). 500m·1km 공통입니다.`,
+    formula:traffic?.status==='not-applicable' ? '' : `${trafficWeight} × 일평균 승하차 ÷ ${number.format(trafficReference)}를 반올림합니다 (최대 ${trafficWeight}점). 500m·1km·1.5km 공통입니다.`,
     sources:traffic?.sources || [],
   };
   const components = [
@@ -121,7 +122,7 @@ function evaluate(site, practice, radius) {
     supplyPart('adjacent',adjacent,adjacentWeight,areaFactor * adjacentReference),
     housingPart,
     scalePart({id:'shops', label:'주변 등록 업소', value:count(ring?.shops), max:shopsWeight,
-      reference:areaFactor * shopReference, area:radiusLabel + ' 안', unit:'곳'}),
+      reference:areaFactor * shopReference, area, unit:'곳'}),
     trafficPart,
   ];
   const score = components.every(part => part.points != null) ? components.reduce((sum, part) => sum + part.points, 0) : null;
@@ -131,7 +132,7 @@ function evaluate(site, practice, radius) {
   const withTraffic = medicalAndShops != null && trafficPart.points != null ? medicalAndShops + trafficPart.points : null;
   const observed = components.map(part => part.points ?? part.observedPoints);
   const lowerBoundScore = score == null && observed.every(Number.isFinite) ? observed.reduce((a,b)=>a+b,0) : null;
-  return {siteId:site.id, siteName:site.name, score, maxScore:100, lowerBoundScore, medicalAndShops, withTraffic,
+  return {siteId:site.id, siteName:site.name, radius, score, maxScore:100, lowerBoundScore, medicalAndShops, withTraffic,
     rank:null, tied:false, components};
 }
 
@@ -154,7 +155,7 @@ export function partLabel(part) {
 }
 
 export function rankOpeningSites(sites, practice = 'korean', radius = 500, basis = 'integrated') {
-  if (!['korean', 'western'].includes(practice) || ![500, 1000].includes(radius) || !['integrated','station'].includes(basis)) {
+  if (!['korean', 'western'].includes(practice) || !guideRadii.includes(radius) || !['integrated','station'].includes(basis)) {
     throw new RangeError('지원하는 진료 유형, 반경과 순위 기준을 선택하세요.');
   }
   const rows = sites.map(site => evaluate(site, practice, radius));

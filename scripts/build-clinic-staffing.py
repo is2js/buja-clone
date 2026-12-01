@@ -83,7 +83,7 @@ def build(folder, guide_path):
     rings = {}
     for site in sites:
         rings[site['id']] = {}
-        for radius in ('500', '1000'):
+        for radius in site['rings']:
             groups = {}
             for group in ('korean', 'western'):
                 ids = [r['id'] for r in site['nearby'] if r['meters'] <= int(radius) and

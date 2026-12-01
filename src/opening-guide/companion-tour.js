@@ -1,5 +1,6 @@
 import {housingText} from './candidate-housing.js';
 import {rankLabel} from './ranking.js';
+import {radiusLabel} from './radii.js';
 
 const opinions = {
   gwanggyo:'나는 역 앞과 주거단지 정문 앞을 한 쌍으로 보겠어요. 단지에서 돌아오는 길에 자연스럽게 들를 수 있고 저녁에도 출입이 편한 호실이라면, 역에서 조금 더 걸어도 다시 볼 가치가 있어요.',
@@ -27,11 +28,11 @@ const opinions = {
   seongnam:'성남역에서는 GTX와 경강선 환승이 실제로 어느 출구의 지상 보행으로 이어지는지 보겠어요. 인접 단지에서 후보 건물로 오는 길이 더 편하다면 그 주거 동선에 무게를 두겠어요.',
 };
 
-export function companionBrief(site, radius, practice, row, alternate, rankedSites) {
-  const ring=site.rings[radius], staff=site.staffing?.[radius]?.korean;
+export function companionBrief(site, radius, practice, row, otherRanks = [], rankedSites) {
+  const ring=site.rings[radius] || {}, staff=site.staffing?.[radius]?.korean;
   const subject=practice==='korean' ? '한의원' : '정형·통증 신고 의원';
   const count=practice==='korean' ? ring.korean : ring.musculoskeletal;
-  const area=radius===1000 ? '1km' : '500m';
+  const area=radiusLabel(radius);
   const supply=Number.isInteger(count) ? subject+' '+count.toLocaleString('ko-KR')+'곳이 집계됐어요.' : subject+' 수는 확인이 필요해요.';
   const people=staff && Number.isInteger(staff.practitioners) && staff.known===staff.facilities
     ? ' 이 반경의 한의원에 신고된 한의사는 '+staff.practitioners.toLocaleString('ko-KR')+'명이에요.' : '';
@@ -43,7 +44,7 @@ export function companionBrief(site, radius, practice, row, alternate, rankedSit
   const qualifications=[];
   if(row?.maxScore===70) qualifications.push('전체 후보 통합 순위는 의료기관 공급과 등록 업소를 더한 70점 기준이에요. 배후 아파트와 철도 이용량은 현장에서 동선을 볼 때 함께 참고해요.');
   if(row?.maxScore===80 && !busInStationView) qualifications.push('배후 아파트 세대수는 80점 순위에서 제외했어요.');
-  if(alternate && !busInStationView) qualifications.push('반경을 '+(radius===500?'1km':'500m')+'로 바꾸면 '+rankLabel(alternate)+'입니다.');
+  if(otherRanks.length && !busInStationView) qualifications.push('다른 반경에서는 '+otherRanks.map(rank=>radiusLabel(rank.radius)+' '+rankLabel(rank)).join(', ')+'입니다.');
   return {
     opening:'지금 볼 곳은 '+site.name+'입니다. '+rankSummary+' '+area+' 안에 '+supply+people,
     qualifications:qualifications.join(' '),

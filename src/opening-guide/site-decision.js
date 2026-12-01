@@ -3,6 +3,7 @@
 import {housingText, housingCoverage} from './candidate-housing.js';
 import {rankLabel, scoreLabel} from './ranking.js';
 import {trafficVolume} from './station-ridership.js';
+import {guideRadii,radiusLabel} from './radii.js';
 const localOffices = {
   '41117': {label:'수원시 영통구보건소 보건행정과', url:'https://health.suwon.go.kr/departments_04.asp?page_code=sub01010204&part=37401060000'},
   '41465': {label:'용인시 수지구보건소 개설신고 안내', url:'https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1036&q_bbscttSn=20220929171909403'},
@@ -109,22 +110,21 @@ function rankHoldReason(rank, site) {
   return '순위 보류 · ' + (reasons.join(' / ') || '산출 자료 미확인') + '.';
 }
 
-export function buildSiteDecision({site, practice, radius, rank, otherRank, advice, dates = {}}) {
+export function buildSiteDecision({site, practice, radius, rank, otherRanks = [], advice, dates = {}}) {
   const korean = practice === 'korean';
   const directKey = korean ? 'korean' : 'musculoskeletal';
   const directName = korean ? '한의원' : '정형·통증 신고 의원';
   const adjacentName = korean ? '정형·통증 신고 의원' : '한의원';
   const ring = site.rings?.[radius] || {};
-  const currentRadius = radius === 500 ? '500m' : '1km';
-  const otherRadius = radius === 500 ? '1km' : '500m';
+  const currentRadius = radiusLabel(radius);
   const region = site.region || {};
   const localOffice = localOffices[String(region.code).slice(0,5)] || filing;
   const selectedRank = rank?.siteId === site.id ? rank : null;
-  const alternateRank = otherRank?.siteId === site.id ? otherRank : null;
+  const comparison = otherRanks.filter(row=>row.siteId===site.id).map(row=>radiusLabel(row.radius)+'에서 '+rankText(row)).join(', ');
   const busInStationView = site.anchorType === 'bus' && selectedRank?.basis === 'station';
   const directCount = quantity(ring[directKey], '곳');
   const adjacentCount = quantity(ring[korean ? 'musculoskeletal' : 'korean'], '곳');
-  const directCounts = [500,1000].map(r => quantity(site.rings?.[r]?.[directKey], '곳'));
+  const directCounts = guideRadii.map(r => radiusLabel(r)+' 안 '+quantity(site.rings?.[r]?.[directKey], '곳'));
   const localPractice = advice?.profiles?.[practice] || '출구와 단지 정문에서 후보 호실까지 왕복해 실제 통행을 비교하세요.';
   const housing = site.housing?.[radius];
   const observed = (site.nearby || []).filter(row =>
@@ -134,16 +134,16 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
   const competitors = observed.slice(0,2).map(row => row.name + ' (' + quantity(row.meters,'m') + ')').join(', ');
   const competitorVisit = competitors
     ? competitors + '에서 주력 진료와 평일 마지막 접수·토요일 운영을 확인하세요.'
-    : '1km 지도에서 가장 가까운 기관과 후보 호실 사이를 걸어 접근 차이를 확인하세요.';
+    : '1.5km 지도와 현장을 대조해 후보 호실에서 접근할 수 있는 주변 기관을 확인하세요.';
   const innerCount = site.rings?.[500]?.[directKey];
-  const outerCount = site.rings?.[1000]?.[directKey];
+  const firstOuter = guideRadii.find(r => r>500 && site.rings?.[r]?.[directKey]>0);
   let nextVisit = '같은 시간대에 후보 호실 두 곳을 걸어 왕복 시간과 실제 임대 견적을 같은 양식으로 비교하세요.';
   if (site.anchorType==='bus') {
     nextVisit = '정류장과 가까운 아파트 정문에서 후보 상가 입구까지 각각 걸어 보세요. 평일 퇴근 시간과 토요일에 어느 쪽에서 더 많이 오는지 같은 시간 동안 세어 보세요.';
   } else if (selectedRank?.score == null) {
     nextVisit = '순위가 보류된 항목의 원자료부터 확인하고 현장 관찰과 구분해 기록하세요.';
-  } else if (innerCount === 0 && outerCount > 0) {
-    nextVisit = '500m 안 등록 ' + directName + '은 0곳이고 1km 안에는 ' + quantity(outerCount,'곳') +
+  } else if (innerCount === 0 && firstOuter) {
+    nextVisit = '500m 안 등록 ' + directName + '은 0곳이고 '+radiusLabel(firstOuter)+' 안에는 ' + quantity(site.rings[firstOuter][directKey],'곳') +
       '이 있습니다. 가까운 바깥 기관까지 직접 걸어 철도·큰길을 건너야 하는지 기록하세요.';
   } else if (advice?.checks?.length) {
     nextVisit = advice.checks[0];
@@ -157,9 +157,9 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
     ? ' 아파트 세대와 역 승하차 확인분을 포함한 잠정 합계는 ' + selectedRank.lowerBoundScore + ' / 100점입니다.' : '';
   return {
     headline:advice?.headline || site.name + ' 후보 호실 점검',
-    verdict:busInStationView ? site.name + '은 버스 정류장 생활권입니다. 전체 후보 통합에서 ' + currentRadius + '와 ' + otherRadius + ' 순위를 볼 수 있습니다.' :
+    verdict:busInStationView ? site.name + '은 버스 정류장 생활권입니다. 전체 후보 통합에서 500m·1km·1.5km 순위를 볼 수 있습니다.' :
       site.name + '의 ' + currentRadius + ' 답사 순위는 ' + rankText(selectedRank) + '입니다. ' +
-      otherRadius + '에서는 ' + rankText(alternateRank) + '입니다.' + coverageNote,
+      (comparison ? '다른 반경은 '+comparison+'입니다.' : '') + coverageNote,
     priorities:[
       {title:site.anchorType==='bus'?'정류장에서 진료층까지':'출구에서 진료층까지',body:localPractice},
       {title:'직접·인접 경쟁 확인',body:currentRadius + ' 안 ' + directName + ' ' + directCount +
@@ -173,7 +173,7 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
     scoreRows:selectedRank?.components || [],
     scoreNote:selectedRank?.score == null ? rankHoldReason(selectedRank,site) +
       (selectedRank?.medicalAndShops != null ? ' 의료기관·등록 업소 소계는 ' + selectedRank.medicalAndShops + ' / 70점입니다.' : '') + provisionalNote :
-      '직접 비교 대상인 ' + directName + '은 500m 안 ' + directCounts[0] + ', 1km 안 ' + directCounts[1] +
+      '직접 비교 대상인 ' + directName + '은 '+directCounts.join(', ') +
         '입니다.' + coverageNote + provisionalNote + ' 호실 월세·보행시간은 현장에서 확인하세요.',
     decisions:[
       {title:'첫 답사에서 검증',body:nextVisit},

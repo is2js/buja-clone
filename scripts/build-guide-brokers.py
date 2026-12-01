@@ -240,7 +240,7 @@ def build(cache,out,asof):
         rows=[]
         for office in offices:
             meters=distance(center,office['coordinate'])
-            if meters<=1000:
+            if meters<=1500:
                 rows.append({**office,'meters':math.ceil(meters)})
         rows.sort(key=lambda r:(r['meters'],r['name'],r['id']))
         selected[site['id']]=rows

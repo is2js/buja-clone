@@ -47,12 +47,12 @@
   </div>
   <template x-if="clinicPanel==='비교' && clinicCurrent"><div class="clinic-tab-body">
     <div class="clinic-subhead"><h3>후보지 반경 비교</h3><small>직선거리 기준</small></div>
-    <div class="clinic-radii"><template x-for="r in clinicRadii" :key="r"><button type="button" :aria-pressed="clinicRadius===r" @click="clinicSetRadius(r)" x-text="r===1000?'1km':r+'m'"></button></template></div>
+    <div class="clinic-radii"><template x-for="r in clinicRadii" :key="r"><button type="button" :aria-pressed="clinicRadius===r" @click="clinicSetRadius(r)" x-text="clinicRadiusLabel(r)"></button></template></div>
     <div class="clinic-candidate-brief">
       <div><small x-text="'후보 '+clinicCurrent.id+' 출발 전 확인'"></small><h3 x-text="clinicCurrent.name"></h3></div>
       <p><b>가까운 지하철</b><span x-text="clinicStationSummary(clinicCurrent)"></span></p>
       <small>전체 노선의 역 대표점 기준입니다. 실제 출구와 횡단 동선은 현장에서 확인하세요.</small>
-      <p><b x-text="clinicKinds[clinicKind]"></b><span x-text="clinicRadius+'m 안 '+clinicCount(clinicCurrent,clinicKind)"></span></p>
+      <p><b x-text="clinicKinds[clinicKind]"></b><span x-text="clinicRadiusLabel(clinicRadius)+' 안 '+clinicCount(clinicCurrent,clinicKind)"></span></p>
       <div class="clinic-visit-actions"><a :href="clinicDirectionsUrl({name:'임장 후보 '+clinicCurrent.id,coordinate:clinicCurrent.coordinate})" target="_blank" rel="noopener noreferrer">후보지 길찾기 ↗</a><button type="button" @click="clinicOpenPanel('현장')">현장 기록 열기</button></div>
       <a class="clinic-walk-link" x-show="clinicMetro" :href="clinicStationWalkUrl(clinicCurrent)" target="_blank" rel="noopener noreferrer">가까운 역에서 후보지까지 도보 길찾기 ↗</a>
     </div>

@@ -178,12 +178,17 @@ export const siteAdvice = Object.fromEntries([...data.sites, ...data.comparisonS
   const entry = assessments[site.id];
   const inner = site.rings[500];
   const outer = site.rings[1000];
-  const evidence = `기준점 500m 안에는 한의원 ${inner.korean}곳과 정형·통증 신고 의원 ${inner.musculoskeletal}곳이 있습니다. 500m 바깥에서 1km까지 각각 ${outer.korean-inner.korean}곳과 ${outer.musculoskeletal-inner.musculoskeletal}곳이 더 있습니다.`;
+  const broad = site.rings[1500];
+  const evidence = `기준점 500m 안에는 한의원 ${inner.korean}곳과 정형·통증 신고 의원 ${inner.musculoskeletal}곳이 있습니다. 500m 바깥에서 1km까지 각각 ${outer.korean-inner.korean}곳과 ${outer.musculoskeletal-inner.musculoskeletal}곳이 더 있습니다.`
+    + (Number.isInteger(broad?.korean) && Number.isInteger(broad?.musculoskeletal)
+      ? ` 1km 바깥에서 1.5km까지는 각각 ${broad.korean-outer.korean}곳과 ${broad.musculoskeletal-outer.musculoskeletal}곳이 더 집계됐습니다.` : '')
+    + (broad?.departmentUnknown>0
+      ? ` 1.5km 안에 진료과목을 확인하지 못한 의원이 ${broad.departmentUnknown}곳 있어 정형·통증 신고 의원 수는 확인분입니다.` : '');
   return [site.id, {...entry, rationale: `${evidence} ${entry.reason}`, profiles: {western:entry.western, korean:entry.korean}}];
 }));
 
 export const fieldPlaybook = [
-  {title:'오늘 두 곳만 본다면',body:'500m와 1km에서 모두 우선순위가 높은 곳 하나와, 반경을 바꾸면 순위가 크게 변하는 곳 하나를 고르세요. 두 곳에서 단지 출입구→후보 진료층→가까운 기존 기관을 같은 시간대에 걸으면 경쟁이 적게 집계된 이유를 비교할 수 있습니다.'},
+  {title:'오늘 두 곳만 본다면',body:'500m·1km·1.5km에서 고르게 우선순위가 높은 곳 하나와, 반경을 넓히면 순위가 크게 변하는 곳 하나를 고르세요. 두 곳에서 단지 출입구→후보 진료층→가까운 기존 기관을 같은 시간대에 걸으면 경쟁이 적게 집계된 이유를 비교할 수 있습니다.'},
   {title:'출구에서 진료실 문까지 걸어보기',body:'후보 호실마다 역·정류장과 단지 주 출입구 양쪽에서 출발하세요. 횡단 대기, 경사, 주차 후 엘리베이터까지의 거리, 하차 위치를 기록하세요. 평일 점심·퇴근과 토요일에 같은 입구를 15분씩 관찰하면 어느 시간에 실제 보행이 이어지는지 비교할 수 있습니다.'},
   {title:'같은 건물의 경쟁과 집객 구분하기',body:'지도의 가까운 기관 세 곳에서 간판상 진료과목, 진료시간, 보행 접근, 주차지원을 확인하세요. 정형·통증 과목 신고와 해당 전문의 보유는 다른 항목입니다. 약국·상가 수는 주변 용도와 밀집도를 나타내며, 환자 수, 매출, 소개 가능성을 산출하는 근거로 쓰기 어렵습니다.'},
   {title:'비슷한 호실 세 곳의 비용 맞춰보기',body:'층·전용면적·주차가 비슷한 매물 세 곳에서 보증금, 월세, 관리비, 주차지원비, 부가세, 권리금, 무상임대 기간, 원상복구 조건을 같은 양식으로 받으세요. 월 고정비가 감당되는지 아래 계산기로 보수적인 경우와 기준 경우를 비교하세요.'},

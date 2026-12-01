@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {distanceMeters} from '../src/walking.js';
 import {firstShopArea,shopAreasForRadius} from '../src/opening-guide/shop-areas.js';
+import {guideRadii} from '../src/opening-guide/radii.js';
 
 const json=p=>JSON.parse(readFileSync(new URL('../src/'+p,import.meta.url)));
 const guide=json('opening-guide-data.json');
@@ -12,7 +13,7 @@ test('walk cards use the displayed shop and each individual provider as separate
     const areas=json('opening-guide/shop-areas/'+site.id+'.json');
     assert.deepEqual(snap.starts[0].coordinate,site.coordinate);
     assert.equal(snap.shopDate,areas.asOf);
-    for(const radius of [500,1000]){
+    for(const radius of guideRadii){
       const stop=snap.stops[radius], best=firstShopArea(shopAreasForRadius(areas,radius).areas,site.coordinate);
       if(!best){assert.equal(stop,undefined);continue;}
       assert.equal(stop.cell,best.id);

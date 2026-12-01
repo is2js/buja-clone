@@ -1,4 +1,5 @@
 import {housingText} from './candidate-housing.js';
+import {radiusLabel} from './radii.js';
 
 const number = new Intl.NumberFormat('ko-KR');
 const percent = new Intl.NumberFormat('ko-KR',{style:'percent',maximumFractionDigits:1});
@@ -38,7 +39,7 @@ function hospitalComparison(nearby,practice) {
 }
 
 export function practicalChecks(site,practice,radius,dates={}) {
-  const area = radius===1000 ? '1km' : '500m';
+  const area = radiusLabel(radius);
   const housing = site.housing?.[radius];
   const start = site.anchorType==='bus' ? site.anchorName || '정류장' : (site.name || '역')+' 출구';
   const nearby = Array.isArray(site.nearby) ? site.nearby.filter(row=>Number.isFinite(row.meters) && row.meters>=0 && row.meters<=radius) : null;

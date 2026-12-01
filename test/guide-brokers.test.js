@@ -12,6 +12,7 @@ test('broker shards cover the selected catchments and keep one public identity p
   for(const site of sites){
     const rows=JSON.parse(await readFile(new URL(site.id+'.json',dir)));
     assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);
+    assert.ok(rows.some(row=>row.meters>1000),site.name+' 1.5km 추가 중개사');
     let prev=0;
     for(const row of rows){
       assert.ok(row.name && row.address && row.asOf && /^(seoul|yongin|suwon|seongnam)$/.test(row.source));
@@ -21,7 +22,7 @@ test('broker shards cover the selected catchments and keep one public identity p
         assert.match(row.phoneSourceUrl,/^https:\/\//);
         assert.match(row.phoneAsOf,/^\d{4}-\d{2}-\d{2}$/);
       }
-      assert.ok(row.meters>=prev && row.meters<=1000);
+      assert.ok(row.meters>=prev && row.meters<=1500);
       assert.ok(Math.abs(row.meters-distanceMeters(site.coordinate,row.coordinate))<=1.1);
       prev=row.meters;
       const {meters,...identity}=row;

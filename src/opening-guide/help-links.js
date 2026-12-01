@@ -1,3 +1,5 @@
+import {guideRadii} from './radii.js';
+
 const sections = new Set(['ranking','analysis','site-reader','companion-tour','field-map','compare','room-notebook','visit']);
 
 function sectionName(value) {
@@ -9,7 +11,7 @@ function selectionParams({site, practice, radius, basis}) {
   const params = new URLSearchParams();
   if (/^[a-z][a-z0-9-]*$/.test(site || '')) params.set('site',site);
   if (['western','korean'].includes(practice)) params.set('practice',practice);
-  if (['500','1000'].includes(String(radius))) params.set('radius',String(radius));
+  if (guideRadii.includes(Number(radius))) params.set('radius',String(Number(radius)));
   if (basis==='station') params.set('basis',basis);
   return params;
 }

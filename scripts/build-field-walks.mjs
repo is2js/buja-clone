@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {computeWalkingRoute, distanceMeters, findNearestEdge} from '../src/walking.js';
 import {decodeTerrarium, worldPixel} from '../src/terrain-data.js';
 import {firstShopArea,shopAreasForRadius} from '../src/opening-guide/shop-areas.js';
+import {guideRadii} from '../src/opening-guide/radii.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const json=file=>JSON.parse(fs.readFileSync(file,'utf8'));
@@ -79,7 +80,7 @@ for(const site of [...guide.sites,...guide.comparisonSites]){
     ...meta.entrances[site.id].map(e=>({label:site.name+' '+e.ref+'번 출구',coordinate:e.coordinate,osmNode:e.node})),
   ],stops:{},facilities:{},alternatives:{}};
   const starts=snap.starts.map(s=>({...s,snaps:!!findNearestEdge(graph,s.coordinate)}));
-  for(const radius of [500,1000]){
+  for(const radius of guideRadii){
     const {areas:list}=shopAreasForRadius(areas,radius);
     const best=firstShopArea(list,site.coordinate);
     if(!best) continue;
@@ -90,7 +91,7 @@ for(const site of [...guide.sites,...guide.comparisonSites]){
     const key=row.coordinate.join(',');
     if(!Object.hasOwn(snap.facilities,key))snap.facilities[key]=await routeTo(starts,row.coordinate,false);
   }
-  for(const radius of [500,1000]){
+  for(const radius of guideRadii){
     if(!snap.stops[radius] || Number.isFinite(snap.stops[radius].meters))continue;
     const available=site.nearby.filter(row=>row.meters<=radius && Number.isFinite(snap.facilities[row.coordinate?.join(',')]?.meters))
       .sort((a,b)=>a.meters-b.meters||a.name.localeCompare(b.name,'ko'));

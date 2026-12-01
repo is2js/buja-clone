@@ -2,6 +2,7 @@ import {getApartmentCatchment,loadApartmentCatchmentData} from '../apartment-cat
 import {isFieldFacility,validCoordinate} from '../clinic-notebook.js';
 import {facilityCatchmentSummary} from '../clinic-catchment.js';
 import {sameHousingSnapshot} from './candidate-housing.js';
+import {guideRadii,radiusLabel} from './radii.js';
 import './apartment-list.css';
 
 const number=new Intl.NumberFormat('ko-KR');
@@ -56,7 +57,7 @@ class OpeningApartmentList extends HTMLElement {
   setPlace(place,radius){
     const candidate=place?.anchorType==='station' || place?.anchorType==='bus';
     const eligible=candidate || (isFieldFacility(place) && place.kind!=='pharmacy');
-    const key=eligible && validCoordinate(place?.coordinate) && [500,1000].includes(radius)
+    const key=eligible && validCoordinate(place?.coordinate) && guideRadii.includes(radius)
       ? JSON.stringify([candidate,place.id,place.name,place.coordinate,radius]) : '';
     if(key===this.selection?.key || (!key && !this.selection))return;
     this.selection=key?{key,name:place.name,center:[...place.coordinate],radius,
@@ -87,7 +88,7 @@ class OpeningApartmentList extends HTMLElement {
       this.status.textContent='후보지 집계와 단지 자료의 기준이 달라 이름 목록을 표시할 수 없습니다. 자료 갱신이 필요합니다.';
       return;
     }
-    const area=radius===1000?'1km':radius+'m';
+    const area=radiusLabel(radius);
     const summary=facilityCatchmentSummary({name,center,radiusM:radius,result});
     const hasRows=result.complexes.length>0;
     this.status.textContent=this.hasAttribute('compact') && hasRows?'단지 목록 · 가까운 순':summary;

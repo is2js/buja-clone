@@ -20,9 +20,11 @@ test('the guide opens the map before the walk and keeps candidate reading in fie
 test('the tour distinguishes zero clinic staff from an incomplete staffing report',()=>{
   const site={id:'jukjeon',name:'죽전역',rings:{500:{korean:0},1000:{korean:12}},
     staffing:{500:{korean:{facilities:0,known:0,practitioners:0}},1000:{korean:{facilities:12,known:8,practitioners:9}}}};
-  const inner=companionBrief(site,500,'korean',{rank:1,maxScore:80},{rank:8,tied:true,maxScore:80},21);
+  const otherRanks=[{radius:1000,rank:8,tied:true,maxScore:80},{radius:1500,rank:null,maxScore:80}];
+  const inner=companionBrief(site,500,'korean',{rank:1,maxScore:80},otherRanks,21);
   assert.match(inner.opening,/21곳 중 참고 1위/);
   assert.match(inner.qualifications,/80점 순위에서 제외.*1km.*공동 8위/);
+  assert.match(inner.qualifications,/1\.5km 순위 보류/);
   assert.match(inner.opening,/한의사는 0명/);
   assert.match(inner.opinion,/백화점/);
   assert.doesNotMatch(companionBrief(site,1000,'korean',null).opening,/한의사는 9명/);
@@ -30,7 +32,7 @@ test('the tour distinguishes zero clinic staff from an incomplete staffing repor
 
 test('integrated Daejang tour explains the common points and keeps the bus-stop field visit',()=>{
   const site={id:'daejang',name:'판교대장동',rings:{500:{korean:1}}};
-  const brief=companionBrief(site,500,'korean',{rank:2,maxScore:70},{rank:1,maxScore:70},23);
+  const brief=companionBrief(site,500,'korean',{rank:2,maxScore:70},[{radius:1000,rank:1,maxScore:70}],23);
   assert.match(brief.opening,/23곳 중 .*2위/);
   assert.match(brief.qualifications,/의료기관 공급과 등록 업소.*70점.*아파트.*철도.*참고/);
   assert.match(brief.opinion,/정류장.*단지 정문/);

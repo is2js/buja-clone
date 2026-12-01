@@ -8,6 +8,8 @@ const parent=new URL('https://example.org/buja-clone/opening-guide/');
 test('guide navigation and return preserve the active candidate, practice and catchment',()=>{
   const selection={site:'migeum',practice:'western',radius:1000};
   const entry=new URL(helpLink('map',selection,'field-map'),parent);
+  const wider=new URL(helpLink('map',{...selection,radius:1500},'field-map'),parent);
+  assert.match(libraryLinks(wider.search).appHref(),/radius=1500#field-map$/);
   const links=libraryLinks(entry.search+'&memo=private');
   const chapter=new URL(links.topicHref('rooms'),entry);
   assert.equal(chapter.pathname,parent.pathname+'help/');

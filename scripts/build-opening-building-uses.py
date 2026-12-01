@@ -15,6 +15,7 @@ OUT = ROOT/'src/opening-guide/building-use-data'
 FIRST = re.compile(r'(?:제?1종|제?1[,·ㆍ및]제?2종|제?1종[,·ㆍ및]제?2종)근린생활시설')
 SOURCE = 'https://www.data.go.kr/data/15044720/fileData.do'
 SHOPS = 'https://www.data.go.kr/data/15083033/fileData.do'
+MAX_RADIUS = 1500
 
 
 def haversine(a, b):
@@ -28,8 +29,11 @@ def shop_points(sites):
     indexes=defaultdict(list)
     for site in sites:
         x,y=site['coordinate']
-        for i in range(int((x-.013)*100),int((x+.013)*100)+1):
-            for j in range(int((y-.01)*100),int((y+.01)*100)+1):
+        angle=MAX_RADIUS/6371008.8
+        dy=math.degrees(angle)
+        dx=math.degrees(math.asin(math.sin(angle)/math.cos(math.radians(y))))
+        for i in range(int((x-dx)*100),int((x+dx)*100)+1):
+            for j in range(int((y-dy)*100),int((y+dy)*100)+1):
                 indexes[i,j].append(site)
     points={}
     conflicts=set()
@@ -41,7 +45,7 @@ def shop_points(sites):
                     try: p=tuple(round(float(row[f]),6) for f in ('경도','위도'))
                     except (ValueError,TypeError): continue
                     candidates=indexes.get((int(p[0]*100),int(p[1]*100)),())
-                    if not candidates or not any(haversine(p,s['coordinate'])<=1000 for s in candidates): continue
+                    if not candidates or not any(haversine(p,s['coordinate'])<=MAX_RADIUS for s in candidates): continue
                     road=row['도로명코드'],row['건물본번지'],row['건물부번지'] or '0'
                     if road in conflicts: continue
                     entry=(row['지번코드'],row['건물관리번호'],p,row['도로명주소'])
@@ -112,7 +116,7 @@ def build():
         result=[]
         for row in rows:
             d=haversine(row['coordinate'],site['coordinate'])
-            if d<=1000: result.append({**row,'meters':round(d,3)})
+            if d<=MAX_RADIUS: result.append({**row,'meters':round(d,3)})
         result.sort(key=lambda r:(r['meters'],r['id']))
         obj={'siteId':site['id'],'asOf':monthly['period'],'sourceUrl':SOURCE,'coordinateSource':SHOPS,
              'coordinateDate':'-'.join(shopdate.groups()),'items':result}

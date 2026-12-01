@@ -9,9 +9,9 @@ const guide=readJson('src/opening-guide-data.json');
 const snapshots=readJson('src/opening-guide/candidate-catchments.json').sites;
 const apartments=readJson('public/data/real/apartments/catchment.json');
 
-test('후보별 두 반경의 순서·실명 단지·등록 세대수가 점수표에 사용된 집계와 일치한다',()=>{
+test('후보별 세 반경의 순서·실명 단지·등록 세대수가 점수표에 사용된 집계와 일치한다',()=>{
   for(const site of [...guide.sites,...guide.comparisonSites]){
-    for(const radius of [500,1000]){
+    for(const radius of [500,1000,1500]){
       const result=getApartmentCatchment(apartments,site.coordinate,radius);
       const label=site.name+' '+radius+'m';
       assert.ok(sameHousingSnapshot(snapshots[site.id][radius],result),label);

@@ -14,7 +14,7 @@ const summary = {sites:{}, sources:[]};
 const usedSources = new Set();
 for (const site of [...guide.sites, ...guide.comparisonSites]) {
   summary.sites[site.id] = {};
-  for (const radius of [500, 1000]) {
+  for (const radius of Object.keys(site.rings).map(Number)) {
     const {status, households, complexes, missingCount, source, asOf} = getApartmentCatchment(apartments, site.coordinate, radius);
     for (const complex of complexes) usedSources.add(complex.sourceKey);
     summary.sites[site.id][radius] = {status, households, complexCount:complexes.length, missingCount, source, asOf};

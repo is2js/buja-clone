@@ -25,7 +25,8 @@ test('candidate building-use shards locate one active register per address and h
       const distance=distanceMeters(site.coordinate,row.coordinate);
       assert.ok(Math.abs(meters-distance)<1);
       assert.equal(meters<=500,distance<=500);
-      assert.ok(meters<=1000);
+      assert.equal(meters<=1000,distance<=1000);
+      assert.ok(meters<=1500);
       if(evidence.has(row.id))assert.deepEqual(evidence.get(row.id),row);
       else evidence.set(row.id,row);
     }

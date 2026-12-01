@@ -181,7 +181,7 @@
                   </template>
                   <template x-if="clinicPinned && clinicCatchment && clinicCatchmentPlace?.id===item.id">
                     <div class="clinic-catchment-box">
-                      <label>인접 아파트 <select :value="clinicRadius" @change="clinicSetRadius(Number($event.target.value))"><template x-for="r in clinicRadii" :key="r"><option :value="r" :selected="r===clinicRadius" x-text="r===1000?'1km':r+'m'"></option></template></select></label>
+                      <label>인접 아파트 <select :value="clinicRadius" @change="clinicSetRadius(Number($event.target.value))"><template x-for="r in clinicRadii" :key="r"><option :value="r" :selected="r===clinicRadius" x-text="clinicRadiusLabel(r)"></option></template></select></label>
                       <strong role="status" x-text="clinicCatchmentSummary"></strong>
                       <small x-show="clinicCatchment.result?.complexes.length">보라색 집 표식은 반경 안에서 위치가 확인된 아파트입니다.</small>
                       <small x-show="clinicCatchmentPin" x-text="clinicCatchmentPin"></small>

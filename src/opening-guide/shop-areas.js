@@ -25,7 +25,7 @@ export function shopAreasForRadius(snapshot, radius) {
 }
 
 export async function loadShopAreas(siteId, radius) {
-  // Each candidate is a separate static chunk. Both radii reuse the same loaded module.
+  // Each candidate is a separate static chunk shared by its comparison radii.
   const files = import.meta.glob('./shop-areas/*.json', {import:'default'});
   const load = files['./shop-areas/' + siteId + '.json'];
   if (!load) throw new Error('해당 후보지의 상권 자료가 없습니다.');

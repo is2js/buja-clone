@@ -9,12 +9,15 @@ const rankStations = (sites,practice,radius) => rankOpeningSites(sites,practice,
 const fixture = {
   id:'a', name:'가역', region:{name:'예시동', households:10000},
   staffing:{asOf:'2026-09-30',sourceUrl:'https://www.data.go.kr/data/15051059/fileData.do',
-    500:{korean:{facilities:4,known:4,practitioners:4}},1000:{korean:{facilities:16,known:16,practitioners:16}}},
+    500:{korean:{facilities:4,known:4,practitioners:4}},1000:{korean:{facilities:16,known:16,practitioners:16}},
+    1500:{korean:{facilities:36,known:36,practitioners:36}}},
   traffic:{status:'available',dailyEvents:25000,period:'일평균 집계 기간',lines:[{name:'예시선'}],missingLines:[]},
-  housing:{500:{status:'available', households:1500, missingCount:0}, 1000:{status:'available', households:6000, missingCount:0}},
+  housing:{500:{status:'available', households:1500, missingCount:0}, 1000:{status:'available', households:6000, missingCount:0},
+    1500:{status:'available', households:13500, missingCount:0}},
   rings:{
     500:{korean:4, musculoskeletal:6, departmentUnknown:0, shops:400},
     1000:{korean:16, musculoskeletal:24, departmentUnknown:0, shops:1600},
+    1500:{korean:36, musculoskeletal:54, departmentUnknown:0, shops:3600},
   },
 };
 
@@ -24,6 +27,14 @@ test('the displayed component scores reconstruct the rank and use area-adjusted 
   assert.deepEqual(korean.components.map(c => c.points), [23, 8, 10, 5, 5]);
   assert.equal(korean.score, 51);
   assert.equal(korean.score, rankStations([fixture], 'korean', 1000)[0].score);
+  const [broad] = rankStations([fixture],'korean',1500);
+  assert.equal(broad.radius,1500);
+  assert.deepEqual(broad.components.map(c=>c.points),korean.components.map(c=>c.points));
+  assert.match(broad.components[0].raw,/1\.5km 안 한의원 36곳/);
+  assert.match(broad.components[3].formula,/7,200곳/);
+  assert.match(broad.components[2].formula,/27,000세대/);
+  const [missing] = rankOpeningSites([{...fixture,rings:{500:fixture.rings[500],1000:fixture.rings[1000]}}],'korean',1500);
+  assert.equal(missing.rank,null);
   assert.deepEqual(western.components.map(c => c.value), [6, 4, 1500, 400, 25000]);
   assert.deepEqual(western.components.map(c => c.points), [18, 9, 10, 5, 5]);
 });
@@ -79,10 +90,10 @@ test('staff coverage must agree with the ring before its competition points can 
   assert.match(stale.components[0].raw,/기준일 불일치/);
 });
 
-test('station events affect comparable rankings and preserve the same traffic component at both radii', () => {
+test('station events affect comparable rankings and preserve the same traffic component at all three radii', () => {
   const busy = {...fixture,id:'busy',traffic:{...fixture.traffic,dailyEvents:100000}};
   const quiet = {...fixture,id:'quiet',traffic:{...fixture.traffic,dailyEvents:0}};
-  for(const radius of [500,1000]) {
+  for(const radius of [500,1000,1500]) {
     const [first,second] = rankStations([quiet,busy],'western',radius);
     assert.deepEqual([first.siteId,first.rank,first.score-second.score,second.rank],['busy',1,10,2]);
     const part = first.components.find(c=>c.id==='traffic');
@@ -170,7 +181,7 @@ test('the integrated table uses the same three published components for stations
   assert.equal(stationOnly.rank,null);
 });
 
-test('Pangyo Daejang-dong participates in all four integrated rankings using the published candidate rings', () => {
+test('Pangyo Daejang-dong participates in both practice rankings at all three published radii', () => {
   const read=file=>JSON.parse(readFileSync(new URL('../src/'+file+'.json',import.meta.url),'utf8'));
   const guide=read('opening-guide-data');
   const housing=read('opening-guide/candidate-catchments');
@@ -181,12 +192,11 @@ test('Pangyo Daejang-dong participates in all four integrated rankings using the
     housing:housing.sites[site.id],traffic:stationTrafficFor(site,rail),
     staffing:{...staff.sites[site.id],asOf:staff.asOf,facilityAsOf}
   }));
-  const cases=[['korean',500,42,5,true],['korean',1000,52,3,false],
-    ['western',500,37,9,false],['western',1000,50,4,false]];
-  for(const [practice,radius,score,place,tied] of cases){
+  const cases=[['korean',500,42,5,true,22],['korean',1000,52,3,false,20],['korean',1500,57,1,true,19],
+    ['western',500,37,9,false,22],['western',1000,50,4,false,20],['western',1500,55,2,false,19]];
+  for(const [practice,radius,score,place,tied,qualified] of cases){
     const all=rankOpeningSites(sites,practice,radius,'integrated');
     const row=all.find(r=>r.siteId==='daejang');
-    const qualified=radius===500?22:20;
     assert.equal(all.filter(r=>r.rank!=null).length,qualified);
     assert.deepEqual([row.score,row.maxScore,row.rank,row.tied],[score,70,place,tied]);
     assert.equal(row.score,row.components.filter(p=>p.included).reduce((sum,p)=>sum+p.points,0));

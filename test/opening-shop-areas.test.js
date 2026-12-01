@@ -5,6 +5,7 @@ import guide from '../src/opening-guide-data.json' with {type:'json'};
 import {shopAreasForRadius} from '../src/opening-guide/shop-areas.js';
 import {firstShopStop} from '../src/opening-guide/first-shop-stop.js';
 import {distanceMeters} from '../src/walking.js';
+import {guideRadii} from '../src/opening-guide/radii.js';
 
 const folder = new URL('../src/opening-guide/shop-areas/', import.meta.url);
 const sites = [...guide.sites, ...guide.comparisonSites];
@@ -22,8 +23,8 @@ test('published shop grids contain only approved aggregates and reproduce every 
     assert.equal(snapshot.cellMeters, 100);
     assert.equal(new Set(snapshot.categories).size, snapshot.categories.length);
     assert.ok(snapshot.categories.every(name => categories.has(name)));
-    assert.deepEqual(Object.keys(snapshot.rings).sort(), ['1000','500']);
-    for (const radius of [500,1000]) {
+    assert.deepEqual(Object.keys(snapshot.rings).map(Number).sort((a,b)=>a-b), guideRadii);
+    for (const radius of guideRadii) {
       for (const [x, y, lng, lat, ...counts] of snapshot.rings[radius]) {
         assert.ok(Number.isInteger(x) && Number.isInteger(y) && Number.isFinite(lng) && Number.isFinite(lat));
         assert.equal(counts.length, snapshot.categories.length);

@@ -6,6 +6,7 @@ import trafficData from './station-traffic.json';
 import staffingData from './staffing-rings.json';
 import {stationTrafficFor, trafficVolume, trafficCoverage} from './station-ridership.js';
 import {housingText, housingCoverage} from './candidate-housing.js';
+import {guideRadii, radiusLabel as formatRadius} from './radii.js';
 import {siteAdvice, fieldPlaybook, fieldSources, sourceCaption} from '../opening-guide-analysis.js';
 import '../opening-guide-rent.js';
 import {rankOpeningSites, rankingMethod, reportedRevenue, painFieldChecks, rankLabel, scoreLabel, partLabel} from './ranking.js';
@@ -60,13 +61,17 @@ function category(row) {
 const pointNames={oriental:'한의원',ortho:'정형외과 신고 의원',pain:'마취통증의학과 신고 의원',both:'정형·통증 모두 신고한 의원',clinic:'기타 의원',koreanHospital:'한방병원',hospital:'병원급'};
 
 const siteReports = new Map();
+function otherRadiusRanks(siteId, practice, radius, basis) {
+  return guideRadii.filter(value => value !== radius).map(value =>
+    rankTable(practice,value,basis).find(row=>row.siteId===siteId));
+}
+
 function getSiteReport(siteId, practice, radius, basis) {
   const key = [siteId,practice,radius,basis].join('/');
   if (!siteReports.has(key)) {
-    const otherRadius = radius===500 ? 1000 : 500;
-    const forRadius = value => rankTable(practice,value,basis).find(row=>row.siteId===siteId);
+    const rank = rankTable(practice,radius,basis).find(row=>row.siteId===siteId);
     siteReports.set(key, buildSiteDecision({
-      site:byId.get(siteId), practice, radius, rank:forRadius(radius), otherRank:forRadius(otherRadius),
+      site:byId.get(siteId), practice, radius, rank, otherRanks:otherRadiusRanks(siteId,practice,radius,basis),
       advice:siteAdvice[siteId], dates:sourceDates,
     }));
   }
@@ -80,7 +85,8 @@ Alpine.data('firstShopStop',firstShopStop);
 Alpine.data('openingGuide',()=>{
   const params=new URLSearchParams(location.search);
   const initialPractice = practices.includes(params.get('practice')) ? params.get('practice') : 'korean';
-  const initialRadius = params.get('radius')==='1000' ? 1000 : 500;
+  const requestedRadius=Number(params.get('radius'));
+  const initialRadius=guideRadii.includes(requestedRadius)?requestedRadius:500;
   const initialBasis=params.get('basis')==='station'?'station':'integrated';
   const initialRanking = rankTable(initialPractice,initialRadius,initialBasis);
   const initialSite = byId.get(params.get('site')) || byId.get(initialRanking[0].siteId);
@@ -90,7 +96,7 @@ Alpine.data('openingGuide',()=>{
   openingCutoff.setUTCFullYear(openingCutoff.getUTCFullYear()-2);
   const openingStart = openingCutoff.toISOString().slice(0,10);
   return {
-    sites:candidates, allSites:candidates, routeStops:stops, railRoutes:routes,
+    sites:candidates, allSites:candidates, routeStops:stops, railRoutes:routes, guideRadii, formatRadius,
     playbook:fieldPlaybook, dates:sourceDates, sourceCaption, rankingMethod, reportedRevenue, painFieldChecks, categoryLabels:pointNames,
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
     city:'', siteId:initialSite.id, practice:initialPractice, basis:initialBasis, scoreId:initialSite.id, rankExpanded:false, rankingOpen:false,
@@ -125,10 +131,9 @@ Alpine.data('openingGuide',()=>{
     get basisLabel(){return this.basis==='station'?'역세권 비교':'전체 후보 통합';},
     get firstVisits(){return this.ranks.filter(row=>row.rank!=null && row.rank <= 3);},
     get companionBrief(){
-      const otherRadius=this.radius===500 ? 1000 : 500;
       const row=this.ranks.find(r=>r.siteId===this.siteId);
-      const alternate=rankTable(this.practice,otherRadius,this.basis).find(r=>r.siteId===this.siteId);
-      return companionBrief(this.site,this.radius,this.practice,row,alternate,this.ranks.filter(r=>r.rank!=null).length);
+      const others=otherRadiusRanks(this.siteId,this.practice,this.radius,this.basis);
+      return companionBrief(this.site,this.radius,this.practice,row,others,this.ranks.filter(r=>r.rank!=null).length);
     },
     openTour(id){
       if(!id)return;
@@ -179,15 +184,14 @@ Alpine.data('openingGuide',()=>{
       });
     },
     get radiusComparison(){
-      const otherRadius=this.radius===500?1000:500;
-      const row=rankTable(this.practice,otherRadius,this.basis).find(r=>r.siteId===this.scoreCard.siteId);
-      return (otherRadius===1000?'1km':'500m')+'로 보면 '+rankLabel(row)+(row.score==null?'':' · '+scoreLabel(row)+'점');
+      return otherRadiusRanks(this.scoreCard.siteId,this.practice,this.radius,this.basis)
+        .map(row => formatRadius(row.radius)+' '+rankLabel(row)+(row.score==null?'':' ('+scoreLabel(row)+'점)')).join(' · ');
     },
     get supplyComparison(){
       const site=byId.get(this.scoreCard.siteId);
       const field=this.practice==='korean'?'korean':'musculoskeletal';
       const label=this.practice==='korean'?'한의원':'정형·통증 신고 의원';
-      return label+'은 500m 안 '+this.unit(site.rings[500][field],'곳')+', 1km 안 '+this.unit(site.rings[1000][field],'곳')+'입니다.';
+      return label+'은 '+guideRadii.map(radius => formatRadius(radius)+' 안 '+this.unit(site.rings[radius]?.[field],'곳')).join(', ')+'입니다.';
     },
     get siteRankText(){
       const row=this.ranks.find(row=>row.siteId===this.siteId);
@@ -210,7 +214,7 @@ Alpine.data('openingGuide',()=>{
     get ring(){return this.site.rings?.[this.radius] || {};},
     get housing(){return this.site.housing?.[this.radius];},
     housingText, housingCoverage, trafficVolume, trafficCoverage,
-    get radiusLabel(){return this.radius===1000?'1km':'500m';},
+    get radiusLabel(){return formatRadius(this.radius);},
     get scopeLabel(){return this.directoryScope==='all'?'병·의원 전체':this.directoryScope==='practice'?this.practiceLabel:'한의원 + 정형·통증 의원';},
     get nearbyRows(){
       const rows = this.site.nearby.filter(row=>{
@@ -294,7 +298,7 @@ Alpine.data('openingGuide',()=>{
       this.persist();
     },
     setRadius(r){
-      if ((r!==500 && r!==1000) || r===this.radius) return;
+      if (!guideRadii.includes(r) || r===this.radius) return;
       const selected=this.activePoint;
       this.radius=r;
       this.pointIndex=selected ? this.nearbyRows.indexOf(selected) : -1;

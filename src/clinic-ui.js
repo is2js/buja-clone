@@ -1,5 +1,6 @@
 import { CLINIC_KINDS, FACILITY_LABELS, COSTS, STATUS, SLOTS, RADII, NOTEBOOK_KEY, checkedNotebook, makeCandidate, outstanding, visibleChecks, validCoordinate, costValue, isFieldFacility } from './clinic-notebook.js';
 import { clinicMapTools } from './clinic-map.js';
+import {radiusLabel} from './opening-guide/radii.js';
 import { FacilityCatchment, facilityCatchmentSummary } from './clinic-catchment.js';
 import { catchmentGroupLabel } from './clinic-catchment-overlay.js';
 import { facilityFreshness, clinicPermitGuide, CLINIC_VERIFY_URL } from './clinic-freshness.js';
@@ -25,7 +26,7 @@ export function createClinicController() {
     clinicMetroState:'idle', clinicShowMetro:true, clinicMetro:null, clinicMetroLine:'',
     clinicFacilityLabels:FACILITY_LABELS, clinicVerifyUrl:CLINIC_VERIFY_URL,
     clinicPermitGuide,
-    clinicKinds:CLINIC_KINDS, clinicStatuses:STATUS, clinicCosts:COSTS, clinicRadii:RADII,
+    clinicKinds:CLINIC_KINDS, clinicStatuses:STATUS, clinicCosts:COSTS, clinicRadii:RADII, clinicRadiusLabel:radiusLabel,
     clinicSetup() {
       try {
         const saved=localStorage.getItem('buja.clinic.kind');

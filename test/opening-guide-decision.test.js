@@ -8,6 +8,7 @@ import {stationTrafficFor, trafficVolume} from '../src/opening-guide/station-rid
 import {siteAdvice} from '../src/opening-guide-analysis.js';
 import {buildSiteDecision} from '../src/opening-guide/site-decision.js';
 import {rankOpeningSites} from '../src/opening-guide/ranking.js';
+import {guideRadii,radiusLabel} from '../src/opening-guide/radii.js';
 
 const sites = [...data.sites, ...data.comparisonSites].map(site=>({...site,housing:housing.sites[site.id],
   staffing:{...staffingData.sites[site.id],asOf:staffingData.asOf,sourceUrl:staffingData.sourceUrl},
@@ -16,22 +17,22 @@ const dates = Object.fromEntries(data.sources.map(s => [s.id,s.asOf]));
 
 test('each site dossier matches its own score, catchment, clinic profile and official district office', () => {
   for (const practice of ['western','korean']) {
-    const narrow = rankOpeningSites(sites, practice, 500);
-    const wide = rankOpeningSites(sites, practice, 1000);
-    for (const radius of [500,1000]) {
-      const [selected,alternate] = radius === 500 ? [narrow,wide] : [wide,narrow];
+    const ranks = new Map(guideRadii.map(r=>[r,rankOpeningSites(sites,practice,r)]));
+    for (const radius of guideRadii) {
+      const selected = ranks.get(radius);
       for (const site of sites) {
         const rank = selected.find(row => row.siteId === site.id);
-        const otherRank = alternate.find(row => row.siteId === site.id);
-        const dossier = buildSiteDecision({site,practice,radius,rank,otherRank,advice:siteAdvice[site.id],dates});
+        const otherRanks = guideRadii.filter(r=>r!==radius).map(r=>ranks.get(r).find(row=>row.siteId===site.id));
+        const dossier = buildSiteDecision({site,practice,radius,rank,otherRanks,advice:siteAdvice[site.id],dates});
         assert.ok(dossier.verdict.startsWith(site.name));
+        for(const r of guideRadii)assert.ok(dossier.verdict.includes(radiusLabel(r)));
         assert.deepEqual(dossier.scoreRows, rank.components);
         assert.equal(dossier.headline,siteAdvice[site.id].headline);
         assert.ok(dossier.priorities[0].body.includes(siteAdvice[site.id].profiles[practice]));
         assert.equal(dossier.priorities.length,4);
         assert.ok(dossier.priorities[3].body.includes(trafficVolume(site.traffic)));
         assert.ok(rank.components.find(c=>c.id==='traffic').raw.includes(trafficVolume(site.traffic)));
-        assert.ok(dossier.priorities[2].body.includes(site.name + ' 반경 ' + (radius===500?'500m':'1km') + ' 아파트'));
+        assert.ok(dossier.priorities[2].body.includes(site.name + ' 반경 ' + radiusLabel(radius) + ' 아파트'));
         if (rank.maxScore===80 && rank.rank!=null) assert.match(dossier.verdict,/참고 .*위.*80점/);
         assert.ok(dossier.localOffice.label.includes(site.area.split(' ')[1]));
         for (const check of dossier.checks) {
@@ -86,7 +87,7 @@ test('Daejang dossier shares the integrated rank and directs the visit from the 
   for(const practice of ['western','korean']){
     const rank=rankOpeningSites(sites,practice,500,'integrated').find(row=>row.siteId===site.id);
     const otherRank=rankOpeningSites(sites,practice,1000,'integrated').find(row=>row.siteId===site.id);
-    const dossier=buildSiteDecision({site,practice,radius:500,rank,otherRank,advice:siteAdvice[site.id],dates});
+    const dossier=buildSiteDecision({site,practice,radius:500,rank,otherRanks:[otherRank],advice:siteAdvice[site.id],dates});
     assert.ok(rank.rank>0 && otherRank.rank>0);
     assert.match(dossier.verdict,/500m.*위.*1km.*위.*통합 순위/);
     assert.match(dossier.scoreNote,/45점.*15점.*10점.*아파트.*승하차.*참고/);

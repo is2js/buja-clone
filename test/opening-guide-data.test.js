@@ -41,7 +41,7 @@ test('candidate score and comparison use the same geographic catchment as the cl
     read('../src/opening-guide/candidate-catchments.json')]);
   assert.deepEqual(Object.keys(summary.sites).sort(), all.map(site => site.id).sort());
   for (const site of all) {
-    for (const radius of [500, 1000]) {
+    for (const radius of [500, 1000, 1500]) {
       const {status, households, complexes, missingCount, source, asOf} = getApartmentCatchment(data, site.coordinate, radius);
       assert.deepEqual(summary.sites[site.id][radius], {status, households, complexCount:complexes.length, missingCount, source, asOf});
     }
@@ -84,7 +84,7 @@ function distance(a, b) {
   return 2 * 6371008.8 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
-test('the institution list and both cumulative radii agree for every candidate', () => {
+test('the institution list and all three cumulative radii agree for every candidate', () => {
   const hiraDate = guide.sources.find(source => source.id === 'hira').asOf;
   const labels = {koreanClinic:['한의원'], clinic:['의원'], koreanHospital:['한방병원'],
     hospital:['병원','요양병원','정신병원','상급종합','상급종합병원','종합병원']};
@@ -104,11 +104,11 @@ test('the institution list and both cumulative radii agree for every candidate',
       assert.equal(typeof point.orthopedics, 'boolean');
       assert.equal(typeof point.pain, 'boolean');
       if (point.kind !== 'clinic') assert.ok(!point.orthopedics && !point.pain);
-      assert.ok(point.meters >= previous && point.meters <= 1000);
+      assert.ok(point.meters >= previous && point.meters <= 1500);
       assert.ok(Math.abs(distance(site.coordinate, point.coordinate) - point.meters) < 1.15);
       previous = point.meters;
     }
-    for (const radius of [500, 1000]) {
+    for (const radius of [500, 1000, 1500]) {
       const listed = site.nearby.filter(point => point.meters <= radius);
       const ring = site.rings[radius];
       assert.equal(ring.clinic, listed.filter(p => p.kind === 'clinic').length);
@@ -124,7 +124,7 @@ test('the institution list and both cumulative radii agree for every candidate',
       for (const [name, count] of Object.entries(ring)) {
         if (name !== 'shopMix') {
           assert.ok(Number.isInteger(count) && count >= 0);
-          assert.ok(count <= site.rings[1000][name]);
+          if (radius > 500) assert.ok(count >= site.rings[radius - 500][name]);
         }
       }
     }

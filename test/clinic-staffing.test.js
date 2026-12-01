@@ -20,7 +20,7 @@ test('facility headcounts are joined by the institution ID and count the applica
 test('every station ring reproduces the facility coverage and unrepeated reported staff sum', () => {
   const all=[...guide.sites,...guide.comparisonSites];
   assert.deepEqual(Object.keys(snapshot.sites).sort(),all.map(s=>s.id).sort());
-  for (const site of all) for (const radius of [500,1000]) for (const group of ['korean','western']) {
+  for (const site of all) for (const radius of [500,1000,1500]) for (const group of ['korean','western']) {
     const inside=site.nearby.filter(p=>p.meters<=radius && (group==='korean'
       ? p.kind==='koreanClinic' : p.kind==='clinic' && (p.orthopedics || p.pain)));
     assert.equal(new Set(inside.map(p=>p.id)).size,inside.length);

@@ -7,6 +7,7 @@ import {catchmentGroupLabel,catchmentGroups,catchmentSvg} from '../clinic-catchm
 import {FacilityCatchment,facilityCatchmentSummary} from '../clinic-catchment.js';
 import {renderApartmentRows} from './apartment-list.js';
 import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from './linked-map-view.js';
+import {radiusLabel} from './radii.js';
 import {trafficVolume,trafficCoverage} from './station-ridership.js';
 import {OpeningMapScene} from './linked-map-3d.js';
 import {drawSurveySvg, SurveyMapState} from './linked-map-survey.js';
@@ -392,7 +393,7 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   updateCaption() {
-    this.querySelector('[data-caption]').textContent=`${this.site.name} · 반경 ${this.radius===1000?'1km':this.radius+'m'} · 기관 ${this.rows.length}곳`;
+    this.querySelector('[data-caption]').textContent=`${this.site.name} · 반경 ${radiusLabel(this.radius)} · 기관 ${this.rows.length}곳`;
   }
 
   focusCircle() {

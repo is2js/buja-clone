@@ -40,14 +40,15 @@ REVIEWED_BORDER_ADDRESSES = {
     "nonhyeon": ("1168010800", "강남구 학동로 지하102 (논현동)"),
 }
 DAEJANG_STOP = "bus:GGB206000656:827bdd3675"
-RADII = (500, 1000)
+RADII = (500, 1000, 1500)
 SHOP_CELL_METERS = 100
 MEDICAL_KEYS = (
     "korean", "clinic", "ortho", "pain", "both", "musculoskeletal",
     "orthoSpecialist", "painSpecialist", "departmentUnknown", "pharmacies",
 )
-# At 37°N these margins exceed 1 km along each axis. Final membership uses distance.
-LNG_MARGIN, LAT_MARGIN = .013, .010
+# Conservative metres per degree throughout the Seoul and Gyeonggi study area.
+# The box only filters distant rows; haversine determines membership at every radius.
+LNG_MARGIN, LAT_MARGIN = max(RADII) / 80_000, max(RADII) / 110_000
 
 
 def haversine(a, b):
