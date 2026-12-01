@@ -14,7 +14,8 @@ export function roomRecord(value) {
   const text = (key, max) => String(value[key] || '').trim().slice(0,max);
   const record = {id:String(value.id), coordinate:[...value.coordinate], label:text('label',100),
     status:value.status, address:text('address',160), unit:text('unit',60), use:text('use',100),
-    checkedOn:text('checkedOn',10), note:text('note',800)};
+    checkedOn:text('checkedOn',10), note:text('note',800),
+    firstClassVerified:value.status==='ledger' && value.firstClassVerified===true};
   if (!record.label) return null;
   if (record.status==='ledger' && (!record.address || !record.unit || !record.use || !record.checkedOn)) return null;
   return record;
@@ -61,7 +62,7 @@ export function visitRooms() {
     },
     roomCaption(room) {
       const outside=distanceMeters(this.site.coordinate,room.coordinate)>this.radius;
-      return [room.unit,roomStatus[room.status],outside?'현재 반경 밖':''].filter(Boolean).join(' · ');
+      return [room.unit,room.firstClassVerified?'내 대장 확인 · 제1종':roomStatus[room.status],outside?'현재 반경 밖':''].filter(Boolean).join(' · ');
     },
     saveRoom() {
       const record=roomRecord(this.draft);

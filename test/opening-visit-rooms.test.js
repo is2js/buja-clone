@@ -9,6 +9,10 @@ test('a marked location can stay unverified and a ledger entry identifies its un
   assert.equal(roomRecord({...candidate,status:'review'}).status,'review');
   const entry={...candidate,status:'ledger',address:'예시로 1',unit:'2층 201호',use:'의원',checkedOn:'2026-12-01'};
   assert.equal(roomRecord(entry).use,'의원');
+  assert.equal(roomRecord(entry).firstClassVerified,false);
+  assert.equal(roomRecord({...entry,firstClassVerified:true}).firstClassVerified,true);
+  assert.equal(roomRecord({...candidate,firstClassVerified:true}).firstClassVerified,false);
+  assert.equal(roomRecord({...entry,firstClassVerified:true,unit:''}),null);
   assert.equal(roomRecord({...entry,unit:' '}),null);
   assert.equal(roomRecord({...entry,coordinate:[37.3,127.1]}),null);
 });

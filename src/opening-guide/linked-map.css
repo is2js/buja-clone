@@ -39,9 +39,10 @@ opening-linked-map [hidden]{display:none!important}
 .olmap-survey-pin:is(:hover,:focus-visible,.is-current) :is(.survey-shop-shape,.survey-room-shape){stroke:#1f282b;stroke-width:2.5}
 .olmap-survey-key i[class^=room-]{background:var(--room-ink);border-radius:7px 7px 4px 4px}
 opening-linked-map .room-unverified{--room-ink:#505f69}opening-linked-map .room-ledger{--room-ink:#4b579d}opening-linked-map .room-review{--room-ink:#8d3e62}
+opening-linked-map .room-verifiedFirst{--room-ink:#14806c}
 button.olmap-survey-pin{z-index:4;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:transparent}
 opening-linked-map .room-multiple{--room-ink:#475966}
-button.olmap-survey-pin:is(.room-unverified,.room-ledger,.room-review,.room-multiple){z-index:8}
+button.olmap-survey-pin:is(.room-unverified,.room-ledger,.room-review,.room-verifiedFirst,.room-multiple){z-index:8}
 .olmap-detail [data-detail]{white-space:pre-line}
 .olmap-catchment{margin:8px 0;padding:10px 12px;border:1px solid #776185;border-radius:6px;background:#30263c;color:#f3e9ff;font-size:13px;line-height:1.6}
 .olmap-catchment>div{display:flex;align-items:baseline;gap:6px}.olmap-house-icon{font:700 19px/1 system-ui;color:#e3bfff}
@@ -51,3 +52,35 @@ button.olmap-survey-pin:is(.room-unverified,.room-ledger,.room-review,.room-mult
 .olmap-catchment [data-catchment-clear]{margin-left:auto;flex:none;padding:0 4px;font-size:12px;text-decoration:underline;text-underline-offset:3px}
 .olmap-picking-room .olmap-surface,.olmap-picking-room canvas{cursor:crosshair!important}
 .olmap-picking-room .olmap-frame :is([data-clinic-preview],.clinic-scene-symbol,[data-clinic-metro],.scene-general-building-label){pointer-events:none}
+.olmap-survey-tools [data-broker-switch][aria-pressed=true]{background:#142f44;color:#c7e6ff;border-color:#6191b5}
+.broker-key{display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:4px;background:#365e84;color:#fff;font:700 11px/1 system-ui,sans-serif}
+.olmap-broker-status{color:var(--muted);font-size:12px}.olmap-broker-status [data-broker-retry]{text-decoration:underline;color:var(--mint)}
+.olmap-broker-pin{cursor:pointer}.olmap-broker-pin svg{display:block;overflow:visible}
+.olmap-broker-pin .broker-sign{fill:#345f89;stroke:#fff;stroke-width:1.5}
+.olmap-broker-pin text{fill:white;font:700 10px/1 system-ui,sans-serif}
+.olmap-broker-pin:is(:hover,:focus-visible,.is-current) .broker-sign{fill:#174361;stroke:#ffe6a1;stroke-width:2.8}
+button.olmap-broker-pin{width:30px;height:30px;display:grid;place-items:center;padding:0;background:none;z-index:3}
+button.olmap-broker-pin.is-current{z-index:9}
+.olmap-broker-contact{position:absolute;left:8px;bottom:19px;z-index:12;width:max-content;max-width:min(365px,calc(100% - 16px));max-height:48%;overflow:auto;overscroll-behavior:contain;padding:8px 12px;background:#122735;color:#edf6ff;border:1px solid #6594af;border-radius:7px;box-shadow:0 3px 14px #101d2b40;font-size:13px;line-height:1.5}
+.olmap-broker-contact header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.olmap-broker-contact header strong{overflow-wrap:anywhere;font-size:14px}
+.olmap-broker-contact button{font:inherit;color:inherit;text-align:left;min-height:36px}
+.olmap-broker-contact [data-broker-close]{flex:none;text-decoration:underline;font-size:12px}
+.olmap-broker-contact [data-broker-body]>*{display:block}.olmap-broker-contact [data-broker-body] button{width:100%;border-top:1px solid #385363}
+.olmap-broker-contact a{width:fit-content;max-width:100%;margin-top:3px;color:#b8d8ed;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.olmap-broker-contact .broker-call{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:700;color:#fff}
+.olmap-use-status{color:var(--muted);font-size:12px}.olmap-use-status button{color:var(--mint);text-decoration:underline}
+.olmap-survey-tools [data-use-switch][aria-pressed=true]{border-color:#57988b;background:#163630;color:#c2f0df}
+.olmap-survey-tools .use-first-key,.olmap-survey-key .use-first-key,.olmap-survey-key .use-mixed-key{display:inline-grid;place-content:center;width:17px;height:17px;border-radius:4px;color:white;background:#14806c;font:700 11px/1 system-ui,sans-serif}
+.olmap-survey-key .use-mixed-key{background:#865e9d}
+.olmap-use-pin{cursor:pointer;--use-ink:#14806c}.olmap-use-pin.use-mixed{--use-ink:#865e9d}
+.olmap-use-pin svg{display:block;overflow:visible}.olmap-use-pin .use-pin-box{fill:var(--use-ink);stroke:white;stroke-width:1.5}
+.olmap-use-pin text{fill:white;font:700 10px/1 system-ui,sans-serif}
+.olmap-use-pin:is(:hover,:focus-visible,.is-current) .use-pin-box{stroke:#293428;stroke-width:3}
+button.olmap-use-pin{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:transparent;z-index:2}
+button.olmap-use-pin.is-current{z-index:9}
+.olmap-building-use-detail{border-left:4px solid var(--use-ink,#14806c);padding:8px 12px;margin:8px 0;background:#14292b;color:var(--ink);font-size:13px;line-height:1.6}
+.olmap-building-use-detail.use-mixed{--use-ink:#865e9d}
+.olmap-building-use-detail header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.olmap-building-use-detail strong{overflow-wrap:anywhere}
+.olmap-building-use-detail button,.olmap-building-use-detail a{color:var(--mint);text-decoration:underline;text-underline-offset:3px}

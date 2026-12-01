@@ -143,6 +143,49 @@
             <fieldset><legend>개원 유형</legend><div class="seg"><button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button><button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button></div></fieldset>
             <fieldset><legend>기준점 반경</legend><div class="seg"><button type="button" :aria-pressed="radius===500" @click="setRadius(500)">500m</button><button type="button" :aria-pressed="radius===1000" @click="setRadius(1000)">1km</button></div></fieldset>
           </div>
+          <section class="reader-section site-premises" id="site-premises" aria-labelledby="premises-title" x-data="sitePremises"
+            @guide-broker.window="reflectSelection('broker',$event.detail)" @guide-building-use.window="reflectSelection('building',$event.detail)">
+            <div class="section-head"><h3 id="premises-title">상가 용도와 중개사 연락처</h3><span x-text="site.name+' 기준 직선 '+radiusLabel"></span></div>
+            <div class="premises-switch seg" role="group" aria-label="임장 준비 정보"><button type="button" aria-controls="premises-use-pane" :aria-pressed="activePane==='buildings'" @click="activePane='buildings'">상가 용도</button><button type="button" aria-controls="premises-office-pane" :aria-pressed="activePane==='offices'" @click="activePane='offices'">중개사 연락처</button></div>
+            <div class="premises-columns">
+              <section id="premises-use-pane" aria-labelledby="premises-buildings" :class="{'pane-active':activePane==='buildings'}">
+                <h4 id="premises-buildings">제1종 근린생활시설</h4>
+                <p class="premises-count" x-show="buildingState==='ready'" x-text="'반경 안에 주소가 연결된 건물 '+number(buildings.length)+'곳'"></p>
+                <p class="premises-note">청록색은 건물 주용도가 제1종인 곳, 보라색은 제1종 용도가 함께 기재된 곳입니다. 임차할 층·호의 세부 용도는 대장에서 확인하세요.</p>
+                <label class="premises-search" x-show="buildings.length>3">건물 찾기<input type="search" placeholder="건물명 또는 주소" x-model="buildingQuery" @input="buildingLimit=3"></label>
+                <p class="premises-status" role="status" x-show="buildingState!=='ready'||!buildingMatches.length"
+                  x-text="buildingState==='loading'?'건물 자료 확인 중…':buildingState==='error'?'건물 용도 자료를 불러오지 못했습니다.':buildings.length?'검색과 일치하는 건물이 없습니다.':'이 반경에서 제1종 용도와 위치를 함께 확인한 건물이 없습니다.'"></p>
+                <button class="premises-action" x-show="buildingState==='error'" type="button" @click="loadArea(true)">다시 불러오기</button>
+                <ul class="premises-list"><template x-for="row in visibleBuildings" :key="row.id"><li :class="{'is-picked':selectedBuilding===row.id}">
+                  <div class="premises-row"><span class="use-badge" :class="row.status==='first'?'use-first':'use-mixed'" x-text="row.status==='first'?'주용도 제1종':'제1종 포함'"></span><small x-text="number(Math.round(row.meters))+'m'"></small></div>
+                  <strong x-text="row.name && !row.address.endsWith(row.name)?row.name:row.address"></strong><p x-show="row.name && !row.address.endsWith(row.name)" x-text="row.address"></p>
+                  <p x-show="row.status==='mixed'" x-text="'건물 주용도 · '+row.mainUse"></p>
+                  <div class="premises-actions"><button type="button" @click="showOnMap('building',row.id)" :aria-label="(row.name||row.address)+' 지도에서 보기'">지도에서 보기</button></div>
+                </li></template></ul>
+                <button class="premises-action" x-show="buildingMatches.length>buildingLimit" type="button" @click="moreBuildings()">건물 더 보기</button>
+                <div class="premises-sources"><a x-show="buildingSource" :href="buildingSource" target="_blank" rel="noopener" x-text="'건물 용도 원자료'+(buildingDate?' · '+buildingDate:'')+' ↗'"></a>
+                  <a href="https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098" target="_blank" rel="noopener">정부24 건축물대장 열람 ↗</a></div>
+              </section>
+              <section id="premises-office-pane" aria-labelledby="premises-offices" :class="{'pane-active':activePane==='offices'}">
+                <h4 id="premises-offices">주변 공인중개사무소</h4>
+                <p class="premises-count" x-show="officeState==='ready'" x-text="'등록 사무소 '+number(offices.length)+'곳 · 공개 전화번호 '+number(reachable)+'곳'"></p>
+                <label class="premises-search" x-show="offices.length>3">사무소 찾기<input type="search" placeholder="사무소명 또는 주소" x-model="officeQuery" @input="officeLimit=3"></label>
+                <label class="premises-filter" x-show="offices.length"><input type="checkbox" x-model="phoneOnly" @change="officeLimit=3"> 전화번호 있는 곳만</label>
+                <p class="premises-status" role="status" x-show="officeState!=='ready'||!officeMatches.length"
+                  x-text="officeState==='loading'?'등록 자료 확인 중…':officeState==='error'?'중개사무소 자료를 불러오지 못했습니다.':offices.length?'현재 조건에 맞는 사무소가 없습니다.':'이 반경에 위치가 확인된 중개사무소 자료가 없습니다.'"></p>
+                <button class="premises-action" x-show="officeState==='error'" type="button" @click="loadArea(true)">다시 불러오기</button>
+                <ul class="premises-list"><template x-for="row in visibleOffices" :key="row.id"><li :class="{'is-picked':selectedOffice===row.id}">
+                  <div class="premises-row"><strong x-text="row.name"></strong><small x-text="number(Math.round(row.meters))+'m'"></small></div><p x-text="row.address"></p>
+                  <div class="premises-actions"><a class="premises-tel" x-show="row.phone" :href="row.phone?'tel:'+row.phone.replace(/[^0-9+]/g,''):null" :aria-label="row.phone?row.name+' 전화 '+row.phone:null" x-text="row.phone"></a><small x-show="!row.phone">등록 자료에 번호 없음</small>
+                    <a x-show="!row.phone && row.lookupUrl" :href="row.lookupUrl" target="_blank" rel="noopener">공식 연락처 조회 ↗</a>
+                    <button type="button" @click="showOnMap('broker',row.id)" :aria-label="row.name+' 지도에서 보기'">지도에서 보기</button></div>
+                  <div class="premises-sources"><a :href="row.sourceUrl" target="_blank" rel="noopener" x-text="'등록 자료 · '+row.asOf+' ↗'"></a>
+                    <a x-show="row.phone && row.phoneSourceUrl" :href="row.phoneSourceUrl||null" target="_blank" rel="noopener" x-text="row.phoneSourceUrl?'전화 출처 · '+row.phoneAsOf+' 확인 ↗':''"></a></div>
+                </li></template></ul>
+                <button class="premises-action" x-show="officeMatches.length>officeLimit" type="button" @click="moreOffices()">사무소 더 보기</button>
+              </section>
+            </div>
+          </section>
           <section class="reader-section companion-tour" id="companion-tour" aria-labelledby="tour-title">
             <div class="section-head"><h3 id="tour-title" tabindex="-1">동행 설명 시나리오</h3><a :href="usageGuide('companion','companion-tour')">가이드 ↗</a></div>
             <p class="tour-brief" x-text="companionBrief.opening"></p>
@@ -232,7 +275,7 @@
         </ol>
       </div>
       <div class="map-help-row"><p class="section-copy" x-text="site.name+' · '+scopeLabel+' '+nearbyRows.length+'곳'"></p>
-        <a href="./help/?guide=map" :href="usageGuide('map','field-map')">지도 사용법</a></div>
+        <a href="#site-premises">상가·중개사 정보 ↑</a><a href="./help/?guide=map" :href="usageGuide('map','field-map')">지도 사용법</a></div>
       <div x-data="visitRooms" @storage.window="reloadRooms()" @guide-room-picked="newRoom($event.detail.coordinate)" @guide-room-open="editRoom($event.detail.id)">
         <opening-linked-map id="survey-map" x-effect="$el.setSelection(site, nearbyRows, radius, pointIndex)" x-init="$el.stationCandidates=allSites.filter(s=>s.anchorType==='station'); $watch('rooms', rows => $el.setRooms(rows)); $nextTick(() => $el.setRooms(rooms))" @guide-place="selectPoint($event.detail.index)" @guide-catchment="selectedHousing=$event.detail"></opening-linked-map>
         <div class="visit-notebook" id="room-notebook">
@@ -246,6 +289,7 @@
             <label>동·층·호<input x-model="draft.unit" maxlength="60" :required="draft.status==='ledger'"></label>
             <label>대장상 세부 용도<input x-model="draft.use" maxlength="100" :required="draft.status==='ledger'" placeholder="해당 층·호의 표기 그대로"></label>
             <label>대장 열람일<input type="date" x-model="draft.checkedOn" :required="draft.status==='ledger'"></label>
+            <label class="room-note room-verification" x-show="draft.status==='ledger'"><input type="checkbox" x-model="draft.firstClassVerified"> 이 층·호의 대장에서 제1종 근린생활시설 표기를 확인함</label>
             <label class="room-note">현장 메모<textarea rows="2" maxlength="800" x-model="draft.note" placeholder="보행·승강기 시간, 임대조건, 건축부서에 물어볼 내용"></textarea></label>
             <div class="room-actions"><button type="submit">호실 저장</button><button type="button" @click="draft=null;roomMessage=''">닫기</button><button x-show="rooms.some(r => r.id===draft?.id)" type="button" @click="removeRoom()">이 기록 삭제</button></div>
           </form></template>

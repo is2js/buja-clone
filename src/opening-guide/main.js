@@ -24,6 +24,8 @@ import {catalogLineColors, catalogLines, compactOpeningMonth} from './catalog.js
 import './catalog.css';
 import {helpLink} from './help-links.js';
 import {diagramStops,routes} from './route-diagram.js';
+import {sitePremises} from './site-premises.js';
+import './site-premises.css';
 
 const practices = ['western','korean'];
 const num = new Intl.NumberFormat('ko-KR');
@@ -145,6 +147,7 @@ function getSiteReport(siteId, practice, radius) {
 
 Alpine.data('decisionPanel',decisionPanel);
 Alpine.data('visitRooms',visitRooms);
+Alpine.data('sitePremises',sitePremises);
 Alpine.data('firstShopStop',firstShopStop);
 Alpine.data('openingGuide',()=>{
   const params=new URLSearchParams(location.search);

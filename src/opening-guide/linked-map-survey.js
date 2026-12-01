@@ -5,8 +5,8 @@ import {loadShopAreas} from './shop-areas.js';
 
 const ns='http://www.w3.org/2000/svg';
 const number=new Intl.NumberFormat('ko-KR');
-const roomLabels={unverified:'용도 미확인',ledger:'대장 열람 기록',review:'변경·추가 확인'};
-const roomSigns={unverified:'?',ledger:'✓',review:'!'};
+const roomLabels={unverified:'용도 미확인',ledger:'대장 열람 기록',verifiedFirst:'내 대장 확인 · 제1종 호실',review:'변경·추가 확인'};
+const roomSigns={unverified:'?',ledger:'✓',verifiedFirst:'1',review:'!'};
 const svg=(name,attrs={})=>{
   const el=document.createElementNS(ns,name);
   for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
@@ -60,7 +60,12 @@ function pinGlyph(roomStatus) {
 }
 
 function marker(item,room,context,inScene) {
-  const status=room && (item.members?'multiple':Object.hasOwn(roomLabels,item.status) ? item.status : 'unverified');
+  let status=null;
+  if(room){
+    status=Object.hasOwn(roomLabels,item.status)?item.status:'unverified';
+    if(item.status==='ledger' && item.firstClassVerified)status='verifiedFirst';
+    if(item.members)status='multiple';
+  }
   const label=room ? (item.label || '후보 호실')+' · '+(item.members?'호실 선택':roomLabels[status]) : '상가 업소 '+number.format(item.count)+'곳';
   const info=room ? label : label+' · 기준점에서 직선 '+number.format(Math.round(distanceMeters(context.center,item.coordinate)))+'m';
   const tag=inScene ? document.createElement('button') : svg('g',{role:'button',tabindex:0});
@@ -219,7 +224,7 @@ export class SurveyMapState {
     host.classList.toggle('olmap-picking-room',this.picking);
     host.querySelector('[data-shop-switch]').setAttribute('aria-pressed',String(this.showShops));
     host.querySelector('[data-shop-legend]').hidden=!this.showShops;
-    host.querySelector('[data-survey-source]').hidden=!this.showShops;
+    host.querySelector('[data-room-first-key]').hidden=!roomsInRadius(this.rooms,host.site?.coordinate,host.radius).some(room=>room.firstClassVerified);
     const button=host.querySelector('[data-room-pick]');
     button.setAttribute('aria-pressed',String(this.picking));
     button.textContent=this.picking?'위치 선택 취소':'후보 호실 찍기';

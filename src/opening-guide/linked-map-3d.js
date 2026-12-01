@@ -43,9 +43,14 @@ export class OpeningMapScene {
         buildingRoot:new URL('../data/buildings/',document.baseURI).href,
         isPicking:()=>Boolean(host.survey?.picking),
         onMapPoint:point=>{if(isCurrent())host.survey?.pick(point);},
-        createSurveyOverlay:(map,Marker,clearHover)=>createSurveySceneMarkers(map,Marker,clearHover,(item,room)=>{
-          if (isCurrent())host.survey.inspect(item,room);
-        }),
+        createSurveyOverlay:(map,Marker,clearHover)=>{
+          const survey=createSurveySceneMarkers(map,Marker,clearHover,(item,room)=>{
+            if(isCurrent())host.survey.inspect(item,room);
+          });
+          const removeBrokers=host.brokers?.attachScene(map,Marker,clearHover);
+          const removeUses=host.uses?.attachScene(map,Marker,clearHover);
+          return {update:survey.update,destroy(){removeBrokers?.();removeUses?.();survey.destroy();}};
+        },
         onError:error=>fail(error?.message || '3D 화면을 유지할 수 없습니다.'),
         onBuildingsStatus:status=>{
           if (!isCurrent()) return;

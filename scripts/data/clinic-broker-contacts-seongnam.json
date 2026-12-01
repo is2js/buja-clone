@@ -1,0 +1,90 @@
+[
+  {
+    "id": "broker-ca4757c8ce0abb7bd48f",
+    "name": "부동산월드 공인중개사 사무소",
+    "address": "경기도 성남시 분당구 성남대로171번길 17 , 102호 (금곡동, 씨티벨리)",
+    "phone": "031-726-8833",
+    "phoneSourceUrl": "https://8855.kmswb.kr/",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-b6d7b75704fa83f5440a",
+    "name": "푸르지오단지내공인중개사사무소",
+    "address": "경기도 성남시 분당구 판교대장로7길 69 판교퍼스트힐푸르지오1단지 근린생활시설 01호(대장동)",
+    "phone": "031-781-8800",
+    "phoneSourceUrl": "https://p7818800.kmswb.kr/company/",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-73b6d9f7ca659a83288b",
+    "name": "EG더원공인중개사사무소",
+    "address": "경기도 성남시 분당구 동판교로 155 비상가동 104호 일부(삼평동, 봇들마을 7단지)",
+    "phone": "031-781-7474",
+    "phoneSourceUrl": "https://7817474.kmswb.kr/",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-b7d1137243dcc579fa66",
+    "name": "판교역KCC 공인중개사사무소",
+    "address": "경기도 성남시 분당구 분당내곡로 159 A-123호(삼평동, KCC웰츠타워)",
+    "phone": "031-8016-7001",
+    "phoneSourceUrl": "https://03180167001.kmswb.kr/m/company/map.php",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-ef8ff87860658c959875",
+    "name": "판교메트로공인중개사사무소",
+    "address": "경기도 성남시 분당구 대왕판교로606번길 31 127호(삼평동)",
+    "phone": "031-701-0400",
+    "phoneSourceUrl": "https://7010400.kmswb.kr/m/company/map.php",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-f07b849511bcbf198fc8",
+    "name": "킨스공인중개사사무소",
+    "address": "경기도 성남시 분당구 성남대로331번길 8 , 104호 (정자동, 킨스타워)",
+    "phone": "031-719-4900",
+    "phoneSourceUrl": "https://0317194028.kmswb.kr/m/company/map.php",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-fcb04db2ebf23c2481f7",
+    "name": "오리역공인중개사사무소",
+    "address": "경기도 성남시 분당구 성남대로 52 그랜드프라자 108호 (구미동)",
+    "phone": "031-721-1919",
+    "phoneSourceUrl": "https://7211919.kmswb.kr/m/company/map.php",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-6cd2a32772e62174c77e",
+    "name": "퍼스티플러스우리공인중개사사무소",
+    "address": "경기도 성남시 분당구 백현로101번길 11 (수내동)",
+    "phone": "031-715-4949",
+    "phoneSourceUrl": "https://7154949.kmswb.kr/",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-84e106153da98db56ac0",
+    "name": "LG공인중개사사무소",
+    "address": "경기도 성남시 분당구 내정로165번길 38 161호(수내동, 양지마을 601동)",
+    "phone": "031-711-8885",
+    "phoneSourceUrl": "https://0317118885.kmswb.kr/",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-1a2eb979255931a57df2",
+    "name": "서현역공인중개사사무소",
+    "address": "경기도 성남시 분당구 서현로180번길 19 , 101-4,5호 (서현동, 비전월드)",
+    "phone": "031-708-9400",
+    "phoneSourceUrl": "https://7089400.kmswb.kr/",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-d00a38621797e21735ad",
+    "name": "명성공인중개사사무소",
+    "address": "경기도 성남시 분당구 양현로94번길 7 111,117호(이매동,대명프라자)",
+    "phone": "031-706-8954",
+    "phoneSourceUrl": "https://nhp.ten.co.kr/Pages/Maemul/Maemul_Detail.aspx?AtclNo=16084120877&aptNo=1525&cortarNo=4113510600&ngo=Y&rletTypeNm=A&tradeTypeCode=%EC%A0%84%EC%84%B8",
+    "phoneAsOf": "2026-12-01"
+  }
+]

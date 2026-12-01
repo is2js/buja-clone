@@ -1,0 +1,18 @@
+[
+  {
+    "id": "broker-e2d4b4a358dd83128184",
+    "name": "광교탑 공인중개사사무소",
+    "address": "경기도 수원시 영통구 대학로 47 , 102호 (이의동)",
+    "phone": "031-215-8249",
+    "phoneSourceUrl": "https://gwtop.neonet.co.kr/novo-agency-home/view/agency/AgencyLocation.neo?select_menu=H",
+    "phoneAsOf": "2026-12-01"
+  },
+  {
+    "id": "broker-631958deeb8fc385d38e",
+    "name": "광교자이공인중개사사무소",
+    "address": "경기도 수원시 영통구 도청로17번길 23 , 상가동 109호(이의동, 자연앤자이)",
+    "phone": "031-285-4588",
+    "phoneSourceUrl": "https://2854588.kmswb.kr/m/index.php",
+    "phoneAsOf": "2026-12-01"
+  }
+]
