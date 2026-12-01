@@ -40,6 +40,7 @@
 .clinic-entry-heading,.clinic-arrival,.clinic-data-stamp {display:flex;align-items:center;justify-content:space-between;gap:10px}
 .clinic-corridor-link {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border-top:1px solid #c9dbcf;margin-top:8px;font-size:13px;font-weight:700;color:#235849;text-decoration:none}
 .clinic-corridor-link:hover span:first-child {text-decoration:underline}
+.clinic-guide-link {display:inline-flex;min-height:44px;align-items:center;font-size:13px;color:#235849;text-underline-offset:3px}
 .clinic-entry-heading small,.clinic-arrival small,.clinic-head>span {display:block;font-size:11px;color:#426551}
 .clinic-entry-heading b {display:block;font-size:17px;line-height:1.4}
 .clinic-entry-heading button,.clinic-resume,.clinic-entry input,.clinic-issue-tabs button,.clinic-arrival button,.clinic-visit-actions :is(button,a) {min-height:44px}

@@ -34,6 +34,9 @@ h1,h2,h3,h4,p{margin:0} p,li{word-break:keep-all;overflow-wrap:anywhere}
 .cover h1 em{font-style:normal;color:#f0dfb7}.intro-copy{color:var(--muted);font-size:15px;line-height:1.65;max-width:440px}
 .cover-facts{display:flex;gap:0;flex-wrap:wrap;margin-top:21px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
 .cover-facts span+span{border-left:1px solid var(--line-light);margin-left:12px;padding-left:12px}.cover-facts b{color:#c4d1cc;margin-left:3px}
+.beginner-link{display:inline-flex;align-items:center;gap:.8rem;min-height:44px;margin-top:14px;padding:6px 14px;background:#163431;border:1px solid #527c71;color:#bbefdf;border-radius:4px;font-size:14px;font-weight:700}
+.beginner-link:hover{border-color:var(--mint);background:#20423d}
+.map-help-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 1rem}.map-help-row .section-copy{margin:0}.map-help-row a{display:inline-flex;align-items:center;min-height:44px;color:var(--mint);text-underline-offset:3px;text-decoration:underline;font-size:13px}
 .route-card,.catalog,.reader,.wide-panel,.source-panel{border:1px solid var(--line);background:linear-gradient(150deg,#102126f2,#0a171bf5 78%);box-shadow:0 16px 43px #0002}
 .route-card{position:relative;min-width:0;overflow:hidden;border-color:#375049}
 .route-card::before{position:absolute;inset:0;pointer-events:none;content:"";background:radial-gradient(circle at 74% 61%,#40594122,transparent 60%)}

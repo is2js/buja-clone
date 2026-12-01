@@ -3,5 +3,5 @@ import { vworldDevProxy } from './scripts/vworld-dev-proxy.mjs';
 export default defineConfig({
   base: './',
   plugins: [vworldDevProxy()],
-  build: {rollupOptions: {input: ['index.html', 'opening-guide/index.html']}},
+  build: {rollupOptions: {input: ['index.html', 'opening-guide/index.html', 'opening-guide/help/index.html']}},
 });

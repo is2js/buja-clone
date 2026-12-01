@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071216">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="개원 후보지의 순위를 읽고 임장 지도에서 의료기관·상권을 비교한 뒤 현장에서 후보 호실을 기록하는 방법을 알아보세요.">
+  <title>처음 사용 가이드 · 개원 후보지 분석</title>
+</head>
+<body x-data="helpLibrary">
+  <a class="skip-link" href="#help-reader">가이드 본문으로 이동</a>
+  <header class="help-topbar">
+    <div class="bar-inner">
+      <a class="help-brand" href="../../#clinic">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <b>돌범 부동산 지도</b>
+      </a>
+      <nav class="bar-nav" aria-label="임장 메뉴">
+        <a href="../" :href="appHref()">후보지 분석</a>
+        <span aria-current="page">처음 사용 가이드</span>
+      </nav>
+    </div>
+  </header>
+  <main class="help-layout">
+    <aside class="help-sidebar" aria-labelledby="library-heading">
+      <header class="library-heading">
+        <h1 id="library-heading">임장 사용 가이드</h1>
+        <p>필요한 주제를 골라 읽어보세요.</p>
+      </header>
+      <nav class="topic-list" aria-label="가이드 목차" x-cloak>
+        <template x-for="topic in topics" :key="topic.id">
+          <a class="topic-link" :href="topicHref(topic.id)" @click="navigate($event,topic.id)"
+             :aria-current="current.id===topic.id ? 'page' : null">
+            <b x-text="topic.title"></b>
+            <small x-text="topic.summary"></small>
+          </a>
+        </template>
+      </nav>
+      <label class="topic-picker" x-cloak>
+        <span>주제 선택</span>
+        <select :value="current.id" @change="go($event.target.value)">
+          <template x-for="topic in topics" :key="topic.id">
+            <option :value="topic.id" :selected="current.id===topic.id" x-text="topic.title"></option>
+          </template>
+        </select>
+      </label>
+    </aside>
+    <article class="help-reader" id="help-reader" tabindex="-1" aria-labelledby="reader-heading" x-cloak>
+      <header class="reader-hero">
+        <p class="reading-position" x-text="'전체 '+topics.length+'개 주제 중 '+(topics.findIndex(t=>t.id===current.id)+1)+'번째'"></p>
+        <h2 id="reader-heading" tabindex="-1" x-ref="readerTitle" x-text="current.title"></h2>
+        <p class="reader-summary" x-text="current.summary"></p>
+        <a class="try-link" href="../" :href="appHref(current.action.anchor)"><span x-text="current.action.label"></span><span aria-hidden="true">→</span></a>
+      </header>
+      <div class="help-body">
+        <template x-for="(section,sectionIndex) in current.sections" :key="current.id+'-'+sectionIndex">
+          <section class="reading-section">
+            <h3 x-text="section.heading"></h3>
+            <ol>
+              <template x-for="step in section.steps" :key="step">
+                <li><template x-for="(part,idx) in tokens(step)" :key="idx"><span :class="{'control-name':part.control}" x-text="part.text"></span></template></li>
+              </template>
+            </ol>
+            <template x-if="sectionIndex===0 && example">
+              <figure class="help-example">
+                <img :src="example.src" :alt="example.alt" :width="example.width" :height="example.height" loading="lazy" decoding="async">
+                <figcaption><span x-text="example.caption"></span> <a x-show="current.id==='map'" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a></figcaption>
+              </figure>
+            </template>
+          </section>
+        </template>
+      </div>
+      <nav class="chapter-nav" aria-label="이전 및 다음 주제">
+        <template x-if="previous"><a class="previous" :href="topicHref(previous.id)" @click="navigate($event,previous.id)"><small>← 이전 주제</small><b x-text="previous.title"></b></a></template>
+        <template x-if="next"><a class="next" :href="topicHref(next.id)" @click="navigate($event,next.id)"><small>다음 주제 →</small><b x-text="next.title"></b></a></template>
+        <template x-if="!next"><a class="next" href="../" :href="appHref()"><small>가이드 마치기 →</small><b>후보지 분석으로 돌아가기</b></a></template>
+      </nav>
+    </article>
+    <noscript><p class="help-fallback">주제별 가이드를 읽으려면 JavaScript를 켜 주세요. <a href="../">후보지 분석으로 돌아가기</a></p></noscript>
+  </main>
+  <script type="module" src="../../src/opening-guide/help.js"></script>
+</body>
+</html>

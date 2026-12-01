@@ -7,7 +7,7 @@ import openingGuide from '../src/opening-guide-data.json' with {type: 'json'};
 
 export const PUBLIC_PROFILE = 'github-pages-public-v1';
 export const WITHHELD_TRANSACTIONS = ['data/real/transactions.json','data/real/transactions-other.json'];
-const FILES = ['index.html','opening-guide/index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
+const FILES = ['index.html','opening-guide/index.html','opening-guide/help/index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
 const DIRECTORIES = ['assets','data/buildings','data/walking','data/real/apartments'];
 const METRIC_FIELDS = new Set(['price','score','transactions','jeonse','change1','change3','change6','monthlyCounts','commercialByRegion','deals','series','history','rentMedian','monthlyRentMedian']);
 

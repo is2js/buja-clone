@@ -15,7 +15,7 @@
       <a href="#ranking" :aria-current="section==='ranking'?'location':null">개원 우선순위</a>
       <a href="#field-map" :aria-current="section==='field-map'?'location':null">임장 지도</a>
       <a href="#compare" :aria-current="section==='compare'?'location':null">생활권 비교</a>
-      <a href="#visit" :aria-current="section==='visit'?'location':null">임장 가이드</a>
+      <a href="#visit" :aria-current="section==='visit'?'location':null">현장 체크</a>
     </nav>
     <a class="map-return" href="../#clinic"><span aria-hidden="true">←</span> 부자 지도</a>
   </div></header>
@@ -24,6 +24,7 @@
       <div class="cover-intro"><p class="eyebrow"><i></i> 개원 입지 가이드</p>
         <h1>신분당선·분당권<br><em>개원 후보지 분석</em></h1>
         <p class="intro-copy">통증 중심 한의원과 정형·통증 의원을 위한 입지 비교입니다. 먼저 답사할 곳을 고르고, 주변 병·의원의 개설일과 단지에서 이어지는 길을 지도에서 확인하세요.</p>
+        <a class="beginner-link" href="./help/" :href="usageGuide('start','ranking')">처음 사용하는 분을 위한 임장 가이드 <span aria-hidden="true">→</span></a>
         <div class="cover-facts"><span>신분당선 광교–신사</span><span>분당·죽전</span><span>판교대장동</span></div>
       </div>
       <section class="route-card" aria-label="후보지 노선도">
@@ -197,10 +198,11 @@
           <li><b>계약 전 → 서류 확인과 재방문</b><span>아래 수첩에 호실 용도를 기록하고 도면을 관할 건축부서·보건소와 대조하세요. 평일 퇴근 시간이나 토요일에 같은 출입구를 다시 걸은 뒤 두 호실을 비교하세요.</span></li>
         </ol>
       </div>
-      <p class="section-copy" x-text="site.name+' · '+scopeLabel+' '+nearbyRows.length+'곳'"></p>
+      <div class="map-help-row"><p class="section-copy" x-text="site.name+' · '+scopeLabel+' '+nearbyRows.length+'곳'"></p>
+        <a href="./help/?guide=map" :href="usageGuide('map','field-map')">지도 사용법</a></div>
       <div x-data="visitRooms" @storage.window="reloadRooms()" @guide-room-picked="newRoom($event.detail.coordinate)" @guide-room-open="editRoom($event.detail.id)">
         <opening-linked-map id="survey-map" x-effect="$el.setSelection(site, nearbyRows, radius, pointIndex)" x-init="$watch('rooms', rows => $el.setRooms(rows)); $nextTick(() => $el.setRooms(rooms))" @guide-place="selectPoint($event.detail.index)"></opening-linked-map>
-        <div class="visit-notebook">
+        <div class="visit-notebook" id="room-notebook">
           <div class="walk-heading"><h3>후보 호실 수첩</h3><small>이 브라우저에 저장</small></div>
           <p x-show="!rooms.length && !draft">지도에서 ‘후보 호실 찍기’를 누르고 건물 위치를 선택하세요. 같은 건물의 호실도 따로 기록할 수 있습니다.</p>
           <div class="room-list"><template x-for="room in rooms" :key="room.id"><button type="button" @click="editRoom(room.id)"><b x-text="room.label"></b><small x-text="roomCaption(room)"></small></button></template></div>
@@ -234,7 +236,7 @@
       <p class="fine">기관·업소 단위는 곳, 세대 단위는 세대입니다. — 표시는 자료 없음이며 반경이 겹치는 후보는 중복될 수 있습니다.</p>
     </section>
     <section class="wide-panel" id="visit" aria-labelledby="visit-title" x-cloak>
-      <div class="section-kicker">현장 방문과 임대차</div><h2 id="visit-title">임장 가이드</h2>
+      <div class="section-kicker">현장 방문과 임대차</div><h2 id="visit-title">현장 체크리스트</h2>
       <div class="pain-guide" x-show="practice==='korean'"><h3>통증 한의원 현장 체크</h3><div class="playbook"><template x-for="check in painFieldChecks" :key="check.title"><div><h4 x-text="check.title"></h4><p x-text="check.body"></p></div></template></div></div>
       <div class="playbook"><template x-for="row in playbook" :key="row.title"><div><h3 x-text="row.title"></h3><p x-text="prose(row.body)"></p></div></template></div>
       <opening-rent-check></opening-rent-check>

@@ -14,6 +14,7 @@ import './visit-survey.css';
 import './style.css';
 import {catalogLineColors, catalogLines, compactOpeningMonth} from './catalog.js';
 import './catalog.css';
+import {helpLink} from './help-links.js';
 
 const stops = [
   ['gwanggyo','광교',8,68], ['gwanggyo-jungang','광교중앙',27,68],
@@ -124,6 +125,9 @@ Alpine.data('openingGuide',()=>{
     updateSection(){this.section=location.hash.slice(1) || 'ranking';},
     get ranks(){return rankTables.get(this.practice + this.radius);},
     get firstVisits(){return this.ranks.filter(row=>row.rank!=null && row.rank <= 3);},
+    usageGuide(topic,from) {
+      return helpLink(topic,{site:this.siteId,practice:this.practice,radius:this.radius},from);
+    },
     showShopStop(id){
       const map=document.getElementById('survey-map');
       map.focusShopArea(id);
