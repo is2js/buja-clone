@@ -3,6 +3,7 @@ import {clinicSvg} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
 import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from './linked-map-view.js';
+import {OpeningMapScene} from './linked-map-3d.js';
 import '../clinic-map.css';
 import './linked-map.css';
 
@@ -25,6 +26,7 @@ function loadMetro() {
 class OpeningLinkedMap extends HTMLElement {
   constructor() {
     super();
+    this.mode3d = new OpeningMapScene(this);
     this.nav = createMapNavigation();
     this.nav.renderMap = () => this.moving();
     this.rows = [];
@@ -36,6 +38,8 @@ class OpeningLinkedMap extends HTMLElement {
   connectedCallback() {
     this.innerHTML = `
       <div class="olmap-bar"><p data-caption></p><div class="olmap-tools">
+        <div class="olmap-modes" role="group" aria-label="지도 보기"><button type="button" data-mode="2d" aria-pressed="true">2D</button><button type="button" data-mode="3d" aria-pressed="false">3D</button></div>
+        <button type="button" data-near hidden>건물 가까이</button>
         <button type="button" data-zoom=".68" aria-label="지도 확대">＋</button>
         <button type="button" data-zoom="1.47" aria-label="지도 축소">−</button>
         <button type="button" data-fit>반경 맞춤</button>
@@ -46,10 +50,12 @@ class OpeningLinkedMap extends HTMLElement {
           <g data-transit></g><g data-anchor aria-hidden="true"></g>
           <g data-facilities></g><g data-highlight aria-hidden="true"></g>
         </svg>
+        <div class="olmap-scene" data-scene hidden></div>
         <a class="olmap-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>
       </div>
       <p class="olmap-notice" data-notice role="status"></p>
       <div class="olmap-detail" aria-live="polite"><strong data-detail></strong><div data-choices></div></div>
+      <p class="olmap-source" data-3d-credit hidden>건물 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 기여자</a> · 층수 기반 높이는 추정치입니다. 지형 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles / Mapzen · USGS</a></p>
       <p class="olmap-source">◆ 기준점 · 점선은 직선 반경 · 철도선은 역 사이 개략도 <a href="#sources">자료 출처</a></p>`;
     this.surface = this.querySelector('svg');
     this.tileLayer = this.querySelector('[data-tiles]');
@@ -79,6 +85,7 @@ class OpeningLinkedMap extends HTMLElement {
       this.tileFailures.add(e.target.getAttribute('href'));this.updateNotice();
     },{capture:true});
     this.resizeObserver = new ResizeObserver(() => {
+      if (this.mode3d.scene) {this.mode3d.scene.resize();return;}
       if (!this.active || !this.nav.mapView) return;
       const dims=this.dimensions(),current=this.nav.mapView;
       if(!dims.width || !dims.height || (dims.width===current.pixelWidth && Math.abs(dims.height/dims.width-current.ratio)<.001))return;
@@ -97,6 +104,7 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.mode3d.close('',false);
     this.abort?.abort();
     this.visibility?.disconnect();
     this.resizeObserver?.disconnect();
@@ -123,7 +131,20 @@ class OpeningLinkedMap extends HTMLElement {
     }
     this.groupIndexes=[];
     this.stationLabel='';
-    if (this.active && this.surface) this.showMap();
+    if (this.surface && (this.active || this.mode3d.active)) this.showMap();
+  }
+
+  updateMode() {
+    const active = this.mode3d.active;
+    this.classList.toggle('olmap-is-3d',active);
+    this.surface.inert = active;
+    this.querySelector('[data-scene]').hidden = !active;
+    this.querySelector('[data-3d-credit]').hidden = !active;
+    this.querySelector('[data-near]').hidden = !active;
+    this.querySelector('[data-near]').disabled = !this.mode3d.scene;
+    this.querySelector('.olmap-credit').hidden = active;
+    for (const button of this.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed',String(active === (button.dataset.mode==='3d')));
+    this.updateNotice();
   }
 
   dimensions() {
@@ -135,11 +156,15 @@ class OpeningLinkedMap extends HTMLElement {
     const dims=this.dimensions(), view=this.nav.mapView;
     if (!view) this.nav.mapView=fitOpeningMap(this.circle,dims);
     else if (dims.width>0 && dims.height>0 && (view.pixelWidth!==dims.width || Math.abs(view.ratio-dims.height/dims.width)>.001)) this.nav.mapView=resizeMapView(view,dims);
-    this.draw();
+    if (this.mode3d.active) {
+      this.mode3d.syncCamera();
+      this.mode3d.syncOverlay();
+      this.updateCaption();this.updateDetails();
+    } else this.draw();
     if (!this.transit && !this.loadingTransit && !this.transitFailed) {
       this.loadingTransit=true;
       loadMetro().then(data=>{this.transit=data;}).catch(()=>{this.transitFailed=true;})
-        .finally(()=>{this.loadingTransit=false;if(this.isConnected && this.active)this.draw();});
+        .finally(()=>{this.loadingTransit=false;if(this.isConnected && this.active){if(this.mode3d.active)this.mode3d.syncOverlay();else this.draw();this.updateNotice();}});
     }
   }
 
@@ -165,8 +190,12 @@ class OpeningLinkedMap extends HTMLElement {
     for(const [key,tile] of existing) {tile.remove();this.tileFailures.delete(key);}
   }
 
+  updateCaption() {
+    this.querySelector('[data-caption]').textContent=`${this.site.name} · 반경 ${this.radius===1000?'1km':this.radius+'m'} · 기관 ${this.rows.length}곳`;
+  }
+
   draw() {
-    if (!this.active || !this.isConnected) return;
+    if (!this.active || !this.isConnected || this.mode3d.active) return;
     const v=this.nav.mapView;
     if (!v) {
       this.querySelector('[data-caption]').textContent=this.site?.name || '';
@@ -176,7 +205,7 @@ class OpeningLinkedMap extends HTMLElement {
       this.updateNotice();this.updateDetails();
       return;
     }
-    this.querySelector('[data-caption]').textContent=`${this.site.name} · 반경 ${this.radius===1000?'1km':this.radius+'m'} · 기관 ${this.rows.length}곳`;
+    this.updateCaption();
     this.surface.setAttribute('viewBox',[v.x,v.y,v.w,v.w*v.ratio].join(' '));
     this.updateTiles(v);
     const ring = svgElement('polygon',{class:'clinic-radius',points:this.circle.points.map(p=>p.join(',')).join(' ')});
@@ -202,9 +231,10 @@ class OpeningLinkedMap extends HTMLElement {
 
   updateNotice() {
     let notice='';
-    if(!this.nav.mapView)notice='이 후보지의 지도 좌표를 확인할 수 없습니다.';
+    if (this.mode3d.active) notice = Object.values(this.mode3d.status).filter(Boolean).join(' ');
+    else if(!this.nav.mapView)notice='이 후보지의 지도 좌표를 확인할 수 없습니다.';
     else {
-      const messages=[];
+      const messages=[this.mode3d.message].filter(Boolean);
       if(!this.tileSignature)messages.push('지도를 확대하면 도로 배경을 표시합니다.');
       if(this.tileFailures.size)messages.push('일부 배경지도를 불러오지 못했습니다. 기준점과 기관은 등록 좌표에 표시합니다.');
       if(this.transitFailed)messages.push('철도 레이어를 불러오지 못했습니다.');
@@ -232,24 +262,36 @@ class OpeningLinkedMap extends HTMLElement {
     this.querySelector('[data-detail]').textContent=info;
   }
 
+  showStation(station) {
+    const name=metroStationName(station);
+    const lines=new Set(station.lines.map(line=>line.name));
+    if(this.site?.name===name)for(const line of this.site.lines || [])lines.add(line);
+    this.groupIndexes=[];this.stationLabel=[name,...lines].join(' · ');this.updateDetails();
+  }
+
+  inspectSceneRows(rows) {
+    const indexes=rows.map(row=>this.rows.indexOf(row)).filter(i=>i>=0);
+    if (indexes.length===1) this.dispatchEvent(new CustomEvent('guide-place',{bubbles:true,detail:{index:indexes[0]}}));
+    else if (indexes.length) { this.stationLabel='';this.groupIndexes=indexes;this.updateDetails(); }
+  }
+
   activate(target, mouseClick) {
     const hit=target.closest('button,[data-clinic-group],[data-clinic-metro]');
     if (!hit || !this.contains(hit) || !this.nav.mapView) return;
+    if (hit.dataset.mode==='3d') {this.mode3d.open();return;}
+    if (hit.dataset.mode==='2d') {if(this.mode3d.active)this.mode3d.close();return;}
+    if (hit.hasAttribute('data-near')) {this.mode3d.focusBuildings();return;}
     if (hit.hasAttribute('data-zoom')) {
+      if (this.mode3d.active) {this.mode3d.scene?.zoomBy(Number(hit.dataset.zoom)<1?1:-1);return;}
       this.nav.mapView=zoomMapView(this.nav.mapView,Number(hit.dataset.zoom));this.draw();return;
     }
     if (hit.hasAttribute('data-fit')) {
-      this.nav.mapView=fitOpeningMap(this.circle,this.dimensions());this.draw();return;
+      this.nav.mapView=fitOpeningMap(this.circle,this.dimensions());this.showMap();return;
     }
     if(mouseClick && this.surface.contains(hit) && this.nav.mapDidDrag)return;
     if (hit.hasAttribute('data-clinic-metro')) {
       const station=this.transit?.stations.find(s=>s.id===hit.dataset.clinicMetro);
-      if(station) {
-        const name=metroStationName(station);
-        const lines=new Set(station.lines.map(line=>line.name));
-        if(this.site?.name===name)for(const line of this.site.lines || [])lines.add(line);
-        this.groupIndexes=[];this.stationLabel=[name,...lines].join(' · ');this.updateDetails();
-      }
+      if(station)this.showStation(station);
       return;
     }
     let index=Number(hit.dataset.place);

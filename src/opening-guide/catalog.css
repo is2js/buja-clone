@@ -1,0 +1,81 @@
+.catalog-key {
+  margin:0;
+  padding:0 16px;
+  border-bottom:1px solid var(--line);
+  color:var(--muted);
+  font-size:12px;
+}
+.catalog-key summary {width:max-content;padding:7px 0;cursor:pointer}
+.catalog-key a {display:inline-block;margin:5px 0 9px;color:var(--mint);text-decoration:underline}
+.catalog-swatches {display:flex;flex-wrap:wrap;gap:5px 10px}
+.catalog-swatches>span {display:inline-flex;align-items:center;gap:5px}
+.catalog-swatches i,.transit-disc {
+  box-sizing:border-box;
+  overflow:hidden;
+  border:1px solid #e1e9e2a8;
+  border-radius:50%;
+}
+.catalog-swatches i {width:11px;height:11px}
+.catalog .bus-dot {border-radius:2px}
+.catalog .station-row {
+  display:grid;
+  grid-template-columns:13px minmax(0,1fr) auto;
+  align-items:start;
+  gap:7px;
+}
+.transit-disc {display:flex;width:13px;height:13px;margin-top:3px}
+.transit-disc i {flex:1;min-width:0}
+.catalog-station {min-width:0}
+.catalog .station-lines {display:block;margin-top:3px;line-height:1.4}
+.catalog-rank {
+  justify-self:end;
+  margin-top:1px;
+  padding:1px 5px;
+  border:1px solid var(--line-light);
+  border-radius:3px;
+  color:#ccd7d2;
+  font-size:10px;
+  font-weight:600;
+  line-height:1.55;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.station-row[aria-pressed="true"] .catalog-rank {color:var(--gold);border-color:#7d6d45}
+.nearby-list .provider-row {
+  display:grid;
+  grid-template-columns:7px minmax(0,1fr) 6ch;
+  grid-template-areas:"marker name date" ". kind distance";
+  align-items:baseline;
+  gap:2px 8px;
+}
+.provider-row>i {grid-area:marker;align-self:start;margin-top:5px}
+.provider-name {grid-area:name;min-width:0}
+.provider-kind {grid-area:kind}
+.provider-distance {grid-area:distance;justify-self:end}
+.provider-row .opening-date {
+  grid-area:date;
+  justify-self:end;
+  white-space:nowrap;
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+@media(min-width:741px) {
+  .opening-full {
+    position:absolute;width:1px;height:1px;padding:0;overflow:hidden;
+    clip-path:inset(50%);white-space:nowrap;
+  }
+}
+@media(max-width:740px) {
+  .catalog-key {padding:0 12px;font-size:11px}
+  .catalog-key summary {padding:5px 0}
+  .catalog .station-row {grid-template-columns:12px auto auto;gap:5px;min-height:46px}
+  .transit-disc {width:12px;height:12px;margin-top:2px}
+  .catalog .station-lines {font-size:10px}
+  .station-locality,.opening-column-label,.opening-short {display:none}
+  .nearby-list .provider-row {
+    grid-template-columns:7px minmax(0,1fr) auto;
+    grid-template-areas:"marker name distance" ". kind kind" ". date date";
+    column-gap:5px;
+  }
+  .provider-row .opening-date {justify-self:start;font-size:10px}
+}

@@ -176,17 +176,21 @@ export function bindSceneMapClick(map, {isPicking, onMapPoint, isClinicActive, o
  * 3D terrain, score/GTX overlays, and separately sourced actual or sample buildings.
  * The caller owns the container, captions and fallback to SVG. Data remains JSON-backed.
  */
-export async function createSample3D({container,area,center,zoom,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicMapBackground,isClinicStreetView,onClinicCandidate,onClinicStation,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus}) {
+export async function createSample3D({container,area,center,zoom,signal,buildingRoot,bearing=0,pitch=60,geo,apartments=[],actualApartments=[],terrainHills=[],terrainMode='real',baseMapProvider='osm',vworldEnabled=false,regionFeatures=empty(),gtxFeatures=empty(),onViewChange,onApartmentSelect,onApartmentGroupSelect,onRegionSelect,onError,isPicking:walkPicking,onMapPoint:walkPoint,onClinicInspect,onClinicMapBackground,isClinicStreetView,onClinicCandidate,onClinicStation,onClinicPick,onBuildingsStatus,onBaseMapStatus,onTerrainStatus,onOsmTileError}) {
   if (!container) throw new Error('3D 지도를 표시할 화면을 찾을 수 없습니다.');
   if (!validCoordinate(center) || !Number.isFinite(zoom)) throw new Error('3D 지도 초기 위치가 없습니다.');
   const { default: workerUrl } = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url');
+  signal?.throwIfAborted();
   maplibregl.setWorkerUrl(workerUrl);
   const hills=terrainHills.filter(h=>h.sample===true && h.area===area && validCoordinate(h.center) && h.radiusMeters>0 && h.heightMeters>0);
   if (terrainMode === 'sample' && !hills.length) throw new Error('이 지역에는 가상 3D 지형 샘플이 없습니다. 2D 지도를 이용하세요.');
   let terrainAvailable = terrainMode !== 'real' || (await sampleElevations([center]))[0] != null;
+  signal?.throwIfAborted();
   onTerrainStatus?.(terrainAvailable ? '' : '고도 타일을 불러오지 못해 평면 지형으로 3D 건물을 표시합니다.');
   const probe=document.createElement('canvas');
-  if (!probe.getContext('webgl2') && !probe.getContext('webgl')) throw new Error('이 브라우저는 3D 지도를 지원하지 않습니다. 2D 지도를 이용하세요.');
+  const gl = probe.getContext('webgl2');
+  if (!gl) throw new Error('이 브라우저는 WebGL 2를 지원하지 않습니다.');
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
   const scheme=terrainMode==='sample' ? addSyntheticDem(hills) : null, sample=sampleFeatures(terrainMode==='sample' ? apartments : [],area);
   let realApartments=actualApartments, showReal=true, showSample=true, showBuildings=true, buildingRevision=0, vworldAbort=null;
   let useVWorldBuildings = terrainMode==='real' && vworldEnabled;
@@ -238,9 +242,13 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
     map.addControl(new maplibregl.NavigationControl({showCompass:true,visualizePitch:true}), 'top-right');
     if (terrainMode==='real') map.addControl(new maplibregl.AttributionControl({compact:true}), 'bottom-right');
     await new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>{map.off('error',initError);reject(new Error('3D 지도를 불러오지 못했습니다.'));},12000);
-      const initError=e=>{if (e.sourceId==='sample-terrain') {terrainAvailable=false; onTerrainStatus?.('고도 타일을 불러오지 못해 평면 지형으로 3D 건물을 표시합니다.'); return;} if (e.sourceId==='vworld-base' || String(e.error?.url || e.error?.message || '').includes('/api/vworld/tiles/')) {initialVworldFailed=true;return;} if (e.sourceId==='osm-base') return; if (!map.isStyleLoaded()) {clearTimeout(timeout);map.off('error',initError);reject(e.error || new Error('3D 지도 초기화 오류'));}};
-      map.once('load',()=>{clearTimeout(timeout);map.off('error',initError);resolve();});
+      const cleanup=()=>{clearTimeout(timeout);map.off('error',initError);map.off('load',ready);signal?.removeEventListener('abort',cancel);};
+      const cancel=()=>{cleanup();reject(new DOMException('3D 지도 초기화 취소','AbortError'));};
+      const ready=()=>{cleanup();resolve();};
+      const timeout=setTimeout(()=>{cleanup();reject(new Error('3D 지도를 불러오지 못했습니다.'));},12000);
+      const initError=e=>{if (e.sourceId==='sample-terrain') {terrainAvailable=false; onTerrainStatus?.('고도 타일을 불러오지 못해 평면 지형으로 3D 건물을 표시합니다.'); return;} if (e.sourceId==='vworld-base' || String(e.error?.url || e.error?.message || '').includes('/api/vworld/tiles/')) {initialVworldFailed=true;return;} if (e.sourceId==='osm-base') {onOsmTileError?.();return;} if (!map.isStyleLoaded()) {cleanup();reject(e.error || new Error('3D 지도 초기화 오류'));}};
+      signal?.addEventListener('abort',cancel,{once:true});
+      map.once('load',ready);
       map.on('error',initError);
     });
     if (!terrainAvailable) { map.setTerrain(null); map.setLayoutProperty('terrain-shade','visibility','none'); }
@@ -335,14 +343,14 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
       let osmReady=false;
       try {
         let manifest=null, manifestFailed=false;
-        try { manifest=await loadBuildingManifest(); } catch { manifestFailed=true; }
+        try { manifest=await loadBuildingManifest(buildingRoot); } catch { manifestFailed=true; }
         if (cleaned || revision!==buildingRevision) return;
         const b=map.getBounds();
         const tiles=manifest ? visibleBuildingTiles(manifest,[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]) : [];
         if (!tiles.length && !useVWorldBuildings) {clear();report(manifestFailed ? 'error' : 'empty',manifestFailed ? 'OSM 건물 자료를 불러오지 못했습니다.' : '이 범위에는 준비된 실제 건물 자료가 없습니다.');return;}
         const osmSkipped=tiles.length>64;
         if (osmSkipped && !useVWorldBuildings) {clear();report('zoom','실제 건물을 보려면 지도를 더 확대해 주세요.');return;}
-        const loaded=await Promise.allSettled((osmSkipped ? [] : tiles).map(loadBuildingTile));
+        const loaded=await Promise.allSettled((osmSkipped ? [] : tiles).map(tile=>loadBuildingTile(tile,{root:buildingRoot})));
         if (cleaned || revision!==buildingRevision) return;
         const features=loaded.flatMap(result=>result.status==='fulfilled' ? result.value : []);
         replace(features); osmReady=true;
@@ -473,7 +481,7 @@ export async function createSample3D({container,area,center,zoom,bearing=0,pitch
       map.on('mouseleave',layer,()=>{map.getCanvas().style.cursor='';});
     }
     map.on('error',e=>{
-      if (e.sourceId==='osm-base') return;
+      if (e.sourceId==='osm-base') {onOsmTileError?.();return;}
       if (e.sourceId==='sample-terrain') { if (terrainAvailable) { terrainAvailable=false; map.setTerrain(null); map.setLayoutProperty('terrain-shade','visibility','none'); onTerrainStatus?.('고도 타일을 불러오지 못해 평면 지형으로 3D 건물을 표시합니다.'); } return; }
       if (e.sourceId==='vworld-base' || String(e.error?.url || e.error?.message || '').includes('/api/vworld/tiles/')) {
         if (baseProvider === 'vworld') {

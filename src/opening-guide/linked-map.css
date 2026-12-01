@@ -16,3 +16,13 @@ opening-linked-map{display:block;margin-top:10px;min-width:0}
 .olmap-notice{color:#f5d498}.olmap-detail{margin-top:7px}.olmap-detail button{font-size:13px;border-radius:4px;padding:3px 9px;margin:3px 5px 0 0}
 .olmap-notice:empty,.olmap-detail:not(:has([data-detail]:not(:empty))){display:none}
 @media(max-width:500px){.olmap-bar{flex-wrap:wrap}.olmap-bar p{font-size:13px}}
+opening-linked-map [hidden]{display:none!important}
+.olmap-tools{flex-wrap:wrap;align-items:center}
+.olmap-modes{display:inline-flex;background:#0a171b;border:1px solid var(--line,#35524f);border-radius:5px;overflow:hidden}
+.olmap-modes button{border:0;background:transparent;color:var(--muted,#a6b9b3);font-size:13px;font-weight:700}
+.olmap-modes button[aria-pressed=true]{background:#25443d;color:#c6f4e7}
+.olmap-tools [data-near]{font-size:13px}.olmap-tools button:disabled{opacity:.5}
+.olmap-scene,.olmap-scene-canvas{position:absolute;inset:0;width:100%;height:100%}
+.olmap-scene{background:#e6eeea}.olmap-is-3d .olmap-surface{visibility:hidden}
+.olmap-scene .maplibregl-ctrl,.olmap-scene .maplibregl-ctrl button,.olmap-scene .maplibregl-popup-content{color:#263742}
+@media(max-width:500px){.olmap-tools{flex-shrink:1}}

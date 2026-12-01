@@ -64,7 +64,7 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
           onInspect?.([],true);
           map.easeTo({center:group.coordinate,zoom:Math.min(18,map.getZoom()+2),duration:200});
         } else onInspect?.(group.rows,true);
-      },()=>{ if (!group.zoomable) onInspect?.(group.rows,false); });
+      },()=>{ if (!group.zoomable) onInspect?.(group.rows,false); },group.rows.includes(state.selectedPoint));
     }
     for (const c of state.candidates || []) if (Array.isArray(c.coordinate) && c.coordinate.length === 2 && c.coordinate.every(Number.isFinite)) {
       marker(c.coordinate,'candidate',c.id,'후보 '+c.id+' · '+c.name,()=>onCandidate?.(c.id),null,c.id===state.activeCandidateId);
@@ -102,7 +102,7 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
     setState(next) {
       const metroChanged=state.transit?.segments!==next?.transit?.segments || state.active!==next?.active;
       const changed = state.active !== next?.active || state.points !== next?.points || !sameCandidatePins(state.candidates,next?.candidates) || state.transit?.stations!==next?.transit?.stations ||
-        state.activeCandidateId !== next?.activeCandidateId || state.radius !== next?.radius;
+        state.activeCandidateId !== next?.activeCandidateId || state.selectedPoint !== next?.selectedPoint || state.radius !== next?.radius;
       state = next || {};
       if (metroChanged) setMetroLines(state.active ? state.transit?.segments : null);
       if (changed) {setRadius();rebuild();}

@@ -79,13 +79,53 @@
     <section id="analysis" class="analysis" aria-label="후보 분석" x-cloak>
       <aside class="catalog"><header><div class="section-kicker">생활권 탐색</div><h2>후보지 목록</h2>
         <label class="region-select"><span>지역</span><select x-model="city" @change="applyCity()" aria-label="후보지 지역 필터"><option value="">전체 지역</option><option value="서울">서울</option><option value="수원">수원</option><option value="용인">용인</option><option value="성남">성남</option></select></label></header>
+        <details class="catalog-key"><summary>노선 색상</summary><div class="catalog-swatches">
+          <template x-for="(color,line) in catalogLineColors" :key="line"><span><i :class="{'bus-dot':line==='버스'}" :style="{backgroundColor:color}" aria-hidden="true"></i><span x-text="line"></span></span></template>
+        </div><a href="https://news.seoul.go.kr/culture/files/2025/05/68219503904018.57272657.pdf" target="_blank" rel="noopener">서울시 노선 색상표 ↗</a></details>
         <div class="station-list" aria-label="후보지 선택"><template x-for="row in visibleSites" :key="row.id">
-          <button type="button" class="station-row" :aria-pressed="siteId===row.id" @click="pick(row.id)"><i aria-hidden="true"></i><span><b x-text="row.name"></b><small x-text="row.region?.name || row.area"></small></span><em aria-hidden="true">›</em></button>
+          <button type="button" class="station-row" :aria-pressed="siteId===row.id" @click="pick(row.id)">
+            <span class="transit-disc" :class="{'bus-dot':row.anchorType==='bus'}" aria-hidden="true"><template x-for="line in catalogLines(row)" :key="line"><i :style="{backgroundColor:catalogLineColors[line] || '#95A6AB'}"></i></template></span>
+            <span class="catalog-station"><b x-text="row.name"></b><small class="station-lines"><span class="station-locality" x-text="(row.region?.name || row.area)+' · '"></span><span x-text="catalogLines(row).join(' · ')"></span></small></span>
+            <span class="catalog-rank" :title="practiceLabel+' · '+radiusLabel+' 임장 우선순위'" x-text="catalogRank(row.id)"></span>
+          </button>
         </template></div>
       </aside>
       <article class="reader" id="site-reader" aria-labelledby="site-name">
         <div class="reader-heading"><div class="site-meta"><span x-text="site.area"></span><span x-text="site.anchorType==='bus'?'버스 생활권':(site.lines || []).join(' · ')"></span></div>
-          <div class="title-row"><h2 id="site-name" x-text="site.name"></h2><a href="#field-map">아래 임장 지도 ↓</a></div>
+          <div class="title-row"><h2 id="site-name" x-text="site.name"></h2>
+            <div class="decision-wrap" x-data="decisionPanel" x-ref="decisionWrap" @pointerenter="enter($event)" @pointerleave="leave($event)" @focusout="blur($event)" @click.outside="dismiss()" @keydown.escape.window="if(opened) dismiss($refs.decisionWrap.contains(document.activeElement))">
+              <button type="button" class="decision-trigger" x-ref="decisionTrigger" aria-controls="site-decision-popup" aria-haspopup="dialog" :aria-expanded="opened" @focus="focusTrigger()" @click="togglePin()">종합정보 <span aria-hidden="true">›</span></button>
+              <template x-if="opened"><div class="decision-popup" id="site-decision-popup" x-ref="decisionPopup" role="dialog" aria-labelledby="decision-heading" :style="position" @pointerenter="stay()">
+                <header><div><h3 id="decision-heading" x-text="site.name+' 종합정보'"></h3><p x-text="siteRankText"></p></div><button type="button" class="decision-close" @click="dismiss(true)" :aria-label="site.name+' 종합정보 닫기'">닫기</button></header>
+                <div class="decision-tabs" role="tablist" aria-label="종합정보 항목" @keydown="moveTab($event)">
+                  <template x-for="item in tabs" :key="item.id"><button type="button" role="tab" :id="'decision-tab-'+item.id" :aria-selected="tab===item.id" :tabindex="tab===item.id?0:-1" :aria-controls="'decision-page-'+item.id" @click="useTab(item.id)" x-text="item.label"></button></template>
+                </div>
+                <div class="decision-body" x-ref="panelBody">
+                  <section id="decision-page-overview" role="tabpanel" aria-labelledby="decision-tab-overview" x-show="tab==='overview'" tabindex="0">
+                    <p class="decision-lead" x-text="siteDecision.headline"></p><p x-text="siteDecision.verdict"></p>
+                    <h4>이 지역에서 먼저 확인할 것</h4>
+                    <ol class="decision-priorities"><template x-for="item in siteDecision.priorities" :key="item.title"><li><b x-text="item.title"></b><p x-text="item.body"></p></li></template></ol>
+                    <h4>후보를 남기거나 보류할 조건</h4>
+                    <dl class="decision-status"><template x-for="item in siteDecision.decisions" :key="item.title"><div><dt x-text="item.title"></dt><dd x-text="item.body"></dd></div></template></dl>
+                  </section>
+                  <section id="decision-page-scores" role="tabpanel" aria-labelledby="decision-tab-scores" x-show="tab==='scores'" tabindex="0">
+                    <h4>선택한 진료 유형과 반경의 배점</h4>
+                    <dl class="decision-points"><template x-for="item in siteDecision.scoreRows" :key="item.label"><div><dt x-text="item.label"></dt><dd x-text="item.raw"></dd><strong x-text="item.points==null?'미산정':item.points+' / '+item.max+'점'"></strong><small x-text="item.formula"></small></div></template></dl>
+                    <p class="decision-note" x-text="siteDecision.scoreNote"></p>
+                  </section>
+                  <section id="decision-page-preparation" role="tabpanel" aria-labelledby="decision-tab-preparation" x-show="tab==='preparation'" tabindex="0">
+                    <div class="decision-office"><b>개설 절차 문의</b> · <a :href="siteDecision.localOffice.url" x-text="siteDecision.localOffice.label+' ↗'" target="_blank" rel="noopener"></a><p class="decision-note">역·정류장 대표점 기준입니다. 계약할 호실의 주소로 관할을 확인하세요.</p></div>
+                    <h4>단계별 공통 확인사항</h4><div class="decision-checks">
+                      <template x-for="(stage,index) in preparationStages" :key="stage"><details :open="index===0"><summary x-text="stage"></summary>
+                        <template x-for="item in siteDecision.checks.filter(check=>check.stage===stage)" :key="item.title"><article><b x-text="item.title"></b><p x-text="item.body"></p><a :href="item.source.url" x-text="item.source.label+' ↗'" target="_blank" rel="noopener"></a></article></template>
+                      </details></template>
+                    </div>
+                  </section>
+                  <p class="decision-date" x-text="siteDecision.sourceDate"></p>
+                </div>
+              </div></template>
+            </div><a href="#field-map">아래 임장 지도 ↓</a>
+          </div>
           <p class="headline" x-show="advice.headline" x-text="advice.headline"></p>
           <div class="decision-line"><i></i><strong x-text="siteRankText"></strong></div>
         </div>
@@ -108,9 +148,17 @@
                 <svg x-ref="distributionMap" class="distribution-map" viewBox="0 0 260 240" role="img" :aria-label="site.name+' 중심 '+radiusLabel+' 의료기관 방향·거리 분포도'"></svg>
                 <div class="map-foot"><span><i></i> 기준점</span><b x-text="site.anchorName || site.name"></b></div>
               </div>
-              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설 순':'기준점 가까운 순'"></span></b><small x-text="nearbyRows.length+'곳'"></small></header>
+              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설 순':'기준점 가까운 순'"></span> <small x-text="nearbyRows.length+'곳'"></small></b><small class="opening-column-label">개설 연월</small></header>
                 <p class="empty" x-show="!nearbyRows.length">선택한 반경과 유형에 해당하는 기관이 없습니다. 1km로 넓히거나 표시 기관을 바꿔 보세요.</p>
-                <div class="nearby-list"><template x-for="(row,i) in nearbyRows.slice(0,listLimit)" :key="i"><button type="button" :aria-pressed="pointIndex===i" @click="selectPoint(i)"><i :class="pointClass(row)" aria-hidden="true"></i><span><b x-text="row.name"></b><small x-text="pointLabel(row)"></small><small class="opening-date" x-text="openedLabel(row)"></small></span><em x-text="distance(row.meters)"></em></button></template><button class="show-more" type="button" x-show="nearbyRows.length>listLimit" @click="moreInstitutions()">기관 더 보기</button></div>
+                <div class="nearby-list"><template x-for="(row,i) in nearbyRows.slice(0,listLimit)" :key="i">
+                  <button class="provider-row" type="button" :aria-pressed="pointIndex===i" @click="selectPoint(i)">
+                    <i :class="pointClass(row)" aria-hidden="true"></i>
+                    <b class="provider-name" x-text="row.name"></b>
+                    <small class="provider-kind" x-text="pointLabel(row)"></small>
+                    <small class="opening-date" :title="openedLabel(row)"><span class="opening-short" aria-hidden="true" x-text="compactOpeningMonth(row.openedOn)"></span><span class="opening-full" x-text="openedLabel(row)"></span></small>
+                    <em class="provider-distance" x-text="distance(row.meters)"></em>
+                  </button>
+                </template><button class="show-more" type="button" x-show="nearbyRows.length>listLimit" @click="moreInstitutions()">기관 더 보기</button></div>
               </div>
             </div>
             <div class="point-detail" x-show="activePoint"><span><b x-text="activePoint?.name"></b> · <span x-text="pointLabel(activePoint)"></span></span><span x-text="openedLabel(activePoint)"></span><a href="#field-map">아래 임장 지도 ↓</a></div>

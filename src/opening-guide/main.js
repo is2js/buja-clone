@@ -3,8 +3,13 @@ import guideData from '../opening-guide-data.json';
 import {siteAdvice, fieldPlaybook, fieldSources} from '../opening-guide-analysis.js';
 import '../opening-guide-rent.js';
 import {rankOpeningSites, rankingMethod, painFieldChecks} from './ranking.js';
+import {decisionPanel} from './decision-panel.js';
+import {buildSiteDecision} from './site-decision.js';
+import './decision-panel.css';
 import './linked-map.js';
 import './style.css';
+import {catalogLineColors, catalogLines, compactOpeningMonth} from './catalog.js';
+import './catalog.css';
 
 const stops = [
   ['gwanggyo','광교',8,68], ['gwanggyo-jungang','광교중앙',27,68],
@@ -78,6 +83,21 @@ function renderDistribution(svg, site, rows, radius, selectedIndex) {
   svg.replaceChildren(frag);
 }
 
+const siteReports = new Map();
+function getSiteReport(siteId, practice, radius) {
+  const key = [siteId,practice,radius].join('/');
+  if (!siteReports.has(key)) {
+    const otherRadius = radius===500 ? 1000 : 500;
+    const forRadius = value => rankTables.get(practice+value).find(row=>row.siteId===siteId);
+    siteReports.set(key, buildSiteDecision({
+      site:byId.get(siteId), practice, radius, rank:forRadius(radius), otherRank:forRadius(otherRadius),
+      advice:siteAdvice[siteId], dates:sourceDates,
+    }));
+  }
+  return siteReports.get(key);
+}
+
+Alpine.data('decisionPanel',decisionPanel);
 Alpine.data('openingGuide',()=>{
   const params=new URLSearchParams(location.search);
   const initialPractice = practices.includes(params.get('practice')) ? params.get('practice') : 'korean';
@@ -123,7 +143,11 @@ Alpine.data('openingGuide',()=>{
     },
     get site(){return byId.get(this.siteId);},
     get advice(){return siteAdvice[this.siteId];},
+    get siteDecision(){return getSiteReport(this.siteId,this.practice,this.radius);},
+    get preparationStages(){return [...new Set(this.siteDecision.checks.map(check=>check.stage))];},
     get visibleSites(){return this.sites.filter(s=>!this.city || s.area.includes(this.city));},
+    catalogLines, catalogLineColors, compactOpeningMonth,
+    catalogRank(id){return this.rankLabel(this.ranks.find(row=>row.siteId===id));},
     get ring(){return this.site.rings?.[this.radius] || {};},
     get radiusLabel(){return this.radius===1000?'1km':'500m';},
     get scopeLabel(){return this.directoryScope==='all'?'병·의원 전체':this.directoryScope==='practice'?this.practiceLabel:'한의원 + 정형·통증 의원';},
