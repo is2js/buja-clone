@@ -1,6 +1,8 @@
 import {mapProjection} from '../map.js';
 import {fitOpeningMap,openingMapRadius} from './linked-map-view.js';
-import {loadBuildingUses,useLabels} from './building-uses.js';
+import {useLabels} from './building-uses.js';
+import {loadSurveyBuildings} from './survey-buildings.js';
+import {renderBuildingAssessment,renderBuildingChoices} from './building-recommendation-panel.js';
 import {visibleShopPins} from './linked-map-survey.js';
 
 const ns='http://www.w3.org/2000/svg';
@@ -13,15 +15,18 @@ function pin(row,selected,scene) {
   const el=scene?document.createElement('button'):svg('g',{role:'button',tabindex:0});
   if(scene)el.type='button';
   el.dataset.usePin=row.id;
-  el.setAttribute('class','olmap-use-pin use-'+row.status+(selected?' is-current':''));
-  el.dataset.clinicPreview=useLabels[row.status]+' · '+row.name;
+  const rec=row.recommendation;
+  el.setAttribute('class','olmap-use-pin use-'+row.status+(rec?' is-recommended':'')+(selected?' is-current':''));
+  if(rec)el.dataset.recommendedRank=rec.rank;
+  el.dataset.clinicPreview=rec?'한의원 답사 '+rec.rank+'순위 · '+(row.name || row.address)+(row.retailLabel?' · '+row.retailLabel:'')+' · '+rec.score+'점':useLabels[row.status]+' · '+row.name;
   el.setAttribute('aria-label',el.dataset.clinicPreview);
   el.setAttribute('aria-pressed',String(selected));
   const icon=svg('svg',{x:-13,y:-13,width:26,height:26,viewBox:'-13 -13 26 26','aria-hidden':'true'});
   icon.append(svg('rect',{x:-13,y:-13,width:26,height:26,fill:'transparent'}));
-  icon.append(svg('rect',{class:'use-pin-box',x:-8,y:-8,width:16,height:16,rx:3}));
+  icon.append(rec?svg('path',{class:'use-pin-box',d:'M 0 12 L -4 7 Q -11 7 -11 0 V -4 Q -11 -12 0 -12 Q 11 -12 11 -4 V 0 Q 11 7 4 7 Z'}):
+    svg('rect',{class:'use-pin-box',x:-8,y:-8,width:16,height:16,rx:3}));
   const label=svg('text',{x:0,y:3.6,'text-anchor':'middle'});
-  label.textContent=row.status==='first'?'1':'복';
+  label.textContent=rec?rec.rank:row.status==='first'?'1':'복';
   icon.append(label);el.append(icon);
   return el;
 }
@@ -37,7 +42,7 @@ export class BuildingUseMap {
     const host=this.host;
     if(!this.enabled || !host.site || this.failed || this.data)return;
     if(this.context)return this.context;
-    const request=loadBuildingUses(host.site,host.radius).then(data=>{
+    const request=loadSurveyBuildings(host.site,host.radius).then(data=>{
       if(this.context===request)this.data=data;
     }).catch(()=>{if(this.context===request)this.failed=true;}).finally(()=>{
       if(this.context===request){this.context=null;this.refresh();}
@@ -67,11 +72,11 @@ export class BuildingUseMap {
     if(!this.selected)return;
     this.selected=null;this.notify(null);this.refresh();
   }
-  async focus(id){
+  async focus(id,scroll=true){
     const request=Symbol();
     this.pending=request;
     this.enabled=true;this.failed=false;
-    this.host.scrollIntoView({block:'center'});
+    if(scroll)(this.host.frame || this.host).scrollIntoView({block:'center'});
     await this.ensure();
     if(this.pending!==request)return;
     const row=this.data?.items.find(r=>r.id===id);
@@ -104,29 +109,45 @@ export class BuildingUseMap {
     status.textContent=!this.enabled?'':this.failed?'건물 용도 자료를 불러오지 못했습니다.':this.data?
       '주소가 연결된 제1종·복합 건물 '+this.data.items.length.toLocaleString('ko-KR')+'곳 · 확대하면 더 많은 주소가 표시됩니다.':'건물 용도 확인 중';
     host.querySelector('[data-use-retry]').hidden=!this.enabled || !this.failed;
+    renderBuildingChoices(host.querySelector('[data-recommended-buildings]'),this.data,this.selected,this.enabled,this.failed);
+    host.querySelector('[data-recommended-retry]').hidden=!this.data || !!this.data.assessment;
     const panel=host.querySelector('[data-use-detail]'), row=this.selected;
     panel.hidden=!row;
+    renderBuildingAssessment(panel.querySelector('[data-use-assessment]'),row,this.data?.assessment);
     if(row){
       panel.classList.toggle('use-mixed',row.status==='mixed');
-      panel.querySelector('strong').textContent=row.name+' · '+useLabels[row.status];
+      panel.classList.toggle('is-recommended',!!row.recommendation);
+      panel.querySelector('strong').textContent=row.name+(row.retailLabel?' · '+row.retailLabel:'')+' · '+useLabels[row.status];
       panel.querySelector('[data-use-address]').textContent=row.address+' · '+Math.round(row.meters)+'m';
       panel.querySelector('[data-use-record]').textContent='국토부 표제부 '+this.data.asOf+' · 주용도 '+row.mainUse+
         (row.status==='mixed'?' · 기타용도에 제1종 근린생활시설 기재':'')+' · 소진공 주소점 '+this.data.coordinateDate;
     }
   }
+  visibleRows(project,width,height){
+    const selected=this.selected?.id;
+    const visible=visibleShopPins(this.data.items,project,width,height,selected);
+    const onScreen=row=>{
+      const {x,y}=project(row.coordinate);
+      return x>=0 && x<=width && y>=0 && y<=height;
+    };
+    // Nearby recommended addresses share a map cell. Keep each actual coordinate;
+    // the rank list also lets touch and keyboard users choose overlapping pins.
+    const ranked=this.data.ranked.filter(row=>row.id!==selected && onScreen(row)).reverse();
+    return [...visible.filter(row=>!row.recommendation && row.id!==selected),...ranked,...visible.filter(row=>row.id===selected)];
+  }
   draw(view){
-    const layer=this.host.querySelector('[data-use-pins]'), priority=this.host.querySelector('[data-use-priority]');
-    if(!layer || !priority)return;
-    layer.replaceChildren();priority.replaceChildren();
+    const layer=this.host.querySelector('[data-use-pins]'), ranked=this.host.querySelector('[data-use-ranked]'), priority=this.host.querySelector('[data-use-priority]');
+    if(!layer || !ranked || !priority)return;
+    layer.replaceChildren();ranked.replaceChildren();priority.replaceChildren();
     if(!this.enabled || !this.data)return;
     const unit=view.w/view.pixelWidth;
-    const visible=visibleShopPins(this.data.items,p=>{
+    const visible=this.visibleRows(p=>{
       const [x,y]=mapProjection.toXY(...p);return {x:(x-view.x)/unit,y:(y-view.y)/unit};
-    },view.pixelWidth,view.pixelWidth*view.ratio,this.selected?.id);
+    },view.pixelWidth,view.pixelWidth*view.ratio);
     for(const row of visible){
       const selected=row.id===this.selected?.id, el=pin(row,selected,false);
       el.setAttribute('transform','translate('+mapProjection.toXY(...row.coordinate).join(' ')+') scale('+unit+')');
-      (selected?priority:layer).append(el);
+      (selected?priority:row.recommendation?ranked:layer).append(el);
     }
   }
   attachScene(map,Marker,clearHover){
@@ -137,7 +158,7 @@ export class BuildingUseMap {
       clear();
       if(!this.enabled || !this.data)return;
       const box=map.getContainer();
-      for(const row of visibleShopPins(this.data.items,p=>map.project(p),box.clientWidth,box.clientHeight,this.selected?.id)){
+      for(const row of this.visibleRows(p=>map.project(p),box.clientWidth,box.clientHeight)){
         const button=pin(row,row.id===this.selected?.id,true);
         button.addEventListener('pointerenter',clearHover);button.addEventListener('focus',clearHover);
         button.addEventListener('pointerdown',e=>e.stopPropagation());

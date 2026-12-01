@@ -22,6 +22,7 @@
 .use-badge {display:inline-flex;align-items:center;gap:5px;font-size:11px;margin-bottom:3px;font-weight:650;color:#c8e8df}
 .use-badge::before {content:"";width:10px;height:10px;background:#14806c;border:1px solid #71cfba;border-radius:2px}
 .use-mixed {color:#e1cce9}.use-mixed::before {background:#865e9d;border-color:#c9a2df}
+.use-badge.use-recommended {color:#ffabaa}.use-recommended::before {background:#b42f3e;border-color:#f3a3a6}
 .premises-actions,.premises-sources {display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px}
 .premises-actions a,.premises-actions button,.premises-action,.premises-sources a,.premises-source {text-decoration:underline;text-underline-offset:3px;color:var(--mint);font-size:12px}
 .premises-actions button,.premises-actions a,.premises-action {display:inline-flex;align-items:center;min-height:36px;padding:0}

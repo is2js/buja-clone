@@ -1,6 +1,6 @@
 import {housingText} from './candidate-housing.js';
 import {trafficCoverage, trafficVolume} from './station-ridership.js';
-import {guideRadii, radiusLabel} from './radii.js';
+import {defaultRadius, guideRadii, radiusLabel} from './radii.js';
 
 const number = new Intl.NumberFormat('ko-KR');
 const directWeight = 45;
@@ -154,7 +154,7 @@ export function partLabel(part) {
   return part.included === false ? '참고 자료 없음' : '산정 보류';
 }
 
-export function rankOpeningSites(sites, practice = 'korean', radius = 500, basis = 'integrated') {
+export function rankOpeningSites(sites, practice = 'korean', radius = defaultRadius, basis = 'integrated') {
   if (!['korean', 'western'].includes(practice) || !guideRadii.includes(radius) || !['integrated','station'].includes(basis)) {
     throw new RangeError('지원하는 진료 유형, 반경과 순위 기준을 선택하세요.');
   }

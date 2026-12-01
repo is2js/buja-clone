@@ -4,7 +4,7 @@ import {rankOpeningSites, rankLabel, scoreLabel, partLabel, reportedRevenue} fro
 import {readFileSync} from 'node:fs';
 import {stationTrafficFor} from '../src/opening-guide/station-ridership.js';
 
-const rankStations = (sites,practice,radius) => rankOpeningSites(sites,practice,radius,'station');
+const rankStations = (sites,practice,radius=500) => rankOpeningSites(sites,practice,radius,'station');
 
 const fixture = {
   id:'a', name:'가역', region:{name:'예시동', households:10000},
@@ -159,7 +159,8 @@ test('partial observations give a 100-point lower bound but never an advantage i
 test('the integrated table uses the same three published components for stations and bus anchors', () => {
   const bus={...fixture,id:'bus',anchorType:'bus',housing:{},traffic:{status:'not-applicable'}};
   const incomplete={...fixture,id:'unknown',rings:{500:{...fixture.rings[500],departmentUnknown:1}}};
-  const rows=rankOpeningSites([fixture,bus,incomplete]);
+  assert.equal(rankOpeningSites([fixture])[0].radius,1000);
+  const rows=rankOpeningSites([fixture,bus,incomplete],'korean',500);
   for(const row of rows.filter(row=>row.siteId!=='unknown')){
     assert.equal(row.basis,'integrated');
     assert.deepEqual([row.rank,row.score,row.maxScore,row.tied],[1,36,70,true]);

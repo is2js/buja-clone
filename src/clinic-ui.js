@@ -1,6 +1,6 @@
 import { CLINIC_KINDS, FACILITY_LABELS, COSTS, STATUS, SLOTS, RADII, NOTEBOOK_KEY, checkedNotebook, makeCandidate, outstanding, visibleChecks, validCoordinate, costValue, isFieldFacility } from './clinic-notebook.js';
 import { clinicMapTools } from './clinic-map.js';
-import {radiusLabel} from './opening-guide/radii.js';
+import {defaultRadius,radiusLabel} from './opening-guide/radii.js';
 import { FacilityCatchment, facilityCatchmentSummary } from './clinic-catchment.js';
 import { catchmentGroupLabel } from './clinic-catchment-overlay.js';
 import { facilityFreshness, clinicPermitGuide, CLINIC_VERIFY_URL } from './clinic-freshness.js';
@@ -16,7 +16,7 @@ export function createClinicController() {
   const immutable = values=>Object.freeze(values);
   return {
     ...clinicMapTools,
-    clinicActive:false, clinicPanel:'동네', clinicKind:'koreanClinic', clinicFilter:'', clinicRadius:500, clinicPicking:'',
+    clinicActive:false, clinicPanel:'동네', clinicKind:'koreanClinic', clinicFilter:'', clinicRadius:defaultRadius, clinicPicking:'',
     clinicCandidates:[], clinicSelectedId:'', clinicComparisons:{}, clinicCompareBusy:false,
     clinicMapRows:immutable([]), clinicCard:null, clinicPinned:false, clinicNotice:'', clinicViewNotice:'',
     clinicCatchment:null, clinicCatchmentPlace:null, clinicCatchmentPin:'',

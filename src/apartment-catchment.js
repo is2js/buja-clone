@@ -1,4 +1,5 @@
 import {distanceMeters} from './walking.js';
+import {defaultRadius} from './opening-guide/radii.js';
 
 const sourcePath = `${import.meta.env?.BASE_URL || '/'}data/real/apartments/catchment.json`;
 let pending;
@@ -42,7 +43,7 @@ function spatialIndex(dataset) {
 // A radius is independent of district boundaries, other selected clinics and map zoom.
 // The source snapshots do not enumerate all geocoded housing. No matching public
 // record is unknown, never a proven zero. A sum of known rows is always partial.
-export function getApartmentCatchment(dataset, center, radiusM = 500) {
+export function getApartmentCatchment(dataset, center, radiusM = defaultRadius) {
   const result = {status:'unavailable', households:null, complexes:[], missingCount:0, radiusM, source:'', asOf:''};
   if (!Array.isArray(dataset?.items) || !validPoint(center) || !Number.isFinite(radiusM) || radiusM <= 0 || radiusM > 5000) return result;
   const cells = spatialIndex(dataset);

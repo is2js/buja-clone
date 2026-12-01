@@ -23,6 +23,7 @@ test('약 500m 거리도 반올림 전 거리로 판정하고 중복 ID는 한 �
   assert.equal(nearby.missingCount,1);
   assert.equal(getApartmentCatchment(dataset,center,300).complexes.length,1);
   assert.equal(getApartmentCatchment(dataset,center,1000).households,320);
+  assert.deepEqual(getApartmentCatchment(dataset,center),getApartmentCatchment(dataset,center,1000));
 });
 
 test('누른 위치에 따라 바뀌고 미수록 지역과 세대수 결측을 0으로 환산하지 않는다', () => {

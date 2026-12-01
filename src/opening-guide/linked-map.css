@@ -8,6 +8,11 @@ opening-linked-map{display:block;margin-top:10px;min-width:0}
 .olmap-marker-preview{position:absolute;z-index:10;pointer-events:none;width:max-content;max-width:min(330px,calc(100% - 12px));box-sizing:border-box;padding:7px 10px;border:1px solid #b8d1c6;border-radius:7px;background:#fff;color:#163d34;box-shadow:0 2px 10px #122c2833;font:650 12px/1.55 system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere}
 .olmap-surface{width:100%;height:clamp(290px,48vh,450px);display:block;background:#e6eeea;cursor:grab;touch-action:none;user-select:none}
 .olmap-surface:active{cursor:grabbing}
+.olmap-surface,.olmap-scene .maplibregl-canvas-container{-webkit-touch-callout:none}
+.olmap-gesture-hint{margin:5px 0;color:var(--muted,#acc3bb);font-size:12px;line-height:1.5}
+.olmap-touch-hint,.olmap-rotate-hint{display:none}
+.olmap-is-3d .olmap-rotate-hint{display:inline}
+@media(pointer:coarse){.olmap-mouse-hint{display:none}.olmap-touch-hint{display:inline}}
 .olmap-surface [data-highlight],.olmap-surface [data-ring],.olmap-surface [data-anchor]{pointer-events:none}
 .olmap-surface [data-tiles]{pointer-events:none}
 .olmap-anchor{fill:#fdc764;stroke:#40351a;stroke-width:1.6}
@@ -83,3 +88,30 @@ button.olmap-use-pin.is-current{z-index:9}
 .olmap-building-use-detail header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .olmap-building-use-detail strong{overflow-wrap:anywhere}
 .olmap-building-use-detail button,.olmap-building-use-detail a{color:var(--mint);text-decoration:underline;text-underline-offset:3px}
+.olmap-use-pin.is-recommended,.olmap-building-use-detail.is-recommended{--use-ink:#b42f3e}
+.olmap-use-pin.is-recommended text{font-size:12px;transform:translateY(-2px)}
+.olmap-use-pin.is-recommended .use-pin-box{stroke-width:2}
+button.olmap-use-pin.is-recommended{z-index:6}
+button.olmap-use-pin.is-recommended.is-current{z-index:9}
+.olmap-survey-key .use-recommended-key{background:#b42f3e;border-radius:50% 50% 50% 3px}
+.olmap-recommended{padding:12px 0;margin-top:6px;border-bottom:1px solid var(--line);color:var(--ink)}
+.olmap-recommended header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.olmap-recommended h4{margin:0;font-size:15px}.olmap-recommended header span,.olmap-recommended>p{font-size:12px;color:var(--muted)}
+.olmap-recommended>p{margin:3px 0 7px}
+.olmap-rec-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px}
+.olmap-rec-choices button{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:8px;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:5px;background:var(--panel,#112426);color:var(--ink);text-align:left;cursor:pointer}
+.olmap-rec-choices button:is(:hover,:focus-visible,[aria-pressed=true]){border-color:#e78085;background:#30262a}
+.olmap-rec-rank,.olmap-rec-head{color:#ffabaa;font-weight:700}.olmap-rec-rank,.olmap-rec-score{font-size:12px;white-space:nowrap}
+.olmap-rec-location{min-width:0;overflow-wrap:anywhere;line-height:1.45}
+.olmap-rec-location strong,.olmap-rec-location small{display:block}
+.olmap-rec-location strong{font-size:13px}.olmap-rec-location small{font-size:11px;color:var(--muted)}
+.olmap-rec-location .olmap-rec-wing{display:inline-block;margin-left:5px;color:#f0c8af}
+.olmap-rec-score{color:#f5d79b;font-variant-numeric:tabular-nums}
+.olmap-building-use-detail [data-use-assessment]:not(:empty){margin:5px 0}
+.olmap-rec-evidence summary{cursor:pointer;min-height:38px;align-content:center;color:var(--ink)}
+.olmap-rec-evidence dl{display:grid;gap:5px;margin:4px 0 8px}
+.olmap-rec-evidence dl div{display:grid;grid-template-columns:minmax(90px,1fr) minmax(100px,2fr) auto;gap:5px;align-items:baseline;border-bottom:1px solid var(--line);padding:3px 0}
+.olmap-rec-evidence dd{margin:0;font-size:12px}.olmap-rec-evidence dt{font-size:12px;color:var(--muted)}
+.olmap-rec-sources{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px}
+.olmap-building-use-detail [data-open-offices]{min-height:44px}
+@media(max-width:500px){.olmap-rec-evidence summary{min-height:44px}.olmap-rec-choices{grid-template-columns:1fr}}

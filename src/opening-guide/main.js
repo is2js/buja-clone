@@ -6,7 +6,7 @@ import trafficData from './station-traffic.json';
 import staffingData from './staffing-rings.json';
 import {stationTrafficFor, trafficVolume, trafficCoverage} from './station-ridership.js';
 import {housingText, housingCoverage} from './candidate-housing.js';
-import {guideRadii, radiusLabel as formatRadius} from './radii.js';
+import {defaultRadius, guideRadii, radiusLabel as formatRadius} from './radii.js';
 import {siteAdvice, fieldPlaybook, fieldSources, sourceCaption} from '../opening-guide-analysis.js';
 import '../opening-guide-rent.js';
 import {rankOpeningSites, rankingMethod, reportedRevenue, painFieldChecks, rankLabel, scoreLabel, partLabel} from './ranking.js';
@@ -86,7 +86,7 @@ Alpine.data('openingGuide',()=>{
   const params=new URLSearchParams(location.search);
   const initialPractice = practices.includes(params.get('practice')) ? params.get('practice') : 'korean';
   const requestedRadius=Number(params.get('radius'));
-  const initialRadius=guideRadii.includes(requestedRadius)?requestedRadius:500;
+  const initialRadius=guideRadii.includes(requestedRadius)?requestedRadius:defaultRadius;
   const initialBasis=params.get('basis')==='station'?'station':'integrated';
   const initialRanking = rankTable(initialPractice,initialRadius,initialBasis);
   const initialSite = byId.get(params.get('site')) || byId.get(initialRanking[0].siteId);

@@ -1,5 +1,5 @@
 import {loadBrokers} from './brokers.js';
-import {loadBuildingUses} from './building-uses.js';
+import {loadSurveyBuildings} from './survey-buildings.js';
 
 const initialCount=3, moreCount=12;
 const matches=(row,query)=>!query || [row.name,row.address].some(value=>value?.includes(query));
@@ -35,13 +35,22 @@ export function sitePremises() {
         this.phoneOnly=rows.some(row=>row.phone) && rows.some(row=>!row.phone);
         this.officeState='ready';
       }).catch(()=>{if(this.areaKey===key)this.officeState='error';});
-      loadBuildingUses(site,radius).then(data=>{
+      loadSurveyBuildings(site,radius).then(data=>{
         if(this.areaKey!==key)return;
         this.buildings=data.items; this.buildingSource=data.sourceUrl; this.buildingDate=data.asOf;
         this.buildingState='ready';
       }).catch(()=>{if(this.areaKey===key)this.buildingState='error';});
     },
     get reachable(){return this.offices.filter(row=>row.phone).length;},
+    openOffices(){
+      this.activePane='offices';
+      document.getElementById('site-premises').open=true;
+      this.$nextTick(()=>{
+        const heading=document.getElementById('premises-offices');
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'center'});
+      });
+    },
     get officeMatches(){
       const query=this.officeQuery.trim();
       return this.offices.filter(row=>(!this.phoneOnly || row.phone) && matches(row,query));

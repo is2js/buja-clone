@@ -42,7 +42,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.brokers = new BrokerMapLayer(this);
     this.uses = new BuildingUseMap(this);
     this.catchment = new FacilityCatchment(()=>this.refreshCatchment());
-    this.nav = createMapNavigation();
+    this.nav = createMapNavigation(zoomMapView, {rightDrag:true});
     this.nav.renderMap = () => this.moving();
     this.rows = [];
     this.selectedIndex = -1;
@@ -72,7 +72,7 @@ class OpeningLinkedMap extends HTMLElement {
         <svg class="olmap-surface" role="group" aria-label="후보지 주변 의료기관·상가·중개사무소·후보 호실 지도" tabindex="0">
           <g data-tiles aria-hidden="true"></g><g data-ring aria-hidden="true"></g>
           <g data-commercial-outlines></g><g data-shops></g><g data-use-pins></g><g data-catchment-layer></g><g data-transit></g><g data-anchor aria-hidden="true"></g>
-          <g data-field-line aria-hidden="true" pointer-events="none"></g><g data-broker-pins></g><g data-facilities></g><g data-highlight aria-hidden="true"></g><g data-rooms></g><g data-broker-priority></g><g data-use-priority></g>
+          <g data-field-line aria-hidden="true" pointer-events="none"></g><g data-broker-pins></g><g data-facilities></g><g data-highlight aria-hidden="true"></g><g data-rooms></g><g data-use-ranked></g><g data-broker-priority></g><g data-use-priority></g>
         </svg>
         <div class="olmap-scene" data-scene hidden></div>
         <div class="olmap-marker-preview" role="tooltip" hidden></div>
@@ -82,11 +82,18 @@ class OpeningLinkedMap extends HTMLElement {
         </section>
         <a class="olmap-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>
       </div>
+      <p class="olmap-gesture-hint"><span class="olmap-mouse-hint">휠 확대·축소 · 드래그 이동<span class="olmap-rotate-hint"> · 오른쪽 드래그 회전·기울기</span></span><span class="olmap-touch-hint">한 손가락 이동 · 두 손가락 확대·축소<span class="olmap-rotate-hint"> · 두 손가락으로 돌려 회전, 위아래로 밀어 기울기</span></span></p>
       <p class="olmap-notice" data-notice role="status"></p>
+      <section class="olmap-recommended" data-recommended-buildings aria-label="통증 한의원 임장 추천">
+        <header><h4>통증 한의원 임장 추천</h4><span>건물별 답사 순위</span></header>
+        <p data-recommended-message role="status"></p><p data-recommended-excluded hidden></p><button type="button" data-recommended-retry hidden>추천 다시 불러오기</button>
+        <div class="olmap-rec-choices" data-recommended-choices></div>
+      </section>
       <section class="olmap-building-use-detail" data-use-detail aria-label="선택한 주소의 건축물 용도" aria-live="polite" hidden>
         <header><strong></strong><button type="button" data-use-close>닫기</button></header>
-        <p data-use-address></p><p data-use-record></p>
-        <p>계약 전에는 해당 층·호의 용도를 확인하세요. <a href="https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098" target="_blank" rel="noopener">건축물대장 열람 ↗</a></p></section>
+        <p data-use-address></p><div data-use-assessment></div><p data-use-record></p>
+        <p>계약 전에는 해당 층·호의 용도를 확인하세요. <a href="https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098" target="_blank" rel="noopener">건축물대장 열람 ↗</a></p>
+        <button type="button" data-open-offices>주변 중개사 연락처 보기</button></section>
       <div class="olmap-detail" aria-live="polite"><strong data-detail></strong><div data-choices></div></div>
       <section data-catchment-panel class="olmap-catchment" aria-label="선택한 병·의원의 배후 아파트" hidden>
         <div><span class="olmap-house-icon" aria-hidden="true">⌂</span><strong role="status" data-catchment-summary></strong>
@@ -100,7 +107,7 @@ class OpeningLinkedMap extends HTMLElement {
         <field-walk data-provider hidden></field-walk>
       </div>
       <p class="olmap-survey-key"><span data-shop-legend><i class="shop-sign">▤</i> 100m 격자 업소 묶음 · <i class="outline-sign"></i> 확대 시 OSM 상업·판매 건물</span>
-        <span><i class="use-first-key">1</i> 건물 주용도 제1종</span><span><i class="use-mixed-key">복</i> 기타용도에 제1종 포함</span>
+        <span><i class="use-recommended-key">1</i> 한의원 추천 순위</span><span><i class="use-first-key">1</i> 건물 주용도 제1종</span><span><i class="use-mixed-key">복</i> 기타용도에 제1종 포함</span>
         <span><i class="room-unverified">?</i> 호실 용도 미확인</span><span><i class="room-ledger">✓</i> 대장 열람 기록</span><span data-room-first-key hidden><i class="room-verifiedFirst">1</i> 내가 대장으로 확인한 제1종 호실</span><span><i class="room-review">!</i> 변경·추가 확인</span></p>
       <p class="olmap-source" data-survey-source>청록·보라 표식은 국토교통부 건축물대장 표제부와 소상공인시장진흥공단 좌표가 연결된 주소입니다. 주황 외곽은 OSM 상업·판매 분류입니다. 표식이 없는 주소와 층·호별 용도는 건축물대장에서 확인하세요.</p>
       <p class="olmap-source" data-3d-credit hidden>건물 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 기여자</a> · 층수 기반 높이는 추정치입니다. 지형 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles / Mapzen · USGS</a></p>
@@ -127,6 +134,18 @@ class OpeningLinkedMap extends HTMLElement {
       if (this.previewMarker?.contains(e.target) && !this.previewMarker.contains(e.relatedTarget)) this.hideMarkerPreview();
     });
     for (const event of ['pointerdown','wheel']) listen(this.frame,event,()=>this.hideMarkerPreview(),{capture:true,passive:true});
+    const onMapSurface = target => target instanceof Element && this.frame.contains(target)
+      && !!target.closest('.olmap-surface,.maplibregl-canvas-container');
+    let rightDragStartedHere = false;
+    listen(document,'pointerdown',e=>{
+      rightDragStartedHere = e.button===2 && onMapSurface(e.target);
+    },{capture:true,passive:true});
+    listen(document,'contextmenu',e=>{
+      // Windows can dispatch the menu at the release point outside the canvas.
+      if (onMapSurface(e.target) || (rightDragStartedHere && e.button===2)) e.preventDefault();
+      rightDragStartedHere = false;
+    },{capture:true});
+    listen(window,'blur',()=>{rightDragStartedHere=false;});
     listen(document,'keydown',e=>{if (e.key==='Escape') {this.hideMarkerPreview();this.brokers.dismiss(true);this.uses.clear();if(this.survey.picking)this.survey.togglePick();}});
     listen(this.frame,'click',e=>{
       if(this.uses.selected && !e.target.closest('[data-use-pin]') && !(this.surface.contains(e.target) && this.nav.mapDidDrag))this.uses.clear();
@@ -137,10 +156,10 @@ class OpeningLinkedMap extends HTMLElement {
       ['pointerdown','onMapPointerDown'],['pointermove','onMapPointerMove'],
       ['pointerup','onMapPointerUp'],['pointercancel','onMapPointerCancel'],
     ]) listen(this.surface,event,e => this.nav[method](e));
-    listen(this.surface,'wheel',e => {
-      // Leave normal page scrolling available while browsing a long guide.
-      if (e.ctrlKey || e.metaKey) this.nav.onMapWheel(e);
-    },{passive:false});
+    listen(this.surface,'lostpointercapture',e=>{
+      if (e.target===this.surface) this.nav.onMapPointerCancel(e);
+    });
+    listen(this.surface,'wheel',e=>this.nav.onMapWheel(e),{passive:false});
     listen(this.surface,'click',e=>{
       if(this.survey.picking){
         e.stopPropagation();
@@ -584,6 +603,9 @@ class OpeningLinkedMap extends HTMLElement {
     this.hideMarkerPreview();
     if(hit.hasAttribute('data-broker-switch')){this.brokers.toggle();return;}
     if(hit.hasAttribute('data-use-switch')){this.uses.toggle();return;}
+    if(hit.hasAttribute('data-recommended-choice')){this.uses.focus(hit.dataset.recommendedChoice,false);return;}
+    if(hit.hasAttribute('data-recommended-retry')){this.uses.reset();this.uses.enabled=true;this.uses.ensure();return;}
+    if(hit.hasAttribute('data-open-offices')){this.dispatchEvent(new CustomEvent('guide-open-offices',{bubbles:true}));return;}
     if(hit.hasAttribute('data-use-close')){this.uses.clear();return;}
     if(hit.hasAttribute('data-use-retry')){this.uses.failed=false;this.uses.ensure();return;}
     if(hit.hasAttribute('data-broker-close')){this.brokers.dismiss(true);return;}
