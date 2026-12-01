@@ -36,10 +36,10 @@ const candidates = [...guideData.sites, ...benchmarks].map(site=>({...site, hous
   traffic:stationTrafficFor(site,trafficData)}));
 const byId = new Map(candidates.map(site=>[site.id,site]));
 const rankTables = new Map();
-for (const practice of practices) {
-  for (const radius of [500,1000]) {
-    rankTables.set(practice + radius, rankOpeningSites(candidates, practice, radius));
-  }
+function rankTable(practice,radius,basis) {
+  const key=[practice,radius,basis].join('/');
+  if(!rankTables.has(key))rankTables.set(key,rankOpeningSites(candidates,practice,radius,basis));
+  return rankTables.get(key);
 }
 const stops = diagramStops(candidates);
 const listBatch = 25;
@@ -132,11 +132,11 @@ function renderDistribution(svg, site, rows, radius, selectedIndex) {
 }
 
 const siteReports = new Map();
-function getSiteReport(siteId, practice, radius) {
-  const key = [siteId,practice,radius].join('/');
+function getSiteReport(siteId, practice, radius, basis) {
+  const key = [siteId,practice,radius,basis].join('/');
   if (!siteReports.has(key)) {
     const otherRadius = radius===500 ? 1000 : 500;
-    const forRadius = value => rankTables.get(practice+value).find(row=>row.siteId===siteId);
+    const forRadius = value => rankTable(practice,value,basis).find(row=>row.siteId===siteId);
     siteReports.set(key, buildSiteDecision({
       site:byId.get(siteId), practice, radius, rank:forRadius(radius), otherRank:forRadius(otherRadius),
       advice:siteAdvice[siteId], dates:sourceDates,
@@ -153,7 +153,8 @@ Alpine.data('openingGuide',()=>{
   const params=new URLSearchParams(location.search);
   const initialPractice = practices.includes(params.get('practice')) ? params.get('practice') : 'korean';
   const initialRadius = params.get('radius')==='1000' ? 1000 : 500;
-  const initialRanking = rankTables.get(initialPractice + initialRadius);
+  const initialBasis=params.get('basis')==='station'?'station':'integrated';
+  const initialRanking = rankTable(initialPractice,initialRadius,initialBasis);
   const initialSite = byId.get(params.get('site')) || byId.get(initialRanking[0].siteId);
   const sourceRows = [...guideData.sources, ...catchments.sources, ...trafficData.sources, ...fieldSources];
   const openingCutoff = new Date(sourceDates.hira+'T00:00:00Z');
@@ -163,7 +164,7 @@ Alpine.data('openingGuide',()=>{
     sites:candidates, allSites:candidates, routeStops:stops, railRoutes:routes,
     playbook:fieldPlaybook, dates:sourceDates, rankingMethod, reportedRevenue, painFieldChecks, categoryLabels:pointNames,
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
-    city:'', siteId:initialSite.id, practice:initialPractice, scoreId:initialSite.id, rankExpanded:false, rankingOpen:false,
+    city:'', siteId:initialSite.id, practice:initialPractice, basis:initialBasis, scoreId:initialSite.id, rankExpanded:false, rankingOpen:false,
     radius:initialRadius, pointIndex:-1, selectedHousing:null, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
     init(){this.updateSection(); this.$nextTick(()=>this.draw());},
     updateSection(){
@@ -176,13 +177,14 @@ Alpine.data('openingGuide',()=>{
         this.rankingOpen=false;
       }
     },
-    get ranks(){return rankTables.get(this.practice + this.radius);},
+    get ranks(){return rankTable(this.practice,this.radius,this.basis);},
+    get basisLabel(){return this.basis==='station'?'역세권 비교':'전체 후보 통합';},
     get firstVisits(){return this.ranks.filter(row=>row.rank!=null && row.rank <= 3);},
     get visitOrder(){return tourNeighbors(this.ranks,this.siteId);},
     get companionBrief(){
       const otherRadius=this.radius===500 ? 1000 : 500;
       const row=this.ranks.find(r=>r.siteId===this.siteId);
-      const alternate=rankTables.get(this.practice+otherRadius).find(r=>r.siteId===this.siteId);
+      const alternate=rankTable(this.practice,otherRadius,this.basis).find(r=>r.siteId===this.siteId);
       return companionBrief(this.site,this.radius,this.practice,row,alternate,this.ranks.filter(r=>r.rank!=null).length);
     },
     openTour(id){
@@ -198,17 +200,20 @@ Alpine.data('openingGuide',()=>{
       });
     },
     usageGuide(topic,from) {
-      return helpLink(topic,{site:this.siteId,practice:this.practice,radius:this.radius},from);
+      return helpLink(topic,{site:this.siteId,practice:this.practice,radius:this.radius,basis:this.basis},from);
     },
     showShopStop(id){
       const map=document.getElementById('survey-map');
       map.focusShopArea(id);
     },
-    get displayedRanks(){return this.rankExpanded ? this.ranks : this.ranks.slice(0,5);},
+    get rankingCandidates(){return this.basis==='station'?this.ranks.filter(row=>byId.get(row.siteId).anchorType!=='bus'):this.ranks;},
+    get displayedRanks(){
+      return this.rankExpanded ? this.rankingCandidates : this.rankingCandidates.filter(row=>row.rank!==null && row.rank<=5);
+    },
     get scoreCard(){return this.ranks.find(row=>row.siteId===this.scoreId) || this.ranks[0];},
     get radiusComparison(){
       const otherRadius=this.radius===500?1000:500;
-      const row=rankTables.get(this.practice+otherRadius).find(r=>r.siteId===this.scoreCard.siteId);
+      const row=rankTable(this.practice,otherRadius,this.basis).find(r=>r.siteId===this.scoreCard.siteId);
       return (otherRadius===1000?'1km':'500m')+'로 보면 '+rankLabel(row)+(row.score==null?'':' · '+scoreLabel(row)+'점');
     },
     get supplyComparison(){
@@ -219,18 +224,18 @@ Alpine.data('openingGuide',()=>{
     },
     get siteRankText(){
       const row=this.ranks.find(row=>row.siteId===this.siteId);
-      return this.practiceLabel+' · '+this.radiusLabel+' 임장 우선순위 '+rankLabel(row)+' · '+scoreLabel(row);
+      return this.basisLabel+' · '+this.practiceLabel+' · '+this.radiusLabel+' · '+rankLabel(row)+(row.score==null?'':' · '+scoreLabel(row)+'점');
     },
     get practiceLabel(){return this.practice==='western'?'정형·통증 의원':'통증 한의원';},
     rankLabel, scoreLabel, partLabel,
-    toggleRanks(){this.rankExpanded=!this.rankExpanded;if(!this.displayedRanks.some(row=>row.siteId===this.scoreId))this.scoreId=this.ranks[0].siteId;},
+    toggleRanks(){this.rankExpanded=!this.rankExpanded;},
     openScore(id){
       this.pick(id);
       if(matchMedia('(max-width:740px)').matches) this.$nextTick(()=>document.getElementById('rank-scorecard').focus());
     },
     get site(){return byId.get(this.siteId);},
     get advice(){return siteAdvice[this.siteId];},
-    get siteDecision(){return getSiteReport(this.siteId,this.practice,this.radius);},
+    get siteDecision(){return getSiteReport(this.siteId,this.practice,this.radius,this.basis);},
     get preparationStages(){return [...new Set(this.siteDecision.checks.map(check=>check.stage))];},
     get visibleSites(){return this.sites.filter(s=>!this.city || s.area.includes(this.city));},
     catalogLines, catalogLineColors, compactOpeningMonth, is2026ClinicOpening,
@@ -284,7 +289,12 @@ Alpine.data('openingGuide',()=>{
     pointClass:category,
     pointLabel(row){return row?.typeLabel && ['hospital','koreanHospital','clinic'].includes(category(row))?row.typeLabel:pointNames[category(row)] || '';},
     openedLabel(row){return '개설일 '+(row?.openedOn || '미상');},
-    persist(){const u=new URL(location.href);u.searchParams.set('site',this.siteId);u.searchParams.set('practice',this.practice);u.searchParams.set('radius',String(this.radius));history.replaceState(history.state,'',u);},
+    persist(){
+      const u=new URL(location.href);
+      u.searchParams.set('site',this.siteId);u.searchParams.set('practice',this.practice);u.searchParams.set('radius',String(this.radius));
+      if(this.basis==='station')u.searchParams.set('basis','station');else u.searchParams.delete('basis');
+      history.replaceState(history.state,'',u);
+    },
     draw(){renderDistribution(this.$refs.distributionMap,this.site,this.nearbyRows,this.radius,this.pointIndex);},
     changed(){this.pointIndex=-1;this.listLimit=listBatch;this.persist();this.draw();},
     pick(id){const next=byId.get(id);if(!next)return;if(this.city && !next.area.includes(this.city))this.city='';this.scoreId=id;if(this.siteId===id)return;this.siteId=id;this.changed();},
@@ -315,6 +325,12 @@ Alpine.data('openingGuide',()=>{
       });
     },
     setPractice(p){if(practices.includes(p) && p!==this.practice){this.practice=p;this.changed();}},
+    setBasis(basis){
+      if(!['station','integrated'].includes(basis) || this.basis===basis)return;
+      this.basis=basis;
+      this.scoreId=this.siteId;
+      this.persist();
+    },
     setRadius(r){
       if ((r!==500 && r!==1000) || r===this.radius) return;
       const selected=this.activePoint;

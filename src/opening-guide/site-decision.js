@@ -102,7 +102,7 @@ function rankText(row) {
 
 function rankHoldReason(rank, site) {
   const missing = (rank?.components || []).filter(part =>
-    part.points === null && !(rank.maxScore === 80 && part.id === 'housing'));
+    part.points === null && (part.included ?? !(rank.maxScore === 80 && part.id === 'housing')));
   const reasons = missing.map(part => part.id === 'traffic' && site.anchorType === 'bus'
     ? '버스 정류장 후보로 철도 승하차 지표 적용 대상 밖'
     : part.label + ' (' + part.raw + ')');
@@ -121,6 +121,7 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
   const localOffice = localOffices[String(region.code).slice(0,5)] || filing;
   const selectedRank = rank?.siteId === site.id ? rank : null;
   const alternateRank = otherRank?.siteId === site.id ? otherRank : null;
+  const busInStationView = site.anchorType === 'bus' && selectedRank?.basis === 'station';
   const directCount = quantity(ring[directKey], '곳');
   const adjacentCount = quantity(ring[korean ? 'musculoskeletal' : 'korean'], '곳');
   const directCounts = [500,1000].map(r => quantity(site.rings?.[r]?.[directKey], '곳'));
@@ -137,31 +138,35 @@ export function buildSiteDecision({site, practice, radius, rank, otherRank, advi
   const innerCount = site.rings?.[500]?.[directKey];
   const outerCount = site.rings?.[1000]?.[directKey];
   let nextVisit = '같은 시간대에 후보 호실 두 곳을 걸어 왕복 시간과 실제 임대 견적을 같은 양식으로 비교하세요.';
-  if (selectedRank?.score == null) {
-    nextVisit = site.anchorType==='bus'
-      ? '정류장에서 생활상가 입구까지 걸어보고, 평일 퇴근 시간과 토요일의 통행 횟수를 직접 비교하세요.'
-      : '순위가 보류된 항목의 원자료부터 확인하고 현장 관찰과 구분해 기록하세요.';
+  if (site.anchorType==='bus') {
+    nextVisit = '정류장과 가까운 아파트 정문에서 후보 상가 입구까지 각각 걸어 보세요. 평일 퇴근 시간과 토요일에 어느 쪽에서 더 많이 오는지 같은 시간 동안 세어 보세요.';
+  } else if (selectedRank?.score == null) {
+    nextVisit = '순위가 보류된 항목의 원자료부터 확인하고 현장 관찰과 구분해 기록하세요.';
   } else if (innerCount === 0 && outerCount > 0) {
     nextVisit = '500m 안 등록 ' + directName + '은 0곳이고 1km 안에는 ' + quantity(outerCount,'곳') +
       '이 있습니다. 가까운 바깥 기관까지 직접 걸어 철도·큰길을 건너야 하는지 기록하세요.';
   } else if (advice?.checks?.length) {
     nextVisit = advice.checks[0];
   }
-  const coverageNote = selectedRank?.maxScore === 80
-    ? ' 참고 순위는 의료기관·등록 업소·역 승하차를 합친 80점 기준입니다.' : '';
-  const provisionalNote = selectedRank?.lowerBoundScore != null
+  const coverageNote = ({
+    70:' 전체 후보 통합 순위는 같은 진료 유형 공급 45점, 인접 유형 공급 15점, 등록 업소 10점을 더합니다. 배후 아파트와 역 승하차는 참고 항목입니다.',
+    80:' 역세권 참고 순위는 의료기관·등록 업소·역 승하차를 합친 80점 기준입니다.',
+    100:' 역세권 비교는 의료기관·등록 업소·배후 아파트·역 승하차를 합친 100점 기준입니다.',
+  })[selectedRank?.maxScore] || '';
+  const provisionalNote = selectedRank?.maxScore !== 70 && selectedRank?.lowerBoundScore != null
     ? ' 아파트 세대와 역 승하차 확인분을 포함한 잠정 합계는 ' + selectedRank.lowerBoundScore + ' / 100점입니다.' : '';
   return {
     headline:advice?.headline || site.name + ' 후보 호실 점검',
-    verdict:site.name + '의 ' + currentRadius + ' 답사 순위는 ' + rankText(selectedRank) + '입니다. ' +
+    verdict:busInStationView ? site.name + '은 버스 정류장 생활권입니다. 전체 후보 통합에서 ' + currentRadius + '와 ' + otherRadius + ' 순위를 볼 수 있습니다.' :
+      site.name + '의 ' + currentRadius + ' 답사 순위는 ' + rankText(selectedRank) + '입니다. ' +
       otherRadius + '에서는 ' + rankText(alternateRank) + '입니다.' + coverageNote,
     priorities:[
-      {title:'출구에서 진료층까지',body:localPractice},
+      {title:site.anchorType==='bus'?'정류장에서 진료층까지':'출구에서 진료층까지',body:localPractice},
       {title:'직접·인접 경쟁 확인',body:currentRadius + ' 안 ' + directName + ' ' + directCount +
         ', ' + adjacentName + ' ' + adjacentCount + '. ' + competitorVisit},
       {title:'주변 아파트와 상권',body:site.name + ' 반경 ' + currentRadius + ' 아파트 ' + housingText(housing) +
         ', 등록 업소 ' + quantity(ring.shops,'곳') + '. ' + housingCoverage(housing)},
-      {title:'역세권 유동',body:trafficVolume(site.traffic) + '. ' + (site.anchorType==='bus'
+      {title:site.anchorType==='bus'?'정류장 주변 보행':'역세권 유동',body:trafficVolume(site.traffic) + '. ' + (site.anchorType==='bus'
         ? '정류장에서 생활상가로 향하는 보행을 출퇴근과 토요일에 각각 확인하세요.'
         : '출구별 승강기 위치와 횡단 대기를 기록하고, 역에서 나온 보행자가 후보 건물 앞을 실제로 지나는지 확인하세요.')},
     ],

@@ -23,6 +23,14 @@ test('the tour distinguishes zero clinic staff from an incomplete staffing repor
   assert.doesNotMatch(companionBrief(site,1000,'korean',null).opening,/한의사는 9명/);
 });
 
+test('integrated Daejang tour explains the common points and keeps the bus-stop field visit',()=>{
+  const site={id:'daejang',name:'판교대장동',rings:{500:{korean:1}}};
+  const brief=companionBrief(site,500,'korean',{rank:2,maxScore:70},{rank:1,maxScore:70},23);
+  assert.match(brief.opening,/23곳 중 .*2위/);
+  assert.match(brief.qualifications,/의료기관 공급과 등록 업소.*70점.*아파트.*철도.*참고/);
+  assert.match(brief.opinion,/정류장.*단지 정문/);
+});
+
 test('a Seoul clinic inherits the estimate for its identified commercial area and period',()=>{
   const area=providerPedestrianContext([127.027722,37.496692]);
   assert.equal(area.areaName,'강남역');

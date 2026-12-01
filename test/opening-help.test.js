@@ -16,6 +16,9 @@ test('guide navigation and return preserve the active candidate, practice and ca
   const rooms=libraryLinks(chapter.search);
   assert.equal(new URL(rooms.appHref(),chapter).href,parent.href+'?site=migeum&practice=western&radius=1000#field-map');
   assert.equal(new URL(rooms.appHref('#room-notebook'),chapter).hash,'#room-notebook');
+  const stationGuide=new URL(helpLink('ranking',{...selection,basis:'station'},'ranking'),parent);
+  const returnLink=new URL(libraryLinks(stationGuide.search).appHref(),stationGuide);
+  assert.equal(returnLink.searchParams.get('basis'),'station');
 });
 test('direct links use a local default and every chapter opens an existing practice screen',async()=>{
   const html=await readFile(new URL('../opening-guide/index.html',import.meta.url),'utf8');

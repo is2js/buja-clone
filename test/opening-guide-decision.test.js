@@ -68,7 +68,7 @@ test('ranking holds give the cause for the active denominator and distinguish a 
   const bus={...incomplete,id:'bus',anchorType:'bus',rings:{500:{...incomplete.rings[500],departmentUnknown:0}},
     traffic:{status:'not-applicable'}};
   const note = (site,rank) => buildSiteDecision({site,practice:'korean',radius:500,rank}).scoreNote;
-  const held=rankOpeningSites([incomplete,bus]);
+  const held=rankOpeningSites([incomplete,bus],'korean',500,'station');
   const stationReason=note(incomplete,held.find(r=>r.siteId==='station'));
   assert.match(stationReason,/보류.*진료과목 연결 미확인/);
   assert.doesNotMatch(stationReason,/아파트/);
@@ -76,7 +76,21 @@ test('ranking holds give the cause for the active denominator and distinguish a 
   assert.match(busReason,/정류장.*철도 승하차 지표 적용 대상 밖/);
   assert.doesNotMatch(busReason,/아파트|철도.*자료 미확인/);
   const complete={...incomplete,id:'ready',housing:{500:{status:'available',households:500,missingCount:0}},rings:bus.rings};
-  const original=rankOpeningSites([complete,incomplete]).find(r=>r.siteId==='station');
+  const original=rankOpeningSites([complete,incomplete],'korean',500,'station').find(r=>r.siteId==='station');
   assert.equal(original.maxScore,100);
   assert.match(note(incomplete,original),/진료과목 연결 미확인.*주변 아파트 세대/);
+});
+
+test('Daejang dossier shares the integrated rank and directs the visit from the bus stop and apartment gate',()=>{
+  const site=sites.find(row=>row.id==='daejang');
+  for(const practice of ['western','korean']){
+    const rank=rankOpeningSites(sites,practice,500,'integrated').find(row=>row.siteId===site.id);
+    const otherRank=rankOpeningSites(sites,practice,1000,'integrated').find(row=>row.siteId===site.id);
+    const dossier=buildSiteDecision({site,practice,radius:500,rank,otherRank,advice:siteAdvice[site.id],dates});
+    assert.ok(rank.rank>0 && otherRank.rank>0);
+    assert.match(dossier.verdict,/500m.*위.*1km.*위.*통합 순위/);
+    assert.match(dossier.scoreNote,/45점.*15점.*10점.*아파트.*승하차.*참고/);
+    assert.match(dossier.decisions[0].body,/정류장.*정문.*토요일/);
+    assert.doesNotMatch(dossier.scoreNote,/순위 보류|잠정 합계/);
+  }
 });

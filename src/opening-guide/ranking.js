@@ -12,15 +12,16 @@ const adjacentReference = 6;
 const householdReference = 3000;
 const shopReference = 800;
 const trafficReference = 50000;
+const commonIds = new Set(['direct', 'adjacent', 'shops']);
 
 export const rankingMethod = [
-  '같은 진료 유형 공급 45점, 인접 유형 공급 15점, 반경 내 아파트 20점, 등록 업소 10점, 역 승하차 10점으로 답사 순서를 정합니다. 배점과 기준값은 임장 비교를 위한 가정입니다.',
+  '전체 후보 순위는 같은 진료 유형 공급 45점, 인접 유형 공급 15점, 주변 등록 업소 10점을 합친 70점 만점입니다. 역과 판교대장동 정류장에 같은 기준을 적용합니다. 배점과 기준값은 임장 비교를 위한 가정입니다.',
   '한의원 공급은 한의원 수와 심평원 신고 한의사 수의 평균으로 비교합니다. 한의원 한 곳에 한 명이 신고돼 있으면 1, 두 명이면 1.5로 셉니다. 인력 가중치는 입지를 비교하기 위해 정한 가정입니다. 실제 진료 요일과 교대 여부는 현장에서 확인하세요.',
   '한의원 모드의 인접 공급은 정형외과·마취통증의학과 중 하나 이상을 신고한 의원 수입니다. 의원 모드에서는 이 의원 수가 직접 공급, 한의원과 한의사 수가 인접 공급에 들어갑니다. 심평원 집계로 개별 의원의 통증진료 담당 인원과 진료시간을 구분하기 어렵습니다.',
-  '역·정류장 반경 안에 대표 좌표가 있는 아파트의 등록 세대수를 더합니다. 500m에서 3,000세대, 면적이 4배인 1km에서 12,000세대면 20점입니다. 기관·업소 기준값도 같은 비율로 조정합니다. 선택한 의료기관의 주변 단지는 지도에서 따로 확인할 수 있습니다.',
+  '반경 내 아파트는 대표 좌표가 확인된 단지의 등록 세대수를 합산해 참고 정보로 보여줍니다. 역세권 순위에서 세대수가 완전 집계되면 500m에서 3,000세대, 면적이 4배인 1km에서 12,000세대가 20점입니다. 기관·업소 기준값도 면적에 비례해 조정합니다.',
   '역세권 유동의 대리 지표로 역별 하루 평균 승차·하차 건수를 사용합니다. 일평균 5만 건을 만점으로 두며 역 이용량은 500m와 1km에서 같습니다. 한 사람이 왕복하거나 환승하는 과정에서 여러 건이 기록될 수 있습니다. 호실 앞 통행과 방문 수요는 출구별로 직접 확인하세요.',
-  '다섯 항목이 모두 확인된 후보가 없으면 의료기관·업소·역 승하차가 확인된 후보끼리 80점 참고 순위를 매깁니다. 일부 노선만 집계된 역에서는 확인분 점수를 표시하고 순위는 보류합니다. 버스 정류장 후보도 철도 지표가 적용되지 않아 순위를 보류합니다.',
-  '각 항목을 정수로 반올림해 더합니다. 같은 기준에서 동점이면 공동 순위입니다. 의료기관 신고 과목 등 참고 순위에 필요한 자료가 빠진 후보는 보류합니다. 반경을 바꿨을 때 순서가 달라지는 곳은 두 반경 사이의 동선을 걸어 보세요.',
+  '역세권 순위에서는 의료기관·업소에 역 승하차 10점과 아파트 20점을 더합니다. 다섯 항목이 완전한 역이 없으면 아파트를 제외한 80점 기준을 적용합니다. 정류장 후보는 전체 후보 순위에서 비교하고, 승하차가 일부만 집계된 역은 역세권 순위를 보류합니다.',
+  '각 항목을 정수로 반올림해 더합니다. 같은 기준에서 동점이면 공동 순위입니다. 진료과목이나 신고 인력 등 선택한 순위에 필요한 자료가 빠지면 해당 후보의 순위를 보류합니다. 반경을 바꿨을 때 순서가 달라지는 곳은 두 반경 사이의 동선을 걸어 보세요.',
 ];
 
 export const reportedRevenue = {
@@ -102,16 +103,17 @@ function evaluate(site, practice, radius) {
     housingPart.observedPoints = housing?.status === 'partial' ? housingPart.points : null;
     housingPart.points = null;
   }
-  const traffic = site.traffic;
+  const traffic = site.anchorType === 'bus' ? {status:'not-applicable'} : site.traffic;
   const daily = traffic?.dailyEvents;
   const observedTraffic = Number.isFinite(daily) && daily >= 0
     ? Math.round(trafficWeight * Math.min(daily / trafficReference, 1)) : null;
   const trafficPart = {
     id:'traffic', label:'역세권 유동 · 역 승하차', value:observedTraffic == null ? null : daily,
     max:trafficWeight, points:traffic?.status === 'available' ? observedTraffic : null,
+    applicable:traffic?.status !== 'not-applicable',
     observedPoints:traffic?.status === 'partial' ? observedTraffic : null,
     raw:[trafficVolume(traffic),trafficCoverage(traffic)].filter(Boolean).join(' · '),
-    formula:`${trafficWeight} × 일평균 승하차 ÷ ${number.format(trafficReference)}를 반올림합니다 (최대 ${trafficWeight}점). 500m·1km 공통입니다.`,
+    formula:traffic?.status==='not-applicable' ? '' : `${trafficWeight} × 일평균 승하차 ÷ ${number.format(trafficReference)}를 반올림합니다 (최대 ${trafficWeight}점). 500m·1km 공통입니다.`,
     sources:traffic?.sources || [],
   };
   const components = [
@@ -122,19 +124,19 @@ function evaluate(site, practice, radius) {
       reference:areaFactor * shopReference, area:radiusLabel + ' 안', unit:'곳'}),
     trafficPart,
   ];
-  const missing = components.filter(part => part.points === null).map(part => part.label);
-  const score = missing.length ? null : components.reduce((sum, part) => sum + part.points, 0);
-  const common = components.filter(part => part.id !== 'housing' && part.id !== 'traffic');
+  const score = components.every(part => part.points != null) ? components.reduce((sum, part) => sum + part.points, 0) : null;
+  const common = components.filter(part => commonIds.has(part.id));
   const medicalAndShops = common.every(part => part.points != null)
     ? common.reduce((sum, part) => sum + part.points, 0) : null;
   const withTraffic = medicalAndShops != null && trafficPart.points != null ? medicalAndShops + trafficPart.points : null;
   const observed = components.map(part => part.points ?? part.observedPoints);
   const lowerBoundScore = score == null && observed.every(Number.isFinite) ? observed.reduce((a,b)=>a+b,0) : null;
   return {siteId:site.id, siteName:site.name, score, maxScore:100, lowerBoundScore, medicalAndShops, withTraffic,
-    rank:null, tied:false, components, missing};
+    rank:null, tied:false, components};
 }
 
 export function rankLabel(row) {
+  if (row?.basis==='station' && row.components?.some(part=>part.applicable===false)) return '역세권 대상 외';
   if (row?.rank == null) return '순위 보류';
   return (row.maxScore === 80 ? '참고 ' : '') + (row.tied ? '공동 ' : '') + row.rank + '위';
 }
@@ -144,20 +146,28 @@ export function scoreLabel(row) {
 }
 
 export function partLabel(part) {
-  if (part.points != null) return part.points + ' / ' + part.max + '점';
-  return part.observedPoints != null ? '확인분 ' + part.observedPoints + ' / ' + part.max + '점' : '산정 보류';
+  if (part.applicable === false) return '적용 외';
+  const prefix = part.included === false ? '참고 · ' : '';
+  if (part.points != null) return prefix + part.points + ' / ' + part.max + '점';
+  if (part.observedPoints != null) return prefix + '확인분 ' + part.observedPoints + ' / ' + part.max + '점';
+  return part.included === false ? '참고 자료 없음' : '산정 보류';
 }
 
-export function rankOpeningSites(sites, practice = 'korean', radius = 500) {
-  if (!['korean', 'western'].includes(practice) || ![500, 1000].includes(radius)) {
-    throw new RangeError('지원하는 진료 유형과 500m 또는 1km 반경을 선택하세요.');
+export function rankOpeningSites(sites, practice = 'korean', radius = 500, basis = 'integrated') {
+  if (!['korean', 'western'].includes(practice) || ![500, 1000].includes(radius) || !['integrated','station'].includes(basis)) {
+    throw new RangeError('지원하는 진료 유형, 반경과 순위 기준을 선택하세요.');
   }
   const rows = sites.map(site => evaluate(site, practice, radius));
-  if (!rows.some(row => row.score != null)) {
-    for (const row of rows) {
-      row.maxScore = 80;
-      row.score = row.withTraffic;
+  const useHousing = basis === 'station' && rows.some(row => row.score != null);
+  for (const row of rows) {
+    row.basis = basis;
+    for (const part of row.components) {
+      part.included = commonIds.has(part.id) || (part.id === 'traffic' && basis === 'station') || (part.id === 'housing' && useHousing);
     }
+    const required = row.components.filter(part => part.included);
+    row.missing = required.filter(part => part.points == null).map(part => part.label);
+    row.maxScore = required.reduce((sum,part) => sum + part.max, 0);
+    row.score = row.missing.length ? null : required.reduce((sum,part) => sum + part.points, 0);
   }
   rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)
     || a.siteName.localeCompare(b.siteName, 'ko') || a.siteId.localeCompare(b.siteId));

@@ -5,11 +5,12 @@ function sectionName(value) {
   return sections.has(name) ? name : 'ranking';
 }
 
-function selectionParams({site, practice, radius}) {
+function selectionParams({site, practice, radius, basis}) {
   const params = new URLSearchParams();
   if (/^[a-z][a-z0-9-]*$/.test(site || '')) params.set('site',site);
   if (['western','korean'].includes(practice)) params.set('practice',practice);
   if (['500','1000'].includes(String(radius))) params.set('radius',String(radius));
+  if (basis==='station') params.set('basis',basis);
   return params;
 }
 

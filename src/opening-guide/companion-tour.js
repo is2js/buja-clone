@@ -42,11 +42,16 @@ export function companionBrief(site, radius, practice, row, alternate, rankedSit
   const people=staff && Number.isInteger(staff.practitioners) && staff.known===staff.facilities
     ? ' 이 반경의 한의원에 신고된 한의사는 '+staff.practitioners.toLocaleString('ko-KR')+'명이에요.' : '';
   const compared=Number.isInteger(rankedSites) ? '비교 가능한 '+rankedSites+'곳 중 ' : '';
+  const busInStationView=site.anchorType==='bus' && row?.basis==='station';
+  let rankSummary='이곳은 순위 보류예요. 점수표에서 적용 범위를 먼저 보세요.';
+  if(busInStationView) rankSummary='정류장 생활권의 순위를 보려면 전체 후보 통합을 선택하세요.';
+  else if(row?.rank!=null) rankSummary=area+' 기준 '+compared+rankLabel(row)+'예요.';
   const qualifications=[];
-  if(row?.maxScore===80) qualifications.push('배후 아파트 세대수는 80점 순위에서 제외했어요.');
-  if(alternate) qualifications.push('반경을 '+(radius===500?'1km':'500m')+'로 바꾸면 '+rankLabel(alternate)+'입니다.');
+  if(row?.maxScore===70) qualifications.push('전체 후보 통합 순위는 의료기관 공급과 등록 업소를 더한 70점 기준이에요. 배후 아파트와 철도 이용량은 현장에서 동선을 볼 때 함께 참고해요.');
+  if(row?.maxScore===80 && !busInStationView) qualifications.push('배후 아파트 세대수는 80점 순위에서 제외했어요.');
+  if(alternate && !busInStationView) qualifications.push('반경을 '+(radius===500?'1km':'500m')+'로 바꾸면 '+rankLabel(alternate)+'입니다.');
   return {
-    opening:'지금 볼 곳은 '+site.name+'입니다. '+(row?.rank!=null ? area+' 기준 '+compared+rankLabel(row)+'예요.' : '이곳은 순위 보류예요. 점수표에서 적용 범위를 먼저 보세요.')+' '+area+' 안에 '+supply+people,
+    opening:'지금 볼 곳은 '+site.name+'입니다. '+rankSummary+' '+area+' 안에 '+supply+people,
     qualifications:qualifications.join(' '),
     housing:housingText(site.housing?.[radius]),
     opinion:opinions[site.id] || '단지에서 후보 상가까지 걸은 시간과 호실 견적을 확인한 뒤 다시 판단하겠어요.',

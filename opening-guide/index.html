@@ -53,15 +53,20 @@
       </button></h2>
       <div id="ranking-content" x-show="rankingOpen">
       <div class="section-head">
-        <div class="seg" aria-label="랭킹 진료 유형">
+        <div class="seg" role="group" aria-label="순위 비교 기준">
+          <button type="button" :aria-pressed="basis==='integrated'" @click="setBasis('integrated')">전체 후보 통합</button>
+          <button type="button" :aria-pressed="basis==='station'" @click="setBasis('station')">역세권 비교</button>
+        </div>
+        <div class="seg" role="group" aria-label="랭킹 진료 유형">
           <button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button>
           <button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button>
         </div>
       </div>
-      <div class="rank-intro"><p>주변 의료기관과 신고 한의사 수, 등록 업소, 배후 아파트, 역 승하차로 <strong>현장 방문 우선순위</strong>를 계산합니다. 후보 위에 마우스를 올리거나 눌러 점수표를 확인하세요.</p>
+      <div class="rank-intro"><p x-text="basis==='integrated'?'판교대장동을 포함해 같은 진료 유형 공급 45점, 인접 유형 공급 15점, 주변 등록 업소 10점으로 비교합니다. 배후 아파트와 철도 승하차는 점수표에서 따로 볼 수 있습니다.':'철도역 후보끼리 역 승하차를 포함해 비교합니다. 후보를 누르면 항목별 점수와 자료 범위를 볼 수 있습니다.'"></p>
         <label>비교 반경 <select :value="radius" @change="setRadius(Number($event.target.value))"><option value="500">500m</option><option value="1000">1km</option></select></label>
       </div>
-      <p class="fine" x-show="ranks[0]?.maxScore===80">다섯 항목을 모두 집계한 후보가 없어 의료기관·업소와 역 승하차가 확인된 후보끼리 80점 만점으로 비교합니다. 아파트 부분 집계는 점수표에서 확인할 수 있습니다.</p>
+      <p class="fine" aria-live="polite" x-text="rankingCandidates.length+'곳 중 '+rankingCandidates.filter(row=>row.rank!=null).length+'곳 순위 산정 · '+(ranks[0]?.maxScore || 0)+'점 만점'"></p>
+      <p class="fine" x-show="ranks[0]?.maxScore===80">의료기관·등록 업소와 역 승하차를 합산합니다. 아파트 세대수는 부분 집계여서 별도로 표시합니다.</p>
       <div class="rank-layout">
         <div><ol class="rank-list"><template x-for="row in displayedRanks" :key="row.siteId">
           <li><button type="button" class="rank-row" :aria-pressed="scoreCard?.siteId===row.siteId" aria-controls="rank-scorecard"
@@ -69,11 +74,12 @@
             <span class="rank-num" x-text="rankLabel(row)"></span><b x-text="row.siteName"></b><span class="rank-track" aria-hidden="true"><i :style="{width:((row.score ?? 0)/row.maxScore*100)+'%'}"></i></span><strong x-text="row.score==null?'미산정':row.score+'점'"></strong>
           </button></li>
         </template></ol>
-        <button class="rank-more" type="button" @click="toggleRanks()" :aria-expanded="rankExpanded" x-text="rankExpanded?'상위 5곳만 보기':'전체 '+allSites.length+'곳 보기'"></button></div>
+        <button class="rank-more" type="button" @click="toggleRanks()" :aria-expanded="rankExpanded" x-text="rankExpanded?'상위 5위까지 보기':'전체 '+rankingCandidates.length+'곳 보기'"></button></div>
         <div class="scorecard" id="rank-scorecard" tabindex="-1">
-          <div class="score-title"><div><span x-text="practiceLabel+' · '+radiusLabel+' · '+rankLabel(scoreCard)"></span><h3 x-text="scoreCard?.siteName+' 점수표'"></h3></div><b x-text="scoreLabel(scoreCard)"></b></div>
-          <p class="fine" x-show="scoreCard?.lowerBoundScore!=null" x-text="'아파트·역 승하차 확인분 포함 · 잠정 '+scoreCard?.lowerBoundScore+' / 100점'"></p>
-          <p class="fine" x-show="scoreCard?.score==null && scoreCard?.medicalAndShops!=null" x-text="'의료기관·등록 업소 소계 '+scoreCard?.medicalAndShops+' / 70점 · 순위 보류'"></p>
+          <div class="score-title"><div><span x-text="basisLabel+' · '+practiceLabel+' · '+radiusLabel+' · '+rankLabel(scoreCard)"></span><h3 x-text="scoreCard?.siteName+' 점수표'"></h3></div><b x-text="scoreLabel(scoreCard)"></b></div>
+          <p class="fine" x-show="basis==='station' && scoreCard?.lowerBoundScore!=null" x-text="'아파트·역 승하차 확인분 포함 · 잠정 '+scoreCard?.lowerBoundScore+' / 100점'"></p>
+          <button class="score-read" type="button" x-show="basis==='station' && site.anchorType==='bus' && scoreCard?.siteId===siteId" @click="setBasis('integrated')">이 후보의 통합 순위 보기</button>
+          <p class="fine" x-show="scoreCard?.score==null && scoreCard?.medicalAndShops!=null" x-text="'의료기관·등록 업소 소계 '+scoreCard?.medicalAndShops+' / 70점'"></p>
           <dl class="score-parts"><template x-for="part in scoreCard?.components || []" :key="part.id"><div><dt x-text="part.label"></dt><dd x-text="partLabel(part)"></dd><small x-text="part.raw"></small><small class="formula" x-text="part.formula"></small><small x-show="part.sources?.length"><template x-for="s in part.sources || []" :key="s.id"><a :href="s.url" x-text="s.label+' ↗'" target="_blank" rel="noopener"></a></template></small></div></template></dl>
           <details class="fine"><summary x-text="reportedRevenue.label"></summary><p x-text="reportedRevenue.note"></p><a :href="reportedRevenue.url" x-text="reportedRevenue.source+' ↗'" target="_blank" rel="noopener"></a></details>
           <p class="radius-readout" x-text="radiusComparison"></p><p class="fine" x-text="supplyComparison"></p>
@@ -94,7 +100,7 @@
           <button type="button" class="station-row" :aria-pressed="siteId===row.id" @click="pick(row.id)">
             <span class="transit-disc" :class="{'bus-dot':row.anchorType==='bus'}" aria-hidden="true"><template x-for="line in catalogLines(row)" :key="line"><i :style="{backgroundColor:catalogLineColors[line] || '#95A6AB'}"></i></template></span>
             <span class="catalog-station"><b x-text="row.name"></b><small class="station-lines"><span class="station-locality" x-text="(row.region?.name || row.area)+' · '"></span><span x-text="catalogLines(row).join(' · ')"></span></small></span>
-            <span class="catalog-rank" :title="practiceLabel+' · '+radiusLabel+' 임장 우선순위'" x-text="catalogRank(row.id)"></span>
+            <span class="catalog-rank" :title="basisLabel+' · '+practiceLabel+' · '+radiusLabel+' 임장 우선순위'" x-text="catalogRank(row.id)"></span>
           </button>
         </template></div>
       </aside>
@@ -242,7 +248,7 @@
             <p class="data-date" x-text="'상가 '+dates.shops+(housing?.source?' · '+housing.source+' '+housing.asOf:'')"></p>
           </div>
           <div class="reader-section">
-            <div class="section-head"><h3>역세권 유동</h3><strong x-text="trafficVolume(site.traffic)"></strong></div>
+            <div class="section-head"><h3 x-text="site.anchorType==='bus'?'정류장 주변 통행':'역세권 유동'"></h3><strong x-text="trafficVolume(site.traffic)"></strong></div>
             <p class="data-date" x-show="site.traffic.status!=='not-applicable'" x-text="trafficCoverage(site.traffic)"></p>
             <div class="station-traffic-lines"><template x-for="line in site.traffic.lines" :key="line.name"><span x-text="line.name+' '+number(line.dailyEvents)+'건/일'"></span></template></div>
             <p class="data-date" x-show="site.traffic.lines.length > 1 && site.traffic.lines.reduce((sum, line) => sum + line.dailyEvents, 0) !== site.traffic.dailyEvents">노선별 일평균과 역 전체 일평균을 각각 반올림해 합계에 차이가 있습니다.</p>
