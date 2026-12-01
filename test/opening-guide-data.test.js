@@ -2,10 +2,26 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {getApartmentCatchment} from '../src/apartment-catchment.js';
+import {diagramStops, routes} from '../src/opening-guide/route-diagram.js';
 
 const read = async path => JSON.parse(await readFile(new URL(path, import.meta.url)));
 const guide = await read('../src/opening-guide-data.json');
 const all = [...guide.sites, ...guide.comparisonSites];
+
+test('the top diagram includes every candidate once and connects only its rail corridors', () => {
+  const stops=diagramStops(all);
+  assert.deepEqual(stops.map(s=>s.id).sort(),all.map(s=>s.id).sort());
+  const metro=routes.map(line=>line.via.filter(point=>typeof point==='string'));
+  assert.deepEqual(metro[0],guide.sites.filter(site=>site.anchorType==='station').map(site=>site.id));
+  assert.deepEqual(metro[1],['jukjeon','ori','migeum','jeongja','sunae','seohyeon','imae']);
+  assert.deepEqual(metro[2],['pangyo','seongnam','imae']);
+  assert.deepEqual(stops.filter(s=>s.bus).map(s=>s.id),['daejang']);
+  assert.deepEqual(stops.filter(s=>s.gtx).map(s=>s.id),['seongnam']);
+  for (const stop of stops) {
+    assert.equal(metro.some(line=>line.includes(stop.id)),!stop.bus);
+    assert.equal(Boolean(stop.transfer),metro.filter(line=>line.includes(stop.id)).length>1);
+  }
+});
 
 test('candidate score and comparison use the same geographic catchment as the clinic map', async () => {
   const [data, summary] = await Promise.all([read('../public/data/real/apartments/catchment.json'),

@@ -23,12 +23,7 @@ import './style.css';
 import {catalogLineColors, catalogLines, compactOpeningMonth} from './catalog.js';
 import './catalog.css';
 import {helpLink} from './help-links.js';
-
-const stops = [
-  ['gwanggyo','광교',8,68], ['gwanggyo-jungang','광교중앙',27,68],
-  ['sanghyeon','상현',46,68], ['seongbok','성복',65,68], ['suji-gu-office','수지구청',84,68],
-  ['dongcheon','동천',85,177], ['migeum','미금',65,177], ['jeongja','정자',45,177], ['pangyo','판교',26,177], ['cheonggyesan','청계산입구',7,177],
-].map(([id,label,x,y])=>({id,label,x,y,transfer:id==='migeum'||id==='jeongja'}));
+import {diagramStops,routes} from './route-diagram.js';
 
 const practices = ['western','korean'];
 const num = new Intl.NumberFormat('ko-KR');
@@ -44,10 +39,8 @@ for (const practice of practices) {
     rankTables.set(practice + radius, rankOpeningSites(candidates, practice, radius));
   }
 }
-const suinOrder = ['imae','seohyeon','sunae','jeongja','migeum','ori','jukjeon'];
-const seoulOrder = ['yangjae-forest','yangjae','gangnam','sinnonhyeon','nonhyeon','sinsa'];
+const stops = diagramStops(candidates);
 const listBatch = 25;
-function stopsFor(ids) { return ids.map(id=>byId.get(id)).filter(Boolean); }
 function coordValid(point) {
   return Array.isArray(point) && point.length===2 && point.every(Number.isFinite);
 }
@@ -164,13 +157,22 @@ Alpine.data('openingGuide',()=>{
   openingCutoff.setUTCFullYear(openingCutoff.getUTCFullYear()-2);
   const openingStart = openingCutoff.toISOString().slice(0,10);
   return {
-    sites:candidates, allSites:candidates, routeStops:stops, suinStops:stopsFor(suinOrder), seoulStops:stopsFor(seoulOrder),
+    sites:candidates, allSites:candidates, routeStops:stops, railRoutes:routes,
     playbook:fieldPlaybook, dates:sourceDates, rankingMethod, reportedRevenue, painFieldChecks, categoryLabels:pointNames,
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
-    city:'', siteId:initialSite.id, practice:initialPractice, scoreId:initialSite.id, rankExpanded:false,
+    city:'', siteId:initialSite.id, practice:initialPractice, scoreId:initialSite.id, rankExpanded:false, rankingOpen:false,
     radius:initialRadius, pointIndex:-1, selectedHousing:null, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
     init(){this.updateSection(); this.$nextTick(()=>this.draw());},
-    updateSection(){this.section=location.hash.slice(1) || 'ranking';},
+    updateSection(){
+      const target=location.hash.slice(1);
+      this.section=target==='rank-scorecard' ? 'ranking' : target;
+      if(this.section==='ranking'){
+        this.rankingOpen=true;
+        if(target==='rank-scorecard') this.$nextTick(()=>document.getElementById(target)?.scrollIntoView({block:'start'}));
+      }else if(!target){
+        this.rankingOpen=false;
+      }
+    },
     get ranks(){return rankTables.get(this.practice + this.radius);},
     get firstVisits(){return this.ranks.filter(row=>row.rank!=null && row.rank <= 3);},
     get visitOrder(){return tourNeighbors(this.ranks,this.siteId);},
@@ -279,14 +281,35 @@ Alpine.data('openingGuide',()=>{
     pointClass:category,
     pointLabel(row){return row?.typeLabel && ['hospital','koreanHospital','clinic'].includes(category(row))?row.typeLabel:pointNames[category(row)] || '';},
     openedLabel(row){return '개설일 '+(row?.openedOn || '미상');},
-    stopStyle(stop){return {left:stop.x+'%',top:(stop.y/240*100)+'%'};},
     persist(){const u=new URL(location.href);u.searchParams.set('site',this.siteId);u.searchParams.set('practice',this.practice);u.searchParams.set('radius',String(this.radius));history.replaceState(history.state,'',u);},
     draw(){renderDistribution(this.$refs.distributionMap,this.site,this.nearbyRows,this.radius,this.pointIndex);},
     changed(){this.pointIndex=-1;this.listLimit=listBatch;this.persist();this.draw();},
     pick(id){const next=byId.get(id);if(!next)return;if(this.city && !next.area.includes(this.city))this.city='';this.scoreId=id;if(this.siteId===id)return;this.siteId=id;this.changed();},
-    readSite(id){
+    readSite(id,fromDiagram=false){
       this.pick(id);
-      this.$nextTick(()=>{const heading=document.getElementById('site-name');heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});document.getElementById('site-reader').scrollIntoView({block:'start'});});
+      if(fromDiagram){
+        this.rankingOpen=false;
+        const url=new URL(location.href);
+        url.searchParams.set('site',id);
+        url.hash='analysis';
+        history.replaceState(history.state,'',url);
+        this.updateSection();
+      }
+      this.$nextTick(()=>{
+        const heading=document.getElementById('site-name');
+        heading.setAttribute('tabindex','-1');
+        heading.focus({preventScroll:true});
+        if(fromDiagram){
+          const list=document.querySelector('#analysis .station-list');
+          const row=list.querySelector('[aria-pressed="true"]');
+          if(row){
+            const selected=row.getBoundingClientRect(), frame=list.getBoundingClientRect();
+            if(selected.left<frame.left || selected.right>frame.right) list.scrollLeft+=selected.left-frame.left-(frame.width-selected.width)/2;
+            if(selected.top<frame.top || selected.bottom>frame.bottom) list.scrollTop+=selected.top-frame.top-(frame.height-selected.height)/2;
+          }
+        }
+        document.getElementById(fromDiagram?'analysis':'site-reader').scrollIntoView({block:'start'});
+      });
     },
     setPractice(p){if(practices.includes(p) && p!==this.practice){this.practice=p;this.changed();}},
     setRadius(r){

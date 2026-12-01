@@ -12,7 +12,7 @@
   <header class="topbar"><div class="top-inner">
     <a class="brand" href="../#clinic"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>돌범 부동산 지도</b></a>
     <nav class="topnav" aria-label="가이드 메뉴">
-      <a href="#ranking" :aria-current="section==='ranking'?'location':null">개원 우선순위</a>
+      <a href="#ranking" @click="rankingOpen=true" :aria-current="section==='ranking'?'location':null">개원 우선순위</a>
       <a href="#field-map" :aria-current="section==='field-map'?'location':null">임장 지도</a>
       <a href="#compare" :aria-current="section==='compare'?'location':null">생활권 비교</a>
       <a href="#visit" :aria-current="section==='visit'?'location':null">현장 체크</a>
@@ -28,30 +28,31 @@
         <div class="cover-facts"><span>신분당선 광교–신사</span><span>분당·죽전</span><span>판교대장동</span></div>
       </div>
       <section class="route-card" aria-label="후보지 노선도">
-        <header><h2>임장 노선도</h2><span>역 사이 거리를 단순화한 그림</span></header>
+        <header><h2>임장 노선도</h2><span>후보를 누르면 분석으로 이동</span></header>
         <div class="rail-diagram">
-          <svg class="rail-lines" viewBox="0 0 1000 240" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M80 68H873L915 110V143L875 177H65" class="line-main"/>
-            <path d="M650 189H450" class="line-transfer"/>
+          <svg class="rail-lines" viewBox="0 0 1000 340" preserveAspectRatio="none" aria-hidden="true">
+            <polyline class="shin" :points="railRoutes[0].points"></polyline>
+            <polyline class="suin" :points="railRoutes[1].points"></polyline>
+            <polyline class="gyeonggang" :points="railRoutes[2].points"></polyline>
           </svg>
           <template x-for="stop in routeStops" :key="stop.id">
-            <button class="rail-stop" type="button" :class="{transfer:stop.transfer}" :style="stopStyle(stop)"
-              :aria-label="stop.label+' 후보 분석'" :aria-pressed="siteId===stop.id"
-              @click="readSite(stop.id)"><i aria-hidden="true"></i><b x-text="stop.label"></b></button>
+            <button class="rail-stop" type="button" :class="[stop.kind, stop.above?'above':'', stop.gtx?'gtx':'', stop.transfer?'transfer-'+stop.transfer:'']"
+              :style="stop.style" :data-site="stop.id" :aria-label="stop.name+' 후보 분석 · '+stop.service"
+              :aria-pressed="siteId===stop.id" @click="readSite(stop.id,true)">
+              <i aria-hidden="true"></i><b><span x-text="stop.label"></span><small x-show="stop.gtx">GTX-A</small><small x-show="stop.bus">버스</small></b>
+            </button>
           </template>
         </div>
-        <footer><div class="line-keys"><span><i></i>신분당선</span><span><i></i>수인분당선 환승</span></div>
-          <button type="button" class="branch" :aria-pressed="siteId==='daejang'" @click="readSite('daejang')"><i aria-hidden="true"></i>판교대장동 <small>버스 생활권</small></button></footer>
-        <div class="other-lines">
-          <div><b>신분당선 서울 구간</b><div><template x-for="stop in seoulStops" :key="stop.id"><button type="button" :aria-pressed="siteId===stop.id" @click="readSite(stop.id)" x-text="stop.name.replace(/역$/, '')"></button></template></div></div>
-          <div><b>수인분당선</b><div><template x-for="stop in suinStops" :key="stop.id"><button type="button" :aria-pressed="siteId===stop.id" @click="readSite(stop.id)" x-text="stop.name.replace(/역$/, '')"></button></template></div></div>
-          <div><b>경강선 · GTX-A</b><div><button type="button" :aria-pressed="siteId==='seongnam'" @click="readSite('seongnam')">성남역</button></div></div>
-        </div>
+        <footer><div class="line-keys" aria-label="노선 색상"><template x-for="route in railRoutes" :key="route.id"><span><i :class="route.id"></i><span x-text="route.label"></span></span></template></div><small>거리·방향을 단순화한 노선도</small></footer>
       </section>
     </header>
     <noscript><p>기관 분포도와 후보 비교를 보려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
     <section class="wide-panel rank-panel" id="ranking" aria-labelledby="ranking-title" x-cloak>
-      <div class="section-head"><div><p class="section-kicker">개원 입지 비교</p><h2 id="ranking-title">먼저 임장할 후보지</h2></div>
+      <h2 id="ranking-title"><button type="button" class="ranking-trigger" aria-controls="ranking-content" :aria-expanded="rankingOpen" @click="rankingOpen=!rankingOpen">
+        <span>먼저 임장할 후보지</span><span class="ranking-action" aria-hidden="true" x-text="rankingOpen?'접기':'펼치기'"></span>
+      </button></h2>
+      <div id="ranking-content" x-show="rankingOpen">
+      <div class="section-head">
         <div class="seg" aria-label="랭킹 진료 유형">
           <button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button>
           <button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button>
@@ -81,6 +82,7 @@
       </div>
       <details class="rank-method"><summary>배점 기준과 해석</summary><ul><template x-for="line in rankingMethod" :key="line"><li x-text="line"></li></template></ul></details>
       <div class="visit-queue"><b>이번에 먼저 걸어볼 곳</b><div><a class="tour-start" href="#companion-tour" x-show="visitOrder.first" @click.prevent="openTour(visitOrder.first?.siteId)">1위부터 함께 둘러보기 →</a><template x-for="row in firstVisits" :key="row.siteId"><a href="#field-map" @click="pick(row.siteId)"><small x-text="rankLabel(row)"></small><span x-text="row.siteName"></span> ↗</a></template><a href="#analysis" x-show="!firstVisits.length">전체 순위 보류 · 후보지 직접 비교 ↓</a></div></div>
+      </div>
     </section>
     <section id="analysis" class="analysis" aria-label="후보 분석" x-cloak>
       <aside class="catalog"><header><div class="section-kicker">생활권 탐색</div><h2>후보지 목록</h2>
