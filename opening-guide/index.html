@@ -168,12 +168,21 @@
             <div class="metrics"><template x-for="metric in medicalMetrics" :key="metric.label"><div class="metric"><span x-text="metric.label"></span><strong x-text="number(metric.value)"></strong><small x-text="metric.value==null?'자료 없음':'곳'"></small></div></template></div>
             <p class="fine" x-text="medicalNote"></p>
             <p class="specialist" x-show="practice==='western'"><strong>전문의 보유 기관</strong> 정형외과 <b x-text="unit(ring.orthoSpecialist,'곳')"></b> · 마취통증의학과 <b x-text="unit(ring.painSpecialist,'곳')"></b></p>
-            <div class="directory-controls"><label>표시 기관 <select :value="directoryScope" @change="setScope($event.target.value)"><option value="pain">한의원 + 정형·통증 의원</option><option value="practice">선택한 개원 유형</option><option value="all">병·의원 전체 (치과 제외)</option></select></label>
-              <label>정렬 <select :value="pointOrder" @change="setOrder($event.target.value)"><option value="distance">가까운 순</option><option value="opened">최근 개설·인허가 순</option></select></label>
+            <div class="directory-controls"><label>표시 기관 <select :value="directoryScope" :disabled="statusFilter==='closed'" @change="setScope($event.target.value)"><option value="pain">한의원 + 정형·통증 의원</option><option value="practice">선택한 개원 유형</option><option value="all">병·의원 전체 (치과 제외)</option></select></label>
+              <label>정렬 <select :value="pointOrder" @change="setOrder($event.target.value)"><option value="distance">가까운 순</option><option value="opened">최근 개설·폐업 순</option></select></label>
             </div><p class="facility-coverage" x-text="directoryCoverage"></p><p class="fine" x-text="openingSummary"></p>
+            <div class="directory-status-panel">
+              <div class="directory-status-title"><strong>2026년 개설·폐업</strong><small x-text="site.name+' 기준 '+radiusLabel"></small></div>
+              <div class="directory-status-tabs" role="group" aria-label="지도와 목록에 표시할 기관 상태">
+                <button type="button" :aria-pressed="statusFilter==='all'" @click="setStatusFilter('all')">전체 표시</button>
+                <button type="button" class="show-openings" :aria-pressed="statusFilter==='new'" @click="setStatusFilter('new')"><i aria-hidden="true"></i>신규 개설 <b x-text="recentOpenings.length+'곳'"></b></button>
+                <button type="button" class="show-closures" :aria-pressed="statusFilter==='closed'" @click="setStatusFilter('closed')"><i aria-hidden="true"></i>폐업 한의원 <b x-text="radiusClosures.length+'곳 확인'"></b></button>
+              </div>
+              <p class="fine" x-text="site.closureCoverage"></p>
+            </div>
             <div class="distribution">
               <clinic-distribution class="map-frame" x-ref="distributionMap" @distribution-select="selectPoint($event.detail.index)">
-                <div class="map-legend"><template x-for="key in visibleCategories" :key="key"><span :class="key" x-text="categoryLabels[key]"></span></template></div>
+                <div class="map-legend"><template x-for="key in visibleCategories" :key="key"><span :class="key" x-text="categoryLabels[key]"></span></template><span class="opening-key">NEW · 올해 개설</span><span class="closure-key">폐업</span></div>
                 <svg class="distribution-map" viewBox="0 0 260 240" tabindex="0" role="group" :aria-label="site.name+' 중심 '+radiusLabel+' 의료기관 분포도. 휠 또는 더하기·빼기 키로 확대·축소하고 오른쪽 버튼으로 끌거나 방향키로 이동'"></svg>
                 <div class="distribution-tooltip" aria-hidden="true" hidden @pointerdown.window="if (!$event.target.closest('.distribution-map')) $el.hidden=true"></div>
                 <div class="plot-picker" data-plot-picker hidden><div><b></b><button type="button" data-plot-close aria-label="같은 위치의 의료기관 목록 닫기">닫기</button></div><div data-plot-members></div></div>
@@ -185,14 +194,14 @@
                   </div>
                 </div>
               </clinic-distribution>
-              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설·인허가 순':'기준점 가까운 순'"></span> <small x-text="nearbyRows.length+'곳'"></small></b><small class="opening-column-label">개설·인허가 연월</small></header>
+              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설·폐업 순':'기준점 가까운 순'"></span> <small x-text="visibleTotals"></small></b><small class="opening-column-label">개설·폐업 연월</small></header>
                 <p class="empty" x-show="!nearbyRows.length">선택한 반경과 유형에 해당하는 기관이 없습니다. 표시 기관이나 비교 반경을 바꿔 보세요.</p>
                 <div class="nearby-list"><template x-for="(row,i) in nearbyRows.slice(0,listLimit)" :key="i">
-                  <button class="provider-row" type="button" :aria-pressed="pointIndex===i" @click="selectPoint(i)">
+                  <button class="provider-row" type="button" :class="{'is-closed':row.closedOn,'is-new':is2026ClinicOpening(row)}" :aria-pressed="pointIndex===i" @click="selectPoint(i)">
                     <i :class="pointClass(row)" aria-hidden="true"></i>
-                    <b class="provider-name"><span x-text="row.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(row)" role="img" :aria-label="openedLabel(row)" :title="openedLabel(row)">NEW</span></b>
+                    <b class="provider-name"><span x-text="row.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(row)" role="img" :aria-label="openedLabel(row)" :title="openedLabel(row)">NEW</span> <span class="clinic-closed-badge" x-show="row.closedOn">폐업</span></b>
                     <small class="provider-kind" x-text="[pointLabel(row),row.supplemental && '개별 확인'].filter(Boolean).join(' · ')"></small>
-                    <small class="opening-date" :title="openedLabel(row)"><span class="opening-short" aria-hidden="true" x-text="compactOpeningMonth(row.openedOn)"></span><span class="opening-full" x-text="openedLabel(row)"></span></small>
+                    <small class="opening-date" :title="openedLabel(row)"><span class="opening-short" aria-hidden="true" x-text="compactOpeningMonth(row.closedOn || row.openedOn)"></span><span class="opening-full" x-text="openedLabel(row)"></span></small>
                     <em class="provider-distance" x-text="distance(row.meters)"></em>
                   </button>
                 </template><button class="show-more" type="button" x-show="nearbyRows.length>listLimit" @click="moreInstitutions()">기관 더 보기</button></div>
@@ -200,18 +209,22 @@
             </div>
             <div class="point-detail" x-show="activePoint">
               <div class="provider-identity">
-                <strong class="provider-identity-name"><span x-text="activePoint?.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" :aria-label="openedLabel(activePoint)" :title="openedLabel(activePoint)">NEW</span></strong>
-                <span class="provider-identity-date" :title="openedLabel(activePoint)" :aria-label="openedLabel(activePoint)" x-text="openedLabel(activePoint,true)"></span>
+                <strong class="provider-identity-name"><span x-text="activePoint?.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" :aria-label="openedLabel(activePoint)" :title="openedLabel(activePoint)">NEW</span> <span class="clinic-closed-badge" x-show="activePoint?.closedOn">폐업</span></strong>
+                <span class="provider-identity-date" :title="openedLabel(activePoint)" :aria-label="openedLabel(activePoint)" x-text="openedLabel(activePoint,!activePoint?.closedOn)"></span>
                 <span class="provider-identity-kind" x-text="pointLabel(activePoint)"></span>
+                <span class="provider-contact" hidden x-effect="renderClinicContact($el,activePoint)"></span>
                 <template x-if="activePoint?.supplemental"><a class="provider-source" :href="activePoint.supplemental.sourceUrl" target="_blank" rel="noopener noreferrer" x-text="clinicSupplementLabel(activePoint)"></a></template>
                 <template x-if="activePoint?.supplemental?.facilitySourceUrl"><a class="provider-source" :href="activePoint.supplemental.facilitySourceUrl" target="_blank" rel="noopener noreferrer" x-text="activePoint.supplemental.facilitySourceLabel"></a></template>
+                <template x-if="activePoint?.roster"><a class="provider-source" :href="activePoint.roster.sourceUrl" target="_blank" rel="noopener noreferrer" x-text="activePoint.roster.checkedOn+' '+activePoint.roster.sourceLabel+' 등록 확인'"></a></template>
+                <template x-if="activePoint?.roster?.boardUrl && activePoint.roster.boardUrl!==activePoint.supplemental?.facilitySourceUrl"><a class="provider-source" :href="activePoint.roster.boardUrl" target="_blank" rel="noopener noreferrer" x-text="activePoint.roster.boardLabel"></a></template>
               </div>
               <a href="#field-map">아래 임장 지도 ↓</a>
-              <div class="provider-facts">
-                <facility-footfall guide-from="analysis" hidden x-effect="$el.facility=activePoint"></facility-footfall>
-                <field-walk data-provider hidden x-effect="$el.setRoute(site,radius,practice,activePoint)"></field-walk>
+              <p class="fine" x-show="activePoint?.closedOn" x-text="activePoint?.address"></p>
+              <div class="provider-facts" x-show="!activePoint?.closedOn">
+                <facility-footfall guide-from="analysis" hidden x-effect="$el.facility=activePoint?.closedOn?null:activePoint"></facility-footfall>
+                <field-walk data-provider hidden x-effect="$el.setRoute(site,radius,practice,activePoint?.closedOn?null:activePoint)"></field-walk>
               </div>
-              <opening-apartment-list x-effect="$el.setPlace(activePoint,radius)"></opening-apartment-list>
+              <opening-apartment-list x-effect="$el.setPlace(activePoint?.closedOn?null:activePoint,radius)"></opening-apartment-list>
             </div>
           </div>
           <div class="reader-section" id="market-context" tabindex="-1">
@@ -302,7 +315,7 @@
       <div class="section-head"><div><p class="section-kicker">부자 지도</p><h2 id="field-map-title">후보지 임장 지도</h2></div>
         <div class="directory-controls"><label>후보지 <select aria-label="지도 후보지" :value="siteId" @change="pick($event.target.value)"><template x-for="row in allSites" :key="row.id"><option :value="row.id" :selected="row.id===siteId" x-text="row.name"></option></template></select></label>
         <label>반경 <select :value="radius" @change="setRadius(Number($event.target.value))"><template x-for="r in guideRadii" :key="r"><option :value="r" :selected="r===radius" x-text="formatRadius(r)"></option></template></select></label></div></div>
-      <div class="map-help-row"><p class="section-copy" x-text="site.name+' · '+scopeLabel+' '+nearbyRows.length+'곳'"></p>
+      <div class="map-help-row"><p class="section-copy" x-text="site.name+' · '+(statusFilter==='closed'?'폐업 한의원':scopeLabel)+' · '+visibleTotals"></p>
         <a href="#site-premises">상가·중개사 정보 ↑</a><a href="./help/?guide=map" :href="usageGuide('map','field-map')">지도 사용법</a></div>
       <p class="facility-coverage" x-text="directoryCoverage"></p>
       <div x-data="visitRooms" @storage.window="reloadRooms()" @guide-room-picked="newRoom($event.detail.coordinate)" @guide-room-open="editRoom($event.detail.id)">

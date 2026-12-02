@@ -1,0 +1,175 @@
+{
+  "asOf": "2026-12-02",
+  "coverage": [
+    {
+      "area": "경기도",
+      "through": "2026-05-14",
+      "sourceLabel": "경기도 의원 현황 인허가",
+      "sourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1",
+      "license": "상업적 이용·콘텐츠 변경 허용"
+    }
+  ],
+  "events": [
+    {
+      "id": "gg-permit-ab53e4bdb432d6ede9f5",
+      "name": "분당우리집한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.108336776,
+        37.3507565186
+      ],
+      "address": "경기도 성남시 분당구 성남대로 165, 천사의도시1 오피스텔 232,233호 (금곡동)",
+      "openedOn": "2026-03-16",
+      "matchedId": "3951b8a192484b86245e",
+      "supplemental": {
+        "dateKind": "permit",
+        "checkedOn": "2026-12-02",
+        "sourceLabel": "경기도 의원 현황 인허가",
+        "sourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1",
+        "mapSourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1"
+      }
+    },
+    {
+      "id": "gg-permit-04297d5feceec7d2813c",
+      "name": "서현 황제한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.1204599575,
+        37.3850485368
+      ],
+      "address": "경기도 성남시 분당구 황새울로 315, DB손해보험 분당사옥 201호 (서현동)",
+      "openedOn": "2021-04-02",
+      "closedOn": "2026-05-13",
+      "supplemental": {
+        "dateKind": "permit",
+        "checkedOn": "2026-12-02",
+        "sourceLabel": "경기도 의원 현황 인허가",
+        "sourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1",
+        "mapSourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1"
+      }
+    },
+    {
+      "id": "gg-permit-7e76216c3ac50fb4c41f",
+      "name": "삼평동의한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.1156767979,
+        37.4037096295
+      ],
+      "address": "경기도 성남시 분당구 판교로 372, 501호 502호 (삼평동, 스타식스 코아Ⅰ)",
+      "openedOn": "2010-04-15",
+      "closedOn": "2026-05-28",
+      "supplemental": {
+        "dateKind": "permit",
+        "checkedOn": "2026-12-02",
+        "sourceLabel": "오픈체크 · 지방행정 인허가 재게시",
+        "sourceUrl": "https://inhu.kr/permits/52493482",
+        "mapSourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1"
+      }
+    },
+    {
+      "id": "gg-permit-2ce5d6be404a0863d7e9",
+      "name": "형한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.1075110479,
+        37.3705571519
+      ],
+      "address": "경기도 성남시 분당구 성남대로 385, 603호 (정자동, 분당클리닉)",
+      "openedOn": "2014-07-18",
+      "closedOn": "2026-06-04",
+      "supplemental": {
+        "dateKind": "permit",
+        "checkedOn": "2026-12-02",
+        "sourceLabel": "DB114 · 지방행정 인허가 재게시",
+        "sourceUrl": "https://db114.kr/place/health/view/H12_3780000_PHMA120143780064041100030",
+        "mapSourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1"
+      }
+    },
+    {
+      "id": "gg-permit-965a3078ba9bf644eed6",
+      "name": "빛과소리하성한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.1125004928,
+        37.3973806137
+      ],
+      "address": "경기도 성남시 분당구 분당내곡로 151, 404,405호 (삼평동, 삼도타워)",
+      "openedOn": "2014-10-02",
+      "closedOn": "2026-07-15",
+      "supplemental": {
+        "dateKind": "permit",
+        "checkedOn": "2026-12-02",
+        "sourceLabel": "오픈체크 · 지방행정 인허가 재게시",
+        "sourceUrl": "https://inhu.kr/permits/52493430",
+        "mapSourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1"
+      }
+    },
+    {
+      "id": "gg-permit-f32e6a5149fad7c00517",
+      "name": "자강한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.11128911,
+        37.3497116373
+      ],
+      "address": "경기도 성남시 분당구 돌마로 86, 304호 (구미동, 엘레강스프라자)",
+      "openedOn": "2016-06-13",
+      "closedOn": "2026-07-25",
+      "supplemental": {
+        "dateKind": "permit",
+        "checkedOn": "2026-12-02",
+        "sourceLabel": "오픈체크 · 지방행정 인허가 재게시",
+        "sourceUrl": "https://inhu.kr/permits/52492928",
+        "mapSourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1"
+      }
+    },
+    {
+      "id": "gg-permit-7fbc15e677c11d3848dc",
+      "name": "서진한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.1143987355,
+        37.3774933965
+      ],
+      "address": "경기도 성남시 분당구 황새울로200번길 40, 5층 일부호 (수내동)",
+      "openedOn": "2025-02-26",
+      "closedOn": "2026-08-31",
+      "supplemental": {
+        "dateKind": "permit",
+        "checkedOn": "2026-12-02",
+        "sourceLabel": "오픈체크 · 지방행정 인허가 재게시",
+        "sourceUrl": "https://inhu.kr/permits/52492489",
+        "mapSourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1"
+      }
+    },
+    {
+      "id": "gg-permit-a5e454d3286b311c09ae",
+      "name": "강남한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.1246146199,
+        37.3855124875
+      ],
+      "address": "경기도 성남시 분당구 서현로210번길 17, 광림플라자 304호 (서현동)",
+      "openedOn": "2018-04-30",
+      "closedOn": "2026-12-01",
+      "matchedId": "2092d95dfbb19b91306c",
+      "supplemental": {
+        "dateKind": "permit",
+        "checkedOn": "2026-12-02",
+        "sourceLabel": "오픈체크 · 지방행정 인허가 재게시",
+        "sourceUrl": "https://inhu.kr/permits/52493444",
+        "mapSourceUrl": "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=CD7VWRMULOS3BCNVZ89H28804964&infSeq=1"
+      }
+    }
+  ]
+}

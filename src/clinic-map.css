@@ -17,6 +17,13 @@ button.catchment-scene-pin { z-index:4;display:grid;place-items:center;width:24p
 .clinic-map-symbol .clinic-glyph { fill:var(--clinic-ink); stroke:white; stroke-width:1.6px; }
 .clinic-map-symbol text { fill:white; font:700 10px system-ui,sans-serif; dominant-baseline:central; text-anchor:middle; pointer-events:none; }
 .clinic-new-badge { display:inline-block; vertical-align:.15em; padding:1px 3px; border-radius:3px; background:#ffdf93; color:#553200; font:750 8px/1.2 system-ui,sans-serif; letter-spacing:.025em; white-space:nowrap; }
+.clinic-map-symbol .clinic-opening-ring {fill:none;stroke:#ffbf4c;stroke-width:2;pointer-events:none}
+.clinic-map-symbol.is-closed .clinic-glyph {fill:#e3e7e8;fill-opacity:.8;stroke:#657478;stroke-width:1.5;stroke-dasharray:3 2}
+.clinic-map-symbol.is-closed text {fill:#42545a}
+.clinic-map-symbol .clinic-closure-mark {fill:#e3e7e8;stroke:#657478;stroke-width:1.4;stroke-dasharray:2 1;pointer-events:none}
+.clinic-scene-symbol.has-recent-opening {box-shadow:0 0 0 2px #ffbf4c,0 1px 4px #152d3f66}
+.clinic-scene-symbol.is-closed {background:#e3e7e8d9;color:#42545a;border:1.5px dashed #657478}
+.clinic-scene-symbol.has-closure::before {content:"";position:absolute;bottom:-2px;left:-2px;width:8px;height:8px;background:#e3e7e8;border:1.5px dashed #657478;border-radius:50%}
 .clinic-map-symbol .clinic-new-flag rect { fill:#ffdf93; stroke:#735019; stroke-width:.5; }
 .clinic-map-symbol .clinic-new-flag text { fill:#553200; font:750 6px system-ui,sans-serif; }
 .clinic-scene-symbol > .clinic-new-badge { position:absolute; top:-5px; right:-10px; padding:1px 2px; font-size:7px; pointer-events:none; }

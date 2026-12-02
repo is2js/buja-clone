@@ -120,6 +120,10 @@ fieldset{padding:0;border:none;min-width:0;margin:0}legend{padding:0;margin-bott
 .provider-identity-name {color:var(--ink); font-size:18px; line-height:1.4; font-weight:800; overflow-wrap:anywhere;}
 .provider-identity-date {color:#ffe0a0; font-size:14px; font-weight:750; white-space:nowrap; font-variant-numeric:tabular-nums;}
 .provider-identity-kind {color:var(--muted); font-size:12px; font-weight:500;}
+.provider-identity .provider-contact {display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;flex-basis:100%;color:var(--ink);font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.provider-identity .provider-contact[hidden] {display:none}
+.provider-identity .provider-contact a {display:inline-flex;align-items:center;min-height:32px;color:var(--mint);font-weight:650;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+@media (pointer:coarse) {.provider-identity .provider-contact a {min-height:44px}}
 .facility-coverage {margin:4px 0 8px;color:var(--mint);font-size:12px;font-weight:650;line-height:1.5;font-variant-numeric:tabular-nums}
 .provider-identity .provider-source {color:var(--mint);font-size:12px;white-space:normal;text-decoration:underline;text-underline-offset:3px}
 .empty{padding:18px 13px;font-size:12px;color:var(--muted)}

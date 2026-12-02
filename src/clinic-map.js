@@ -1,6 +1,6 @@
 import { CLINIC_KINDS, isFieldFacility } from './clinic-notebook.js';
 import { metroSvg, metroStationName, metroColor } from './clinic-metro-map.js';
-import { clinicCoverage, clinicDateLabel, clinicPreviewLines, clinicPreviewText, clinicSupplementLabel, compactOpeningMonth, is2026ClinicOpening } from './clinic-marker-label.js';
+import { clinicCoverage, clinicDateLabel, clinicGroupStatus, clinicPreviewLines, clinicPreviewText, clinicSupplementLabel, compactOpeningMonth, is2026ClinicOpening } from './clinic-marker-label.js';
 
 // Both renderers use the same point grid and geographic radius. The grid only
 // reduces the number of drawn symbols. Analytics always use the original rows.
@@ -82,7 +82,7 @@ function viewportRecords(points, [west,south,east,north]) {
   return rows;
 }
 
-export function clinicGroups(points, {width,height,bounds,project,near=false}) {
+export function clinicGroups(points, {width,height,bounds,project,near=false,selectedPoint}) {
   const cells = new Map(), size = near ? 27 : 54;
   for (const row of viewportRecords(points,bounds)) {
     if (!isFieldFacility(row) || !validPoint(row.coordinate)) continue;
@@ -100,16 +100,16 @@ export function clinicGroups(points, {width,height,bounds,project,near=false}) {
     const kind = type === 'pharmacy' ? '약국' : CLINIC_KINDS[type];
     const mixed = count > 1 && rows.some(row=>row.kind !== rows[0].kind);
     const zoomable = count > 1 && !same && !near;
-    const previewLines = clinicPreviewLines(rows,3);
+    const previewLines = clinicPreviewLines(rows,3,selectedPoint);
     const preview = clinicPreviewText(previewLines);
     const label = count === 1 ? preview :
       (same ? '같은 좌표 ' : '주변 ') + (mixed ? '기관 ' : kind + ' ') + count + '곳' + (zoomable ? ' · 확대' : ' · 목록 보기');
-    return {rows,coordinate:same ? rows[0].coordinate : sum.map(n=>n/count),zoomable,label,preview,previewLines,newOpening:count===1 && previewLines[0].newOpening,
+    return {rows,coordinate:same ? rows[0].coordinate : sum.map(n=>n/count),zoomable,label,preview,previewLines,status:clinicGroupStatus(rows),newOpening:count===1 && previewLines[0].newOpening,
       style:mixed ? 'cluster' : style, symbol:count === 1 ? symbol : count > 99 ? '99+' : String(count)};
   });
 }
 
-function svgSymbol(coordinate, {attribute,style,symbol,label,preview,newOpening,selected=false}, view, project) {
+function svgSymbol(coordinate, {attribute,style,symbol,label,preview,newOpening,status,selected=false}, view, project) {
   const [x,y] = project(...coordinate), scale = view.w / view.pixelWidth;
   const candidate = style === 'candidate';
   let shape = '<circle class="clinic-glyph" r="11"/>';
@@ -118,8 +118,10 @@ function svgSymbol(coordinate, {attribute,style,symbol,label,preview,newOpening,
   else if (style.endsWith('hospital')) shape = '<rect class="clinic-glyph" x="-13" y="-10" width="26" height="20" rx="6"/>';
   const previewAttribute = preview ? ' data-clinic-preview="'+escape(preview)+'"' : '';
   const title = preview && preview !== label ? label+'\n'+preview : label;
-  return '<g class="clinic-map-symbol clinic-'+style+(selected?' is-selected':'')+'" '+attribute+previewAttribute+' role="button" tabindex="0" aria-label="'+escape(label)+'" transform="translate('+x+' '+y+') scale('+scale+')">' +
-    '<title>'+escape(title)+'</title><circle class="clinic-hit-area" cy="'+(candidate ? -18 : 0)+'" r="17"/>'+shape+
+  return '<g class="clinic-map-symbol clinic-'+style+(selected?' is-selected':'')+(status?.closed?' is-closed':'')+'" '+attribute+previewAttribute+' role="button" tabindex="0" aria-label="'+escape(title)+'" transform="translate('+x+' '+y+') scale('+scale+')">' +
+    '<title>'+escape(title)+'</title><circle class="clinic-hit-area" cy="'+(candidate ? -18 : 0)+'" r="17"/>'+
+    (status?.recent?'<circle class="clinic-opening-ring" r="13"/>':'')+shape+
+    (status?.mixed?'<circle class="clinic-closure-mark" r="4" cx="-9" cy="9"/>':'')+
     '<text aria-hidden="true" y="'+(candidate ? -19 : 0)+'">'+escape(symbol)+'</text>'+
     (newOpening ? '<g class="clinic-new-flag" aria-hidden="true" pointer-events="none"><rect x="3" y="-14" width="17" height="8" rx="3"/><text x="11.5" y="-10">NEW</text></g>' : '')+'</g>';
 }
@@ -128,7 +130,7 @@ export function clinicSvg(state, view, projection) {
   if (!state?.active || !view?.w) return {markup:'',groups:[]};
   const width = view.pixelWidth, height = width * view.ratio, scale = width / view.w;
   const [west,north] = projection.toLL(view.x,view.y), [east,south] = projection.toLL(view.x+view.w,view.y+view.w*view.ratio);
-  const groups = clinicGroups(state.points,{width,height,bounds:[west,south,east,north],near:scale>42,project:p=>{
+  const groups = clinicGroups(state.points,{width,height,bounds:[west,south,east,north],near:scale>42,selectedPoint:state.selectedPoint,project:p=>{
     const [x,y] = projection.toXY(...p); return {x:(x-view.x)*scale,y:(y-view.y)*scale};
   }});
   const pins = (state.candidates || []).filter(c => validPoint(c.coordinate));

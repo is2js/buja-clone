@@ -73,6 +73,23 @@ test('external directions preserve the registered point and encode the place nam
   assert.equal(clinicDirectionsUrl({name:'좌표 누락',coordinate:null}),'');
 });
 
+test('closed registrations remain selectable history and share their marker with a subsequent new registration',()=>{
+  const closed={...facility('폐업한 기관',center),openedOn:'2026-01-05',closedOn:'2026-06-03'};
+  const active={...facility('신규 기관',center),openedOn:'2026-09-01'};
+  assert.equal(is2026ClinicOpening(closed),false);
+  const only=clinicSvg({active:true,points:[closed]},view,mapProjection);
+  assert.match(only.markup,/class="clinic-map-symbol clinic-korean-clinic is-closed"/);
+  assert.match(only.groups[0].preview,/폐업일 26\. 06/);
+  assert.doesNotMatch(only.markup,/NEW/);
+  const mixed=clinicSvg({active:true,points:[...Array.from({length:3},(_,i)=>facility('기존'+i,center)),closed,active]},view,mapProjection);
+  assert.equal(mixed.groups.length,1);
+  assert.equal(mixed.groups[0].zoomable,false);
+  assert.match(mixed.markup,/clinic-opening-ring/);
+  assert.match(mixed.markup,/clinic-closure-mark/);
+  assert.match(mixed.groups[0].preview,/신규 기관 · 개설 26\. 09 · NEW/);
+  assert.match(mixed.groups[0].preview,/폐업한 기관 · 폐업일 26\. 06/);
+});
+
 test('subway positions stay usable without route geometry and the bundled overlay prefers Suin–Bundang at wide zoom',()=>{
   const regular={name:'다른역',id:'1',coordinate:center,lines:[{id:'s1',name:'1호선',color:'#234567'}]};
   const transfer={name:'미금',id:'2',coordinate:center,lines:[{id:'red',name:'신분당선',color:'#cc3618'},{id:'bundang',name:'수인분당선',color:'#ffcc00'}]};

@@ -56,7 +56,7 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
     const container = map.getContainer();
     const bounds = map.getBounds();
     const groups = clinicGroups(state.points,{width:container.clientWidth,height:container.clientHeight,
-      bounds:[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()], near:map.getZoom() >= 16, project:p=>map.project(p)});
+      bounds:[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()], near:map.getZoom() >= 16, selectedPoint:state.selectedPoint, project:p=>map.project(p)});
     const stations=visibleMetroStations(state.transit?.stations,{width:container.clientWidth,height:container.clientHeight,project:p=>map.project(p)});
     for (const s of stations) {
       const button=marker(s.station.coordinate,'metro-dot',s.transfer?'●':'',s.label,()=>onStation?.(s.station),null);
@@ -76,6 +76,9 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
         } else onInspect?.(group.rows,true);
       },()=>{ if (!group.zoomable) onInspect?.(group.rows,false); },group.rows.includes(state.selectedPoint));
       button.setAttribute('data-clinic-preview',group.preview);
+      if (group.status.recent) button.className+=' has-recent-opening';
+      if (group.status.closed) button.className+=' is-closed';
+      if (group.status.mixed) button.className+=' has-closure';
       button.clinicPreviewLines=group.previewLines;
       if (group.newOpening) {
         const badge=createOpeningBadge(group.previewLines[0].permit);
@@ -85,7 +88,10 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
       // MapLibre also listens on the canvas container that holds these buttons.
       // Only the top marker owns hover; keep drag movement available to the map.
       button.addEventListener('mousemove',event=>{ if (!event.buttons) event.stopPropagation(); });
-      if (group.rows.length > 1) button.title = group.label+'\n'+group.preview;
+      if (group.rows.length > 1) {
+        button.title = group.label+'\n'+group.preview;
+        button.setAttribute('aria-label',button.title);
+      }
     }
     for (const c of state.candidates || []) if (Array.isArray(c.coordinate) && c.coordinate.length === 2 && c.coordinate.every(Number.isFinite)) {
       marker(c.coordinate,'candidate',c.id,'후보 '+c.id+' · '+c.name,()=>onCandidate?.(c.id),null,c.id===state.activeCandidateId);

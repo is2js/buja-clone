@@ -1,7 +1,7 @@
 import Alpine from 'alpinejs';
 import '../facility-footfall.js';
 import guideData from '../opening-guide-data.json';
-import {siteDirectory} from '../clinic-directory-updates.js';
+import {siteClinicDirectory} from '../clinic-lifecycle.js';
 import catchments from './candidate-catchments.json';
 import trafficData from './station-traffic.json';
 import staffingData from './staffing-rings.json';
@@ -15,7 +15,7 @@ import {decisionPanel} from './decision-panel.js';
 import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
 import './linked-map.js';
-import {clinicCoverage, clinicDateLabel, clinicSupplementLabel, is2026ClinicOpening} from '../clinic-marker-label.js';
+import {clinicCoverage, clinicDateLabel, clinicSupplementLabel, is2026ClinicOpening, renderClinicContact} from '../clinic-marker-label.js';
 import './distribution-plot.js';
 import {visitRooms} from './visit-rooms.js';
 import {firstShopStop} from './first-shop-stop.js';
@@ -39,7 +39,7 @@ const num = new Intl.NumberFormat('ko-KR');
 const benchmarks = guideData.comparisonSites || [];
 const sourceDates = Object.fromEntries(guideData.sources.map(source=>[source.id,source.asOf]));
 const candidates = [...guideData.sites, ...benchmarks].map(site=>({...site, housing:catchments.sites[site.id],
-  listedFacilities:siteDirectory(site,sourceDates.hira,Math.max(...guideRadii)),
+  ...siteClinicDirectory(site,sourceDates.hira,Math.max(...guideRadii)),
   staffing:{...staffingData.sites[site.id],asOf:staffingData.asOf,facilityAsOf:sourceDates.hira,sourceUrl:staffingData.sourceUrl},
   traffic:stationTrafficFor(site,trafficData)}));
 const byId = new Map(candidates.map(site=>[site.id,site]));
@@ -102,7 +102,7 @@ Alpine.data('openingGuide',()=>{
     playbook:fieldPlaybook, dates:sourceDates, sourceCaption, rankingMethod, reportedRevenue, painFieldChecks, categoryLabels:pointNames,
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
     city:'', siteId:initialSite.id, practice:initialPractice, basis:initialBasis, scoreId:initialSite.id, rankExpanded:false, rankingOpen:false,
-    radius:initialRadius, pointIndex:-1, section:'ranking', directoryScope:'pain', pointOrder:'distance', listLimit:listBatch,
+    radius:initialRadius, pointIndex:-1, section:'ranking', directoryScope:'pain', statusFilter:'all', pointOrder:'distance', listLimit:listBatch,
     init(){this.updateSection(); this.$nextTick(()=>this.draw());},
     reopenSectionLink(event){
       const href=event.target.closest?.('a[href^="#"]')?.getAttribute('href');
@@ -211,27 +211,51 @@ Alpine.data('openingGuide',()=>{
     get siteDecision(){return getSiteReport(this.siteId,this.practice,this.radius,this.basis);},
     get preparationStages(){return [...new Set(this.siteDecision.checks.map(check=>check.stage))];},
     get visibleSites(){return this.sites.filter(s=>!this.city || s.area.includes(this.city));},
-    catalogLines, catalogLineColors, compactOpeningMonth, is2026ClinicOpening, clinicSupplementLabel,
+    catalogLines, catalogLineColors, compactOpeningMonth, is2026ClinicOpening, clinicSupplementLabel, renderClinicContact,
     catalogRank(id){return this.rankLabel(this.ranks.find(row=>row.siteId===id));},
     get ring(){return this.site.rings?.[this.radius] || {};},
     get housing(){return this.site.housing?.[this.radius];},
     housingText, housingCoverage, trafficVolume, trafficCoverage,
     get radiusLabel(){return formatRadius(this.radius);},
     get scopeLabel(){return this.directoryScope==='all'?'병·의원 전체':this.directoryScope==='practice'?this.practiceLabel:'한의원 + 정형·통증 의원';},
-    get nearbyRows(){
-      const rows = (this.site.listedFacilities || this.site.nearby).filter(row=>{
-        if (!Number.isFinite(row.meters) || row.meters>this.radius) return false;
+    get activeDirectory(){
+      return (this.site.listedFacilities || this.site.nearby).filter(row=>{
+        if (!Number.isFinite(row.meters) || (row.exactMeters ?? row.meters)>this.radius) return false;
         if (this.directoryScope==='all') return true;
         const korean = row.kind==='koreanClinic';
         const western = row.kind==='clinic' && (row.orthopedics || row.pain);
         return this.directoryScope==='pain' ? korean || western : this.practice==='korean' ? korean : western;
       });
-      if (this.pointOrder==='opened') rows.sort((a,b)=>(b.openedOn || '').localeCompare(a.openedOn || '') || a.meters-b.meters);
-      return rows;
     },
-    get directoryCoverage(){return clinicCoverage(this.dates.hira,this.nearbyRows);},
+    get recentOpenings(){return this.activeDirectory.filter(is2026ClinicOpening);},
+    get radiusClosures(){return (this.site.closedFacilities || []).filter(row=>Number.isFinite(row.meters) && (row.exactMeters ?? row.meters)<=this.radius);},
+    get nearbyRows(){
+      const includeKorean=this.directoryScope!=='practice' || this.practice==='korean';
+      const rows=this.statusFilter==='closed' ? [...this.radiusClosures] :
+        this.statusFilter==='new' ? [...this.recentOpenings] :
+        [...this.activeDirectory,...(includeKorean?this.radiusClosures:[])];
+      return rows.sort((a,b)=>{
+        if (this.pointOrder==='opened') {
+          const byDate=(b.closedOn || b.openedOn || '').localeCompare(a.closedOn || a.openedOn || '');
+          if (byDate) return byDate;
+        }
+        return a.meters-b.meters || a.name.localeCompare(b.name,'ko');
+      });
+    },
+    get visibleTotals(){
+      const rows=this.nearbyRows, closures=rows.filter(row=>row.closedOn).length;
+      return '기관 목록 '+(rows.length-closures)+'곳 · 폐업 기록 '+closures+'곳';
+    },
+    get directoryCoverage(){
+      const rows=this.activeDirectory;
+      const checked=rows.filter(row=>row.roster);
+      const latest=checked.reduce((date,row)=>row.roster.checkedOn>date?row.roster.checkedOn:date,'');
+      const roster='공단 또는 보건소 명부 확인 '+checked.length+'/'+rows.length+'곳'+(latest?' (최근 확인 '+latest+')':'');
+      const undated=checked.filter(row=>row.rosterOnly && !row.openedOn).length;
+      return [clinicCoverage(this.dates.hira,rows),roster,undated?'분기 미수록·개설일 미상 '+undated+'곳':''].filter(Boolean).join(' · ');
+    },
     get openingSummary(){
-      const rows=this.nearbyRows.filter(row=>!row.supplemental);
+      const rows=this.activeDirectory.filter(row=>!row.supplemental && !row.rosterOnly);
       const dated=rows.filter(r=>r.openedOn);
       const recent=dated.filter(r=>r.openedOn>openingStart && r.openedOn<=this.dates.hira);
       return '이 목록의 심평원 기관 중 기준일 직전 2년 개설 '+recent.length+'곳 · 개설일 미상 '+(rows.length-dated.length)+'곳. 기준일 이후 개·폐업은 일부만 확인했습니다.';
@@ -310,6 +334,7 @@ Alpine.data('openingGuide',()=>{
     },
     setScope(value){this.directoryScope=value;this.changed();},
     setOrder(value){this.pointOrder=value;this.changed();},
+    setStatusFilter(value){this.statusFilter=value;this.changed();},
     moreInstitutions(){this.listLimit+=listBatch;},
     applyCity(){if(!this.visibleSites.some(s=>s.id===this.siteId) && this.visibleSites.length)this.pick(this.visibleSites[0].id);},
     selectPoint(i){if(!Number.isInteger(i) || i<0 || i>=this.nearbyRows.length)return;this.pointIndex=this.pointIndex===i?-1:i;if(this.pointIndex>=this.listLimit)this.listLimit=this.pointIndex+1;this.draw();},

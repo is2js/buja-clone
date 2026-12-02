@@ -1,6 +1,6 @@
 import {createMapNavigation, zoomMapView} from '../map.js';
 import {validCoordinate} from '../clinic-notebook.js';
-import {clinicPreviewLines, clinicPreviewText, renderClinicPreview} from '../clinic-marker-label.js';
+import {clinicGroupStatus, clinicPreviewLines, clinicPreviewText, renderClinicPreview} from '../clinic-marker-label.js';
 
 const width=260, height=240, radiusPixels=101;
 const fullView={x:0,y:0,w:width,ratio:height/width,pixelWidth:width};
@@ -115,17 +115,23 @@ if(globalThis.customElements)customElements.define('clinic-distribution',class e
       const hit=svgElement('g',{transform:position,'data-plot-point':i});
       hit.append(svgElement('circle',{class:'plot-glyph',r:10,fill:'transparent',cursor:'pointer'}));
       hits.append(hit);
-      const selected=entries.some(entry=>entry.index===selectedIndex);
-      const lines=clinicPreviewLines(entries.map(entry=>entry.row),4);
+      const chosen=entries.find(entry=>entry.index===selectedIndex)?.row;
+      const selected=Boolean(chosen);
+      const rows=entries.map(entry=>entry.row);
+      const status=clinicGroupStatus(rows);
+      const lines=clinicPreviewLines(rows,4,chosen);
       group.lines=lines;
       const marker=svgElement('g',{'data-plot-point':i,transform:position,
-        class:'distribution-point '+category(entries[0].row),role:'button','aria-pressed':selected,
+        class:'distribution-point '+category(rows.find(row=>!row.closedOn) || rows[0])+(status.closed?' is-closed':''),role:'button','aria-pressed':selected,
         'aria-label':entries.length>1?'같은 위치의 의료기관 '+entries.length+'곳 · '+clinicPreviewText(lines):clinicPreviewText(lines)});
       const glyph=svgElement('g',{class:'plot-glyph'});
       const count=entries.length, r=count>1?7.3:3.8;
+      if(status.recent)glyph.append(svgElement('circle',{class:'plot-opening-ring',r:r+2.2}));
       glyph.append(svgElement('circle',{class:'distribution-dot',r,fill:'var(--marker-color)',stroke:'#09191c','stroke-width':1}));
+      if(status.mixed)glyph.append(svgElement('circle',{class:'plot-closure-mark',r:2.8,cx:-r,cy:r}));
       if(count>1)glyph.append(svgElement('text',{class:'plot-count','text-anchor':'middle',y:3},count));
-      if(selected)glyph.append(svgElement('circle',{r:r+2.8,fill:'none',stroke:'#fff3d3','stroke-width':1.5,'pointer-events':'none'}));
+      if(selected)glyph.append(svgElement('circle',{r:r+4.8,fill:'none',stroke:chosen.closedOn?'#c4d6d4':'#fff3d3',
+        'stroke-width':1.5,'stroke-dasharray':chosen.closedOn?'2 2':'none','pointer-events':'none'}));
       marker.append(glyph);points.append(marker);group.marker=marker;
       if(selected && !changed && this.selection!==previous){
         const view=this.nav.mapView, h=view.w*view.ratio, margin=view.w*.07;

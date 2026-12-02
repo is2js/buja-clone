@@ -1,0 +1,643 @@
+{
+  "asOf": "2026-12-02",
+  "coverage": [
+    {
+      "area": "서울",
+      "through": "2026-12-01",
+      "sourceLabel": "서울 열린데이터광장 의원 인허가",
+      "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+      "unlocatedCitywide": {
+        "active": 22,
+        "closed": 3
+      }
+    }
+  ],
+  "events": [
+    {
+      "id": "seoul-permit-00d0036dc0799cee898e",
+      "name": "경희둘레한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0226539,
+        37.5091423
+      ],
+      "address": "서울특별시 강남구 강남대로 526, 2층 (논현동)",
+      "openedOn": "2026-08-03",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-00f9a40c6e72c8ee69d3",
+      "name": "짱한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0217216,
+        37.5174114
+      ],
+      "address": "서울특별시 강남구 도산대로 121, YK타워 8층 (신사동)",
+      "openedOn": "2026-03-06",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-1f2ad57c5ab5de358209",
+      "name": "케이슬림한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0206968,
+        37.5169488
+      ],
+      "address": "서울특별시 강남구 도산대로 111, S-TOWER 10층 1001호 (신사동)",
+      "openedOn": "2026-07-21",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-292ce12eae9545367e12",
+      "name": "신한방재활의학과한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0143294,
+        37.4957533
+      ],
+      "address": "서울특별시 서초구 서초중앙로26길 9, 동우빌딩 2층 (서초동)",
+      "openedOn": "2026-04-21",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-42bd9b98c98dc3f5342c",
+      "name": "경희턱앤본한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0245442,
+        37.5028476
+      ],
+      "address": "서울특별시 서초구 강남대로 455, 201호 (서초동, 강남태영데시앙루브)",
+      "openedOn": "2026-06-30",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-453a5e382aba72f903ba",
+      "name": "유안한방신경정신과한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0164655,
+        37.4954059
+      ],
+      "address": "서울특별시 서초구 서초중앙로24길 27, G5센트럴프라자 206,208호 (서초동)",
+      "openedOn": "2026-09-02",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-4bc68d58f22d62a5af57",
+      "name": "드림핏한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.028665,
+        37.493361
+      ],
+      "address": "서울특별시 서초구 서초대로78길 50, 우영빌딩 4층 (서초동)",
+      "openedOn": "2026-03-30",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-4ef8a9cba0f4168ed131",
+      "name": "오다한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0264816,
+        37.50535
+      ],
+      "address": "서울특별시 강남구 봉은사로 117, 이건빌딩 11층 (논현동)",
+      "openedOn": "2026-02-19",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-51b201a052d3d88f7c8c",
+      "name": "쉬즈한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0261767,
+        37.5000816
+      ],
+      "address": "서울특별시 서초구 강남대로 421, 삼영빌딩 6층 (서초동)",
+      "openedOn": "2008-06-03",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-09-30"
+    },
+    {
+      "id": "seoul-permit-51d82bca516f25283a66",
+      "name": "10월10일한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0400034,
+        37.4764151
+      ],
+      "address": "서울특별시 서초구 양재천로 99-2, 유림빌딩 2층 (양재동)",
+      "openedOn": "2024-03-14",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-01-10"
+    },
+    {
+      "id": "seoul-permit-52d0e013f50819caa417",
+      "name": "유케이한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0154402,
+        37.493473
+      ],
+      "address": "서울특별시 서초구 서초중앙로22길 25, 209의 일부호 (서초동, 서초리시온)",
+      "openedOn": "2026-04-23",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-08-31"
+    },
+    {
+      "id": "seoul-permit-58757afbbdd4539f6861",
+      "name": "럭쎌한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.034955,
+        37.5042425
+      ],
+      "address": "서울특별시 강남구 논현로 537, 6층 (역삼동)",
+      "openedOn": "2013-07-17",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-06-12"
+    },
+    {
+      "id": "seoul-permit-5aa12d730d26b522e266",
+      "name": "도연한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0459602,
+        37.4849034
+      ],
+      "address": "서울특별시 강남구 논현로28길 53, 4층 (도곡동)",
+      "openedOn": "2007-12-28",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-11-13"
+    },
+    {
+      "id": "seoul-permit-640137883e18b52d3c81",
+      "name": "장원급제한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0459602,
+        37.4849034
+      ],
+      "address": "서울특별시 강남구 논현로28길 53, 4층 (도곡동)",
+      "openedOn": "2026-11-26",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-7205262037719590ff84",
+      "name": "유케이백비한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0154402,
+        37.493473
+      ],
+      "address": "서울특별시 서초구 서초중앙로22길 25, 201,211호 (서초동, 서초리시온)",
+      "openedOn": "2022-12-13",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-10-01"
+    },
+    {
+      "id": "seoul-permit-79ac375b1d0483a3a071",
+      "name": "강남끗한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0244558,
+        37.5034687
+      ],
+      "address": "서울특별시 서초구 강남대로 463, 리젠메디컬타워 12층 (서초동)",
+      "openedOn": "2026-04-29",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-7ed5fd2ecc006d24abb1",
+      "name": "반포오는정한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0103829,
+        37.503036
+      ],
+      "address": "서울특별시 서초구 고무래로 18, 반포 THE H7빌딩 3층 301호 (반포동)",
+      "openedOn": "2026-01-26",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-8a171488f229a59c5f90",
+      "name": "고유한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0195351,
+        37.5174872
+      ],
+      "address": "서울특별시 강남구 강남대로 624, ICT TOWER, 8층 일부 (신사동)",
+      "openedOn": "2021-08-26",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-08-20"
+    },
+    {
+      "id": "seoul-permit-92159a07a29b1e431925",
+      "name": "강남신사한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0210855,
+        37.5183562
+      ],
+      "address": "서울특별시 강남구 강남대로156길 24 (신사동, 2층 202호)",
+      "openedOn": "2011-04-25",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-01-01"
+    },
+    {
+      "id": "seoul-permit-94dcab1c94fe493ab488",
+      "name": "로담글로벌한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.021271,
+        37.5174325
+      ],
+      "address": "서울특별시 강남구 강남대로152길 22, 3층 (신사동)",
+      "openedOn": "2026-08-26",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-9c8b345f8b4c8b974e37",
+      "name": "클래식한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0459053,
+        37.4852932
+      ],
+      "address": "서울특별시 강남구 남부순환로378길 14, 3층 (도곡동)",
+      "openedOn": "2025-10-15",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-05-08"
+    },
+    {
+      "id": "seoul-permit-9f798066e8a3928ead86",
+      "name": "비에이한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0353728,
+        37.508044
+      ],
+      "address": "서울특별시 강남구 봉은사로 213, 센트럴타워 5층 (논현동)",
+      "openedOn": "2026-02-09",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-a69a0615e0a62aaf29b1",
+      "name": "경희동행한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0275901,
+        37.5257391
+      ],
+      "address": "서울특별시 강남구 압구정로28길 14, 2층 (신사동)",
+      "openedOn": "2026-04-17",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-afbe2f85fd70a91b7cee",
+      "name": "알로하한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0235226,
+        37.5105331
+      ],
+      "address": "서울특별시 강남구 학동로4길 15, 동화상가 2층 202호 (논현동)",
+      "openedOn": "2026-03-09",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-b1cc3b2ceb8650331e20",
+      "name": "나음누리한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0153428,
+        37.4944816
+      ],
+      "address": "서울특별시 서초구 서초대로 309, 장안빌딩 5층 (서초동)",
+      "openedOn": "2026-04-28",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-b2d63c2fbb9d5922fc8a",
+      "name": "본맥한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0282334,
+        37.4942514
+      ],
+      "address": "서울특별시 서초구 강남대로53길 7, 강남애니타워 301호 (서초동)",
+      "openedOn": "2026-11-03",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-b62807f1b8c9eee14c7f",
+      "name": "누아한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0292681,
+        37.4988938
+      ],
+      "address": "서울특별시 강남구 테헤란로 111, 준경타워 5층 (역삼동)",
+      "openedOn": "2026-08-06",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-b99f66d444dd4d25a74d",
+      "name": "김민정한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0334786,
+        37.4988387
+      ],
+      "address": "서울특별시 강남구 논현로87길 41, 신일유토빌 209호 (역삼동)",
+      "openedOn": "2015-07-17",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-05-31"
+    },
+    {
+      "id": "seoul-permit-c0581739429ff295f653",
+      "name": "동편부부한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0294374,
+        37.5236942
+      ],
+      "address": "서울특별시 강남구 논현로164길 11, 1층층 (신사동)",
+      "openedOn": "2023-07-30",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-05-22"
+    },
+    {
+      "id": "seoul-permit-c82e0bfd41496424c940",
+      "name": "해아림한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.027664,
+        37.519117
+      ],
+      "address": "서울특별시 강남구 도산대로 174, 6층 (논현동)",
+      "openedOn": "2009-05-12",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-05-02"
+    },
+    {
+      "id": "seoul-permit-cf3171966152b98af276",
+      "name": "청목한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0353724,
+        37.4618078
+      ],
+      "address": "서울특별시 서초구 양재대로11길 36, 서울오토갤러리 나동 613호 (양재동)",
+      "openedOn": "2012-11-29",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-01-09"
+    },
+    {
+      "id": "seoul-permit-d269a9b1e512826e78f1",
+      "name": "신사청구경희한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0204627,
+        37.5161271
+      ],
+      "address": "서울특별시 강남구 도산대로 106, BK성형외과 2층층 (논현동)",
+      "openedOn": "2026-04-16",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-dd88f1be5bf513d552c3",
+      "name": "율림한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0354154,
+        37.4999947
+      ],
+      "address": "서울특별시 강남구 테헤란로 146, 현익빌딩 8층 (역삼동)",
+      "openedOn": "2026-07-30",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      }
+    },
+    {
+      "id": "seoul-permit-f4ca150f1a69d0e1dcfd",
+      "name": "자온미한의원",
+      "kind": "koreanClinic",
+      "typeLabel": "한의원",
+      "coordinate": [
+        127.0298143,
+        37.4848751
+      ],
+      "address": "서울특별시 서초구 서운로 10, 3층 (서초동)",
+      "openedOn": "2017-12-15",
+      "supplemental": {
+        "dateKind": "permit",
+        "sourceUrl": "https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do",
+        "sourceLabel": "서울 열린데이터광장 의원 인허가",
+        "checkedOn": "2026-12-02"
+      },
+      "closedOn": "2026-11-13"
+    }
+  ]
+}

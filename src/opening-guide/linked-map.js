@@ -2,7 +2,7 @@ import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoom
 import {clinicSvg, clinicEventPoint} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
-import {clinicDateLabel, clinicPreviewLines, clinicSupplementLabel, createOpeningBadge, is2026ClinicOpening, renderClinicPreview} from '../clinic-marker-label.js';
+import {clinicDateLabel, clinicPreviewLines, clinicSupplementLabel, createOpeningBadge, is2026ClinicOpening, renderClinicContact, renderClinicPreview} from '../clinic-marker-label.js';
 import {catchmentGroupLabel,catchmentGroups,catchmentSvg} from '../clinic-catchment-overlay.js';
 import {FacilityCatchment,facilityCatchmentSummary} from '../clinic-catchment.js';
 import {renderApartmentRows} from './apartment-list.js';
@@ -194,7 +194,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.survey.controls();
     this.brokers.updateControls();
     this.uses.panel();
-    this.catchment.select(this.rows[this.selectedIndex],this.radius);
+    this.catchment.select(this.selectedOperatingPlace,this.radius);
     this.updateCatchmentPanel();
     if ('IntersectionObserver' in window) {
       this.visibility = new IntersectionObserver(entries => {
@@ -233,7 +233,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.site=site;
     this.radius=radius;
     this.selectedIndex=Number.isInteger(pointIndex) ? pointIndex : -1;
-    this.catchment.select(this.rows[this.selectedIndex],radius);
+    this.catchment.select(this.selectedOperatingPlace,radius);
     this.updateCatchmentPanel();
     if (changed || this.rows[this.selectedIndex]!==previous) this.clearFieldWalk();
     if (changed) {
@@ -411,8 +411,14 @@ class OpeningLinkedMap extends HTMLElement {
     for(const [key,tile] of existing) {tile.remove();this.tileFailures.delete(key);}
   }
 
+  get selectedOperatingPlace() {
+    const row=this.rows[this.selectedIndex];
+    return row?.closedOn ? null : row;
+  }
+
   updateCaption() {
-    this.querySelector('[data-caption]').textContent=`${this.site.name} · 반경 ${radiusLabel(this.radius)} · 기관 ${this.rows.length}곳`;
+    const closed=this.rows.filter(row=>row.closedOn).length;
+    this.querySelector('[data-caption]').textContent=`${this.site.name} · 반경 ${radiusLabel(this.radius)} · 기관 목록 ${this.rows.length-closed}곳 · 폐업 기록 ${closed}곳`;
   }
 
   focusCircle() {
@@ -424,8 +430,8 @@ class OpeningLinkedMap extends HTMLElement {
     const panel=this.querySelector('[data-catchment-panel]');
     if (!panel) return;
     const state=this.catchment.state, result=state?.result;
-    this.querySelector('facility-footfall').facility=this.rows[this.selectedIndex];
-    this.querySelector('field-walk[data-provider]')?.setRoute?.(this.site,this.radius,null,this.rows[this.selectedIndex]);
+    this.querySelector('facility-footfall').facility=this.selectedOperatingPlace;
+    this.querySelector('field-walk[data-provider]')?.setRoute?.(this.site,this.radius,null,this.selectedOperatingPlace);
     const details=panel.querySelector('details');
     const changed=this.panelKey!==this.catchment.key;
     if (changed) details.open=Boolean(state);
@@ -505,7 +511,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.querySelector('[data-ring]').replaceChildren(ring);
     const transit=metroSvg(this.transit,v,mapProjection);
     this.querySelector('[data-transit]').innerHTML=transit.routes+transit.stops;
-    const facilities=clinicSvg({active:true,points:this.rows},v,mapProjection);
+    const facilities=clinicSvg({active:true,points:this.rows,selectedPoint:this.rows[this.selectedIndex]},v,mapProjection);
     this.groups=facilities.groups;
     this.querySelector('[data-facilities]').innerHTML=facilities.markup;
     const unit=v.w/v.pixelWidth;
@@ -573,25 +579,39 @@ class OpeningLinkedMap extends HTMLElement {
     if (is2026ClinicOpening(selected)) name.append(' ',createOpeningBadge(selected.supplemental?.dateKind==='permit'));
     const date=document.createElement('span');
     date.className='provider-identity-date';
-    date.textContent=clinicDateLabel(selected,true);
+    date.textContent=clinicDateLabel(selected,!selected.closedOn);
     date.title=clinicDateLabel(selected);
     date.setAttribute('aria-label',date.title);
     const kind=document.createElement('span');
     kind.className='provider-identity-kind';
     kind.textContent=selected.typeLabel || FACILITY_LABELS[selected.kind] || '';
     detail.replaceChildren(name,date,kind);
-    if (selected.supplemental) {
-      const {sourceUrl,facilitySourceUrl,facilitySourceLabel}=selected.supplemental;
-      for (const [url,label] of [[sourceUrl,clinicSupplementLabel(selected)],[facilitySourceUrl,facilitySourceLabel]]) {
-        if (!url) continue;
-        const source=document.createElement('a');
-        source.className='provider-source';
-        source.href=url;
-        source.target='_blank';
-        source.rel='noopener noreferrer';
-        source.textContent=label;
-        detail.append(source);
-      }
+    const contact=document.createElement('span');
+    contact.className='provider-contact';
+    renderClinicContact(contact,selected);
+    if (!contact.hidden) detail.append(contact);
+    if (selected.closedOn && selected.address) {
+      const address=document.createElement('span');
+      address.className='provider-identity-kind';
+      address.textContent=selected.address;
+      detail.append(address);
+    }
+    const {sourceUrl,facilitySourceUrl,facilitySourceLabel}=selected.supplemental || {};
+    const roster=selected.roster;
+    const sources=new Map([[sourceUrl,clinicSupplementLabel(selected)],[facilitySourceUrl,facilitySourceLabel]]);
+    if (roster) {
+      sources.set(roster.sourceUrl,roster.checkedOn+' '+roster.sourceLabel+' 등록 확인');
+      if(roster.boardUrl)sources.set(roster.boardUrl,roster.boardLabel);
+    }
+    for (const [url,label] of sources) {
+      if (!url || !label) continue;
+      const source=document.createElement('a');
+      source.className='provider-source';
+      source.href=url;
+      source.target='_blank';
+      source.rel='noopener noreferrer';
+      source.textContent=label;
+      detail.append(source);
     }
   }
 
@@ -641,7 +661,7 @@ class OpeningLinkedMap extends HTMLElement {
       this.dispatchEvent(new CustomEvent('guide-place',{bubbles:true,detail:{index:this.selectedIndex}}));return;
     }
     if(hit.hasAttribute('data-catchment-retry')) {
-      this.catchment.select(this.rows[this.selectedIndex],this.radius,true);this.updateCatchmentPanel();return;
+      this.catchment.select(this.selectedOperatingPlace,this.radius,true);this.updateCatchmentPanel();return;
     }
     if(hit.hasAttribute('data-shop-switch')) {this.survey.toggleShops();return;}
     if(hit.hasAttribute('data-clear-walk')) {this.clearFieldWalk();return;}

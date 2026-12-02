@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { clinicPages } from './clinic-pages.mjs';
 import openingGuide from '../src/opening-guide-data.json' with {type: 'json'};
 import directoryUpdates from '../src/clinic-directory-updates.json' with {type: 'json'};
+import rosterChecks from '../src/opening-guide/clinic-roster-checks.json' with {type:'json'};
+import seoulEvents from '../src/opening-guide/seoul-clinic-events.json' with {type:'json'};
+import ggEvents from '../src/opening-guide/clinic-license-events.json' with {type:'json'};
 
 export const PUBLIC_PROFILE = 'github-pages-public-v1';
 export const WITHHELD_TRANSACTIONS = ['data/real/transactions.json','data/real/transactions-other.json'];
@@ -115,6 +118,9 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
     ...openingGuide.sources.map(s => `- [${s.label}](${s.url}) · ${s.license}`),
     ...directoryUpdates.map(({name,supplemental:s}) =>
       `- ${name} · ${s.checkedOn} 개별 확인. [기관명·주소](${s.facilitySourceUrl}) · [등록 날짜](${s.sourceUrl}) · [지도 위치·진료과목](${s.mapSourceUrl})`),
+    ...[...seoulEvents.coverage,...ggEvents.coverage].map(s=>
+      `- [${s.sourceLabel}](${s.sourceUrl}) · ${s.through} 기준. 등록된 인허가·폐업일과 좌표를 후보지 반경별로 집계했습니다. 후속 개별 확인의 출처는 해당 기관에 표시합니다.`),
+    `- [국민건강보험공단 병(의)원 찾기](https://www.nhis.or.kr/nhis/healthin/retrieveMdcAdminSknsClinic.do) · ${rosterChecks.checkedOn} 확인. 지자체 등 대조 명부: ${Object.values(rosterChecks.boards).map(s=>'['+s.label+']('+s.url+')').join(' · ')}`,
     '- 서울신용보증재단·서울특별시 [길단위인구-상권](https://data.seoul.go.kr/dataList/OA-15568/S/1/datasetView.do) 및 [상권 영역](https://data.seoul.go.kr/dataList/OA-15560/F/1/datasetView.do) · 이용허락범위 제한 없음. 의료기관 위치가 속한 상권의 분기 추정치를 표시합니다.',
     '- 경기도 [시군구 행정동별 시간대별 유동인구](https://www.data.go.kr/data/15151641/fileData.do) · 공공누리 제1유형. 같은 값이 여러 동에 반복되는 지역은 원천의 한계를 표시합니다.',
     '- 서울특별시 [역별 승하차](https://data.seoul.go.kr/dataList/OA-12914/F/1/datasetView.do) · 국토교통부 [정류장별 이용량](https://www.data.go.kr/data/15071607/fileData.do) · 이용허락범위 제한 없음. 같은 기간의 관측분을 역별 일평균으로 집계했습니다.',

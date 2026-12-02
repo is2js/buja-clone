@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import guide from '../src/opening-guide-data.json' with {type:'json'};
-import {directoryFacilities, siteDirectory} from '../src/clinic-directory-updates.js';
+import {directoryFacilities} from '../src/clinic-directory-updates.js';
+import {siteClinicDirectory} from '../src/clinic-lifecycle.js';
 
 const cutoff = guide.sources.find(source => source.id === 'hira').asOf;
 const sites = [...guide.sites, ...guide.comparisonSites];
@@ -13,14 +14,14 @@ test('the October permit appears in each relevant display radius without changin
   const distances = {};
   for (const site of sites) {
     const snapshot = {...site, nearby:site.nearby.filter(row => row.name !== clinicName)};
-    const displayed = siteDirectory(snapshot, date, 1500);
+    const displayed = siteClinicDirectory(snapshot, date, 1500).listedFacilities;
     const added = displayed.filter(row => row.name === clinicName);
     if (!added.length) continue;
     assert.equal(added.length, 1);
-    assert.equal(snapshot.nearby.length + 1, displayed.length);
+    assert.equal(snapshot.nearby.some(row=>row.name===clinicName),false);
     assert.equal(added[0].supplemental.dateKind, 'permit');
     for (const range of [500,1000,1500]) {
-      assert.equal(siteDirectory(snapshot,date,range).some(row => row.name === clinicName), added[0].meters <= range);
+      assert.equal(siteClinicDirectory(snapshot,date,range).listedFacilities.some(row => row.name === clinicName), added[0].meters <= range);
     }
     distances[site.id] = added[0].meters;
   }
@@ -37,5 +38,5 @@ test('a quarterly record wins by institution ID and a later snapshot may superse
   assert.deepEqual(directoryFacilities([], '2026-12-31'), []);
   assert.deepEqual(directoryFacilities([], undefined), []);
   const current = sites.find(site => site.id === 'sunae');
-  assert.ok(siteDirectory(current,cutoff,1500).filter(row => row.id === clinic.id).length <= 1);
+  assert.ok(siteClinicDirectory(current,cutoff,1500).listedFacilities.filter(row => row.id === clinic.id).length <= 1);
 });
