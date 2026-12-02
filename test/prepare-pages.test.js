@@ -35,6 +35,7 @@ async function fixture(t) {
     'data/geo.json':'{}','data/legal.json':'{}','data/gtx-public.json':'{}','data/gtx-coordinates.json':'{}','data/clinic-metro.json':'{}','data/sample-3d.json':'{}',
     'opening-guide/index.html':'<main>개원 후보지 분석</main>',
     'gimhae-guide/index.html':'<main>김해 개원 후보지</main>',
+    'namhae-guide/index.html':'<main>남해군청 개원 후보지</main>',
     'opening-guide/help/index.html':'<main>처음 사용하는 분을 위한 임장 가이드</main>',
     'data/SOURCES.md':'Independent source notices','data/real/businesses.json':'{"businessesByRegion":{}}',
     'data/buildings/manifest.json':'{"source":{"license":"ODbL-1.0"}}',
@@ -68,6 +69,7 @@ test('public artifact withholds local transactions and excludes unknown/private 
   assert.match(await fs.readFile(path.join(root,'dist/data/real/transactions.json'),'utf8'),/987654321/);
   assert.match(await fs.readFile(path.join(out,'opening-guide/index.html'),'utf8'),/개원 후보지 분석/);
   assert.match(await fs.readFile(path.join(out,'gimhae-guide/index.html'),'utf8'),/김해 개원 후보지/);
+  assert.match(await fs.readFile(path.join(out,'namhae-guide/index.html'),'utf8'),/남해군청 개원 후보지/);
   assert.match(await fs.readFile(path.join(out,'opening-guide/help/index.html'),'utf8'),/임장 가이드/);
   await assert.rejects(fs.access(path.join(out,'.env.local')));
   await assert.rejects(fs.access(path.join(out,'data/demo.json')));

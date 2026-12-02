@@ -55,10 +55,13 @@ class GimhaeFieldMap extends HTMLElement {
         <div class="olmap-scene" data-scene hidden></div>
         <a class="olmap-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>
       </div>
-      <div class="gim-map-key" aria-label="지도 범례"><span>◆ 역</span><span>⌂ 김해신명초 · 2D</span><span>한 · 한의원</span><span>의 · 정형·통증 의원</span><span>붉은 테두리 · 연내 개설</span><span>회색 점선 · 폐업</span></div>
+      <div class="gim-map-key" aria-label="지도 범례"><span data-anchor-key>◆ 역</span><span data-school-key hidden></span><span>한 · 한의원</span><span>의 · 정형·통증 의원</span><span>붉은 테두리 · 연내 개설</span><span>회색 점선 · 폐업</span></div>
       <p class="olmap-gesture-hint"><span class="olmap-mouse-hint">휠 확대·축소 · 드래그 이동<span class="olmap-rotate-hint"> · 오른쪽 드래그 회전</span></span><span class="olmap-touch-hint">한 손가락 이동 · 두 손가락 확대·축소<span class="olmap-rotate-hint">·회전</span></span></p>
       <p class="olmap-notice" role="status"></p><div class="gim-map-choices" aria-live="polite" hidden></div>`;
     this.surface = this.querySelector('.olmap-surface');
+    const anchorLabel = this.getAttribute('anchor-label') || '역';
+    this.surface.setAttribute('aria-label', anchorLabel+'과 주변 의료기관 지도');
+    this.querySelector('[data-anchor-key]').textContent = '◆ '+anchorLabel;
     this.frame = this.querySelector('.olmap-frame');
     this.tiles = this.querySelector('[data-tiles]');
     this.choices = this.querySelector('.gim-map-choices');
@@ -123,6 +126,9 @@ class GimhaeFieldMap extends HTMLElement {
     this.rows = Array.from(rows || []);
     this.selectedIndex = this.rows.findIndex(row => row.id === selectedId);
     this.school = school;
+    const schoolKey = this.querySelector('[data-school-key]');
+    schoolKey.hidden = !school;
+    schoolKey.textContent = school ? '⌂ '+school.name+' · 2D' : '';
     this.radius = radius;
     if (this.choices) { this.choices.replaceChildren(); this.choices.hidden = true; }
     if (changed) {
@@ -171,7 +177,7 @@ class GimhaeFieldMap extends HTMLElement {
   updateNotice() {
     const message = this.mode3d.active ? Object.values(this.mode3d.status).filter(Boolean) : [
       this.mode3d.message,
-      this.tileFailures.size && '일부 배경 타일을 불러오지 못했습니다. 역과 기관은 등록 좌표에 표시합니다.',
+      this.tileFailures.size && '일부 배경 타일을 불러오지 못했습니다. 기준점과 기관은 등록 좌표에 표시합니다.',
     ].filter(Boolean);
     this.querySelector('.olmap-notice').textContent = message.join(' ');
   }

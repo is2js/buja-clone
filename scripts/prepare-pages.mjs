@@ -16,7 +16,7 @@ import gimhaeBrokers from '../src/gimhae-brokers.json' with {type:'json'};
 
 export const PUBLIC_PROFILE = 'github-pages-public-v1';
 export const WITHHELD_TRANSACTIONS = ['data/real/transactions.json','data/real/transactions-other.json'];
-const FILES = ['index.html','opening-guide/index.html','opening-guide/help/index.html','gimhae-guide/index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
+const FILES = ['index.html','opening-guide/index.html','opening-guide/help/index.html','gimhae-guide/index.html','namhae-guide/index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
 const DIRECTORIES = ['assets','data/buildings','data/walking','data/real/apartments'];
 const METRIC_FIELDS = new Set(['price','score','transactions','jeonse','change1','change3','change6','monthlyCounts','commercialByRegion','deals','series','history','rentMedian','monthlyRentMedian']);
 
@@ -136,6 +136,7 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
     ...Object.values(gimhaeHousing.sources),...gimhaeTransit.sources];
   await fs.appendFile(path.join(stage,'DATA-LICENSES.md'), '\n## 김해 개원 임장\n\n[가야대역·김해 생활권 가이드](gimhae-guide/#sources)의 공식 자료를 역별로 재집계했습니다.\n\n'+
     gimhaeSources.map(s=>`- [${s.label || s.name}](${s.url}) · ${s.asOf || s.checkedOn}${s.license?' · '+s.license:''}`).join('\n')+'\n');
+  await fs.appendFile(path.join(stage,'DATA-LICENSES.md'), '\n## 남해군 개원 임장\n\n국토교통부·브이월드 행정구역도(공공누리 제1유형)를 단순화했고, 행정안전부 행정표준코드와 대조했습니다. 행정안전부 주민등록 인구·세대, 소상공인시장진흥공단 상권, 건강보험심사평가원·국민건강보험공단 및 지자체 인허가를 읍·면·법정리별로 집계했습니다. [표시 자료별 원문과 기준일](namhae-guide/#sources) · [경계 원천](https://www.data.go.kr/data/15059008/openapi.do) · [이용 조건](https://www.kogl.or.kr/info/licenseType1.do)\n');
   // Preserve an old verified artifact as a reversible sibling before replacing it.
   // Windows may keep a complete directory locked; use the complete unique
   // candidate in that case, never merge it into an old or unreviewed directory.
