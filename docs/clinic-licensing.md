@@ -56,7 +56,7 @@ python test/clinic_licensing_test.py
 
 미금로 39의 기운찬한의원은 7월 월보의 폐업일과 같은 주소·인허가일을 가진 개별 기록의 영업 상태가 충돌해 폐업 수에서 제외했다. 공개본에서 확인한 최신 한의원 월보는 10월분이다. 11월 이후에는 개별 자료만 대조했으며, 명부에 보이지 않는 기관은 폐업으로 계산하지 않는다. 따라서 화면의 폐업 수는 확인된 건수이며 경기 전역의 12월 완전 집계는 미확인이다. [7월 월보](https://www.bondam.co.kr/analysis/?bmode=view&idx=172880092) · [기운찬한의원 개별 기록](https://inhu.kr/permits/52492703) · [10월 월보](https://www.bondam.co.kr/analysis/?bmode=view&idx=175421842)
 
-원자료는 위의 `gglicensing` 다운로드 절차로 준비한다. 새 개별 확인 건은 발생일 및 주소가 일치하는 원문을 점검해 수집기의 `CLOSURE_NOTICES`에 추가하고, 실제 공표일과 조사일을 넣어 재생성한다.
+원자료는 위의 `gglicensing` 다운로드 절차로 준비한다. 수집기의 `CLOSURE_NOTICES`에는 기관명·인허가일·등록 건물·폐업일·원문을 실제 확인한 날짜·출처를 함께 기록한다. 실행일이 달라져도 기존 근거의 확인일은 유지된다. 과거 회차를 재현할 때는 해당 회차까지 확인된 개별 기록만 사용한다. 파일의 기준일은 포털 공표일을 확인해 입력한다. 명부 대조와 페이지 검증을 포함한 전체 순서는 [필수 갱신 지침](../AGENTS.md)을 따른다.
 
 ```powershell
 python scripts/build-candidate-gg-clinic-events.py --through 2026-05-14 --checked 2026-12-02

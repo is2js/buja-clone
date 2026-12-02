@@ -23,10 +23,10 @@
 
 ## 다시 수집하기
 
-Python 3.11 이상과 curl로 프로젝트 루트에서 실행한다. 심평원 분기 원본 `work/clinic-input/hira.bin`과 서울시 의원 인허가 CSV를 먼저 준비한다. 예시는 2026-12-02 확인분이며 다른 날에 다시 조회하면 그 확인일과 새 인허가 CSV 경로를 지정한다.
+Python 3.11 이상과 curl로 프로젝트 루트에서 실행한다. 후보지와 같은 분기의 심평원 원본 `work/clinic-input/hira.bin`과 `hira.meta.json`을 준비한다. 평소의 명부 대조는 [필수 갱신 지침](../AGENTS.md)에 따라 서울시 파일을 내려받고, 기본 경로인 `work/clinic-context-input/seoullicensing`을 사용한다. 아래는 보존된 CSV와 날짜별 응답을 사용해 2026-12-02 조사를 재현하는 예시다.
 
 ```powershell
 python scripts/check-opening-clinic-rosters.py --checked-on 2026-12-02 --seoul-permits work/clinic-context-input/seoullicensing-dec02.csv
 ```
 
-공단·보건소 응답은 날짜별로 `work/clinic-rosters/`에 보관한다. 전체 목록 페이지 수, 중복, 영업상태, 기관 이름·주소, 공단 좌표와 시군구의 경계, 후보지 반경을 검사한 후 `src/opening-guide/clinic-roster-checks.json`을 교체한다. 예외가 발생하면 기존 공개 JSON을 유지한다. 추가 기관의 개별 날짜 근거는 수집 스크립트의 `VERIFIED_DATES`에서 해당 원문과 함께 갱신한다. 점수 계산에는 이 자료를 사용하지 않는다.
+공단·보건소 응답은 날짜별로 `work/clinic-rosters/`에 보관한다. 전체 목록 페이지 수, 중복, 영업상태, 기관 이름·주소, 공단 좌표와 시군구의 경계, 후보지 반경을 검사한 후 `src/opening-guide/clinic-roster-checks.json`을 교체한다. 같은 회차의 서울 인허가 파일과 CSV의 최종 데이터갱신일자도 대조한다. 예외가 발생하면 기존 공개 JSON을 유지한다. 추가 기관의 개별 날짜 근거는 수집기의 `VERIFIED_DATES`에 인허가일·해당 근거의 실제 확인일·원문을 함께 기록한다. 점수의 자료 기간과 적용 조건은 [후보지 점수 기준](opening-guide-ranking.md)을 따른다.

@@ -83,6 +83,18 @@
           <p class="fine" x-show="scoreCard?.score==null && scoreCard?.medicalAndShops!=null" x-text="'의료기관·등록 업소 소계 '+scoreCard?.medicalAndShops+' / 70점'"></p>
           <p class="score-interpretation" x-text="basis==='integrated'?'70점 중 60점은 주변 의료기관 공급입니다. 경쟁이 적어 점수가 높은 곳은 배후 주민과 실제 방문 동선을 함께 보세요.':'직접 경쟁과 배후 주거를 먼저 보세요. 역 이용객이 후보 호실 앞을 지나는지는 출구에서 확인하세요.'"></p>
           <dl class="score-parts"><template x-for="part in scoreCard?.components || []" :key="part.id"><div :class="{'practice-key-row':practicalKey(part.id)}"><dt><span class="practice-key" x-show="practicalKey(part.id)">실무 핵심</span><span x-text="part.label"></span></dt><dd x-text="partLabel(part)"></dd><small x-text="part.raw"></small><small class="formula" x-text="part.formula"></small><small x-show="part.sources?.length"><template x-for="s in part.sources || []" :key="s.id"><a :href="s.url" x-text="s.label+' ↗'" target="_blank" rel="noopener"></a></template></small></div></template></dl>
+          <section class="clinic-change-review" id="score-clinic-changes" tabindex="-1" aria-labelledby="clinic-change-heading">
+            <h4 id="clinic-change-heading"><span x-text="scoreCard.clinicChanges.heading"></span> <small>총점 미반영</small></h4>
+            <strong x-text="scoreCard.clinicChanges.summary"></strong>
+            <p x-show="scoreCard.clinicChanges.context" x-text="scoreCard.clinicChanges.context"></p>
+            <details><summary>집계 기준과 임장 질문</summary>
+              <p x-text="scoreCard.clinicChanges.period+' · '+scoreCard.clinicChanges.coverage"></p>
+              <p x-show="scoreCard.clinicChanges.openedAndClosed" x-text="'연내 개설 후 폐업 '+scoreCard.clinicChanges.openedAndClosed+'건을 양쪽에 각각 포함했습니다.'"></p>
+              <p>기존 배점에 경쟁 기관과 의료인력이 들어갑니다. 지역별 수록 기간과 영업 기관 모수가 달라 순증이나 폐업률만으로 입지의 유불리를 정하기 어렵습니다.</p>
+              <p class="change-field-question" x-text="scoreCard.clinicChanges.guidance"></p>
+              <a :href="checkHref(scoreCard.siteId,'nearby-institutions','korean')" @click="openCheck($event,scoreCard.siteId,'nearby-institutions','korean')">지도에서 한의원 기록 보기 →</a>
+            </details>
+          </section>
           <section class="practice-review" id="score-practice" tabindex="-1" aria-labelledby="practice-review-heading">
             <h4 id="practice-review-heading" x-text="scoreCard.siteName+' 임장 전 확인'"></h4>
             <p>아래 항목은 총점과 별도로 매물별로 확인하세요.</p>
@@ -137,6 +149,11 @@
                   <section id="decision-page-scores" role="tabpanel" aria-labelledby="decision-tab-scores" x-show="tab==='scores'" tabindex="0">
                     <h4>선택한 진료 유형과 반경의 배점</h4>
                     <dl class="decision-points"><template x-for="item in siteDecision.scoreRows" :key="item.label"><div :class="{'practice-key-row':practicalKey(item.id)}"><dt><span class="practice-key" x-show="practicalKey(item.id)">실무 핵심</span><span x-text="item.label"></span></dt><dd x-text="item.raw"></dd><strong x-text="partLabel(item)"></strong><small x-text="item.formula"></small><small x-show="item.sources?.length"><template x-for="s in item.sources || []" :key="s.id"><a :href="s.url" x-text="s.label+' ↗'" target="_blank" rel="noopener"></a></template></small></div></template></dl>
+                    <section class="clinic-change-review" x-show="siteDecision.clinicChanges">
+                      <h4><span x-text="siteDecision.clinicChanges?.heading"></span> <small>총점 미반영</small></h4>
+                      <strong x-text="siteDecision.clinicChanges?.summary"></strong><p x-text="siteDecision.clinicChanges?.guidance"></p>
+                      <a :href="checkHref(siteId,'score-clinic-changes')" @click="dismiss();openCheck($event,siteId,'score-clinic-changes')">집계 기준 보기 →</a>
+                    </section>
                     <a class="practice-jump" :href="checkHref(siteId,'score-practice')" @click="openCheck($event,siteId,'score-practice');dismiss()">이 후보의 수요·동선·비용과 계약 조건 확인 →</a>
                     <details class="decision-note"><summary x-text="reportedRevenue.label"></summary><p x-text="reportedRevenue.note"></p><a :href="usageGuide('revenue','site-reader')">양수할 의원·한의원 매출 확인 방법 →</a> · <a :href="reportedRevenue.url" x-text="reportedRevenue.source+' ↗'" target="_blank" rel="noopener"></a></details>
                     <p class="decision-note" x-text="siteDecision.scoreNote"></p>
@@ -168,11 +185,11 @@
             <div class="metrics"><template x-for="metric in medicalMetrics" :key="metric.label"><div class="metric"><span x-text="metric.label"></span><strong x-text="number(metric.value)"></strong><small x-text="metric.value==null?'자료 없음':'곳'"></small></div></template></div>
             <p class="fine" x-text="medicalNote"></p>
             <p class="specialist" x-show="practice==='western'"><strong>전문의 보유 기관</strong> 정형외과 <b x-text="unit(ring.orthoSpecialist,'곳')"></b> · 마취통증의학과 <b x-text="unit(ring.painSpecialist,'곳')"></b></p>
-            <div class="directory-controls"><label>표시 기관 <select :value="directoryScope" :disabled="statusFilter==='closed'" @change="setScope($event.target.value)"><option value="pain">한의원 + 정형·통증 의원</option><option value="practice">선택한 개원 유형</option><option value="all">병·의원 전체 (치과 제외)</option></select></label>
+            <div class="directory-controls"><label>표시 기관 <select :value="directoryScope" :disabled="statusFilter==='closed'" @change="setScope($event.target.value)"><option value="pain">한의원 + 정형·통증 의원</option><option value="practice">선택한 개원 유형</option><option value="korean">한의원만</option><option value="all">병·의원 전체 (치과 제외)</option></select></label>
               <label>정렬 <select :value="pointOrder" @change="setOrder($event.target.value)"><option value="distance">가까운 순</option><option value="opened">최근 개설·폐업 순</option></select></label>
             </div><p class="facility-coverage" x-text="directoryCoverage"></p><p class="fine" x-text="openingSummary"></p>
             <div class="directory-status-panel">
-              <div class="directory-status-title"><strong>2026년 개설·폐업</strong><small x-text="site.name+' 기준 '+radiusLabel"></small></div>
+              <div class="directory-status-title"><strong x-text="clinicReportYear ? clinicReportYear+'년 개설·폐업' : '개설·폐업'"></strong><small x-text="site.name+' 기준 '+radiusLabel+(clinicReportAsOf?' · '+clinicReportAsOf+' 조사':'')"></small></div>
               <div class="directory-status-tabs" role="group" aria-label="지도와 목록에 표시할 기관 상태">
                 <button type="button" :aria-pressed="statusFilter==='all'" @click="setStatusFilter('all')">전체 표시</button>
                 <button type="button" class="show-openings" :aria-pressed="statusFilter==='new'" @click="setStatusFilter('new')"><i aria-hidden="true"></i>신규 개설 <b x-text="recentOpenings.length+'곳'"></b></button>
@@ -182,7 +199,7 @@
             </div>
             <div class="distribution">
               <clinic-distribution class="map-frame" x-ref="distributionMap" @distribution-select="selectPoint($event.detail.index)">
-                <div class="map-legend"><template x-for="key in visibleCategories" :key="key"><span :class="key" x-text="categoryLabels[key]"></span></template><span class="opening-key">NEW · 올해 개설</span><span class="closure-key">폐업</span></div>
+                <div class="map-legend"><template x-for="key in visibleCategories" :key="key"><span :class="key" x-text="categoryLabels[key]"></span></template><span class="opening-key" x-text="clinicReportYear ? 'NEW · '+clinicReportYear+'년 개설' : 'NEW · 신규 개설'"></span><span class="closure-key">폐업</span></div>
                 <svg class="distribution-map" viewBox="0 0 260 240" tabindex="0" role="group" :aria-label="site.name+' 중심 '+radiusLabel+' 의료기관 분포도. 휠 또는 더하기·빼기 키로 확대·축소하고 오른쪽 버튼으로 끌거나 방향키로 이동'"></svg>
                 <div class="distribution-tooltip" aria-hidden="true" hidden @pointerdown.window="if (!$event.target.closest('.distribution-map')) $el.hidden=true"></div>
                 <div class="plot-picker" data-plot-picker hidden><div><b></b><button type="button" data-plot-close aria-label="같은 위치의 의료기관 목록 닫기">닫기</button></div><div data-plot-members></div></div>
@@ -197,9 +214,9 @@
               <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설·폐업 순':'기준점 가까운 순'"></span> <small x-text="visibleTotals"></small></b><small class="opening-column-label">개설·폐업 연월</small></header>
                 <p class="empty" x-show="!nearbyRows.length">선택한 반경과 유형에 해당하는 기관이 없습니다. 표시 기관이나 비교 반경을 바꿔 보세요.</p>
                 <div class="nearby-list"><template x-for="(row,i) in nearbyRows.slice(0,listLimit)" :key="i">
-                  <button class="provider-row" type="button" :class="{'is-closed':row.closedOn,'is-new':is2026ClinicOpening(row)}" :aria-pressed="pointIndex===i" @click="selectPoint(i)">
+                  <button class="provider-row" type="button" :class="{'is-closed':row.closedOn,'is-new':isRecentClinicOpening(row)}" :aria-pressed="pointIndex===i" @click="selectPoint(i)">
                     <i :class="pointClass(row)" aria-hidden="true"></i>
-                    <b class="provider-name"><span x-text="row.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(row)" role="img" :aria-label="openedLabel(row)" :title="openedLabel(row)">NEW</span> <span class="clinic-closed-badge" x-show="row.closedOn">폐업</span></b>
+                    <b class="provider-name"><span x-text="row.name"></span> <span class="clinic-new-badge" x-show="isRecentClinicOpening(row)" role="img" :aria-label="openedLabel(row)" :title="openedLabel(row)">NEW</span> <span class="clinic-closed-badge" x-show="row.closedOn">폐업</span></b>
                     <small class="provider-kind" x-text="[pointLabel(row),row.supplemental && '개별 확인'].filter(Boolean).join(' · ')"></small>
                     <small class="opening-date" :title="openedLabel(row)"><span class="opening-short" aria-hidden="true" x-text="compactOpeningMonth(row.closedOn || row.openedOn)"></span><span class="opening-full" x-text="openedLabel(row)"></span></small>
                     <em class="provider-distance" x-text="distance(row.meters)"></em>
@@ -209,7 +226,7 @@
             </div>
             <div class="point-detail" x-show="activePoint">
               <div class="provider-identity">
-                <strong class="provider-identity-name"><span x-text="activePoint?.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" :aria-label="openedLabel(activePoint)" :title="openedLabel(activePoint)">NEW</span> <span class="clinic-closed-badge" x-show="activePoint?.closedOn">폐업</span></strong>
+                <strong class="provider-identity-name"><span x-text="activePoint?.name"></span> <span class="clinic-new-badge" x-show="isRecentClinicOpening(activePoint)" role="img" :aria-label="openedLabel(activePoint)" :title="openedLabel(activePoint)">NEW</span> <span class="clinic-closed-badge" x-show="activePoint?.closedOn">폐업</span></strong>
                 <span class="provider-identity-date" :title="openedLabel(activePoint)" :aria-label="openedLabel(activePoint)" x-text="openedLabel(activePoint,!activePoint?.closedOn)"></span>
                 <span class="provider-identity-kind" x-text="pointLabel(activePoint)"></span>
                 <span class="provider-contact" hidden x-effect="renderClinicContact($el,activePoint)"></span>

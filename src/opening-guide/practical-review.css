@@ -68,7 +68,21 @@
   font-size: 12px;
 }
 .review-evidence {color: var(--muted)}
+.clinic-change-review {
+  margin: 12px 0;
+  padding: 11px 13px;
+  border-inline-start: 3px solid #d79e21;
+  background: #29271b;
+}
+.clinic-change-review h4 {margin: 0 0 4px; color: #f3dfae; font-size: 14px}
+.clinic-change-review h4 small {font-size: 11px; font-weight: 500; color: #ddd0ae}
+.clinic-change-review > strong {font-size: 15px; color: #fff5dc}
+.clinic-change-review p {margin: 5px 0; color: #ddd8cd; font-size: 12px; line-height: 1.6}
+.clinic-change-review p.change-field-question {color: #fff5dc}
+.clinic-change-review summary, .clinic-change-review a {padding: 7px 0; color: #efd08a; font-size: 13px; cursor: pointer}
+.clinic-change-review a {display: inline-block; text-decoration: underline; text-underline-offset: 3px}
 @media (max-width: 740px) {
+  .clinic-change-review summary, .clinic-change-review a {padding-block: 13px}
   .practice-check a, .review-evidence, .practice-jump {min-height: 44px}
   .decision-points > .practice-key-row, .score-parts > .practice-key-row {padding-inline: 6px}
 }

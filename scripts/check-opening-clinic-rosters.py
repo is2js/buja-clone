@@ -40,10 +40,10 @@ BOARDS = {
 # The registry date and the NHIS directory date describe different facts.
 # Keep undated additions accessible without assigning a NEW badge.
 VERIFIED_DATES = {
-    '42931819': ('픽세라한의원','돌마로 67','2026-11-20','permit','지방행정인허가 자료 재게시 · 오픈체크','https://inhu.kr/permits/107024943'),
-    '31948821': ('온새움한의원','법조로 25','2026-11-17','permit','지방행정인허가 자료 재게시 · 오픈모아','https://open.114.ai.kr/s/m3qynrejjv3n'),
-    '42931746': ('경희발걸음한의원','황새울로 337','2025-06-17','permit','지방행정인허가 자료 재게시 · 오픈체크','https://inhu.kr/permits/106658188'),
-    '42931797': ('한국한의원','성남대로 165','2015-05-13','opening','국립중앙의료원 자료 재게시 · Statnorth','https://statnorth.kr/hospitals/경기/성남시-분당구/한국한의원-9edbd23996ff'),
+    '42931819': ('픽세라한의원','돌마로 67','2026-11-20','2026-12-02','permit','지방행정인허가 자료 재게시 · 오픈체크','https://inhu.kr/permits/107024943'),
+    '31948821': ('온새움한의원','법조로 25','2026-11-17','2026-12-02','permit','지방행정인허가 자료 재게시 · 오픈모아','https://open.114.ai.kr/s/m3qynrejjv3n'),
+    '42931746': ('경희발걸음한의원','황새울로 337','2025-06-17','2026-12-02','permit','지방행정인허가 자료 재게시 · 오픈체크','https://inhu.kr/permits/106658188'),
+    '42931797': ('한국한의원','성남대로 165','2015-05-13','2026-12-02','opening','국립중앙의료원 자료 재게시 · Statnorth','https://statnorth.kr/hospitals/경기/성남시-분당구/한국한의원-9edbd23996ff'),
 }
 
 
@@ -235,8 +235,30 @@ def seoul_boards(cache):
     return result
 
 
+def read_seoul_permits(seoul_file, checked_on, expected_through=None):
+    permits = defaultdict(list)
+    last_update = ''
+    with seoul_file.open(encoding='cp949',newline='') as file:
+        for row in csv.DictReader(file):
+            last_update = max(last_update,row['데이터갱신일자'].strip()[:10])
+            if row['의료기관종별명'].strip()=='한의원' and row['상세영업상태명'].strip()=='영업중' and not row['폐업일자'].strip():
+                permits[(normalized(row['사업장명']),road(row['도로명주소']))].append(row)
+    if not permits or not last_update or date.fromisoformat(last_update).isoformat() > checked_on:
+        raise ValueError('서울 의원 인허가 원본의 데이터갱신일자와 영업 중인 한의원 행을 확인하세요.')
+    if expected_through and last_update != expected_through:
+        raise ValueError(f'서울 명부 대조 CSV의 갱신일 {last_update}과 후보지 인허가 자료의 기준일 {expected_through}가 다릅니다.')
+    return permits
+
+
 def build(checked_on, nhis, board_rows, seoul_file):
     guide = json.loads((ROOT/'src/opening-guide-data.json').read_text('utf8'))
+    hira_meta = json.loads((ROOT/'work/clinic-input/hira.meta.json').read_text('utf8'))
+    hira_date = date.fromisoformat(hira_meta['name'].rsplit('_',1)[-1]).isoformat()
+    if hira_date != next(s['asOf'] for s in guide['sources'] if s['id']=='hira') or hira_date > checked_on:
+        raise ValueError('공단 대조에 쓰는 심평원 원본과 개원 후보지의 심평원 기준일을 맞추세요.')
+    seoul_events = json.loads((ROOT/'src/opening-guide/seoul-clinic-events.json').read_text('utf8'))
+    expected = seoul_events['coverage'][0]['through'] if seoul_events['asOf']==checked_on else None
+    seoul_permits = read_seoul_permits(seoul_file,checked_on,expected)
     sites = guide['sites'] + guide['comparisonSites']
     known = {row['id']:row for site in sites for row in site['nearby']}
     extras = json.loads((ROOT/'src/clinic-directory-updates.json').read_text('utf8'))
@@ -258,12 +280,6 @@ def build(checked_on, nhis, board_rows, seoul_file):
                     if phone and row['종별코드명']=='한의원':
                         phone_index[phone].append((key,row))
                 raw_by_name[normalized(row['요양기관명'])].append((key,row))
-    seoul_permits = defaultdict(list)
-    with seoul_file.open(encoding='cp949',newline='') as file:
-        for r in csv.DictReader(file):
-            if r['의료기관종별명']=='한의원' and r['상세영업상태명']=='영업중' and not r['폐업일자'].strip():
-                seoul_permits[(normalized(r['사업장명']),road(r['도로명주소']))].append(r)
-
     by_name = defaultdict(list)
     for row in known.values():
         by_name[normalized(row['name'])].append(row)
@@ -357,10 +373,13 @@ def build(checked_on, nhis, board_rows, seoul_file):
             item.update(openedOn=permit_dates.pop(),supplemental=dict(checkedOn=checked_on,dateKind='permit',
                 sourceLabel='서울특별시 의원 인허가 정보',sourceUrl='https://data.seoul.go.kr/dataList/OA-16480/S/1/datasetView.do'))
         if provider in VERIFIED_DATES:
-            checked_name,street,permitted,kind,label,url = VERIFIED_DATES[provider]
-            if (name,road(addr))!=(checked_name,street):
-                raise ValueError('개별 확인 기관명·주소 변경: '+name)
-            item.update(openedOn=permitted,supplemental=dict(checkedOn='2026-12-02',dateKind=kind,sourceLabel=label,sourceUrl=url))
+            checked_name,street,permitted,verified_on,kind,label,url = VERIFIED_DATES[provider]
+            if date.fromisoformat(permitted) > date.fromisoformat(verified_on):
+                raise ValueError('인허가 확인일이 발생일보다 이릅니다: '+name)
+            if verified_on <= checked_on:
+                if (name,road(addr))!=(checked_name,street):
+                    raise ValueError('개별 확인 기관명·주소 변경: '+name)
+                item.update(openedOn=permitted,supplemental=dict(checkedOn=verified_on,dateKind=kind,sourceLabel=label,sourceUrl=url))
         # A renamed facility needs the same unit, phone and registration date.
         # A neighbour in the same building, or use of a former phone, is insufficient.
         phone = re.sub(r'\D','',row.get('HP_TELNO',''))
@@ -386,7 +405,7 @@ def main():
     parser.add_argument('--fetch-only', action='store_true')
     parser.add_argument('--boards-only', action='store_true')
     parser.add_argument('--seoul-only', action='store_true')
-    parser.add_argument('--seoul-permits',type=Path,default=ROOT/'work/clinic-context-input/seoullicensing-dec02.csv')
+    parser.add_argument('--seoul-permits',type=Path,default=ROOT/'work/clinic-context-input/seoullicensing')
     args = parser.parse_args()
     cache = ROOT / 'work' / 'clinic-rosters' / args.checked_on
     cache.mkdir(exist_ok=True, parents=True)

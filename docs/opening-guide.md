@@ -67,13 +67,14 @@
 
 ## 숫자와 의견 갱신
 
+개원 후보지의 전체 갱신 순서와 완료 조건은 [저장소의 필수 갱신 지침](../AGENTS.md)을 따른다. 아래 분기 집계 후 공단·관할 보건소 명부, 서울·경기 인허가와 분기 이후 개별 확인분까지 같은 회차에 점검한다.
+
 프로젝트 루트에서 Python 3.11 이상과 Shapely 2.x로 실행한다. 원본은 Git에서 제외되는 `work/clinic-input/`에 저장된다. 아래 날짜는 이 판을 집계한 날이다. 새 자료를 받으면 해당 자료를 확인한 실제 날짜로 바꾼다.
 
 ```powershell
 python scripts/clinic-core-download.py hira shops pop-legal households-legal
 python scripts/build-opening-guide.py --as-of 2026-12-01
 node scripts/build-opening-catchments.mjs
-npm run build:pages
 ```
 
 집계 결과는 `src/opening-guide-data.json`에 기록된다. 세대수·인구의 월과 의원·업소의 분기는 각각 확인한다. 아파트, 역사·정류장, 법정동 경계는 기존 프로젝트 스냅샷을 읽으므로 원천을 바꾸는 경우 각 자료를 먼저 갱신한다. [분석 집계 상세](opening-guide-data.md) · [단지 갱신](apartment-sources.md) · [역사 갱신](clinic-metro.md) · [정류장 갱신](clinic-context.md) · [경계 갱신](legal-geography.md)

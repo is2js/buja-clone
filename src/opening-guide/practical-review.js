@@ -42,7 +42,9 @@ export function practicalChecks(site,practice,radius,dates={}) {
   const area = radiusLabel(radius);
   const housing = site.housing?.[radius];
   const start = site.anchorType==='bus' ? site.anchorName || '정류장' : (site.name || '역')+' 출구';
-  const nearby = Array.isArray(site.nearby) ? site.nearby.filter(row=>Number.isFinite(row.meters) && row.meters>=0 && row.meters<=radius) : null;
+  const directory = site.listedFacilities ?? site.nearby;
+  const nearby = Array.isArray(directory) ? directory.filter(row=>!row.closedOn &&
+    Number.isFinite(row.meters) && row.meters>=0 && (row.exactMeters ?? row.meters)<=radius) : null;
   return [
     {
       id:'demand',title:'배후 수요와 시간대',

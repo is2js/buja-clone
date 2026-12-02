@@ -128,7 +128,7 @@ export function buildSiteDecision({site, practice, radius, rank, otherRanks = []
   const localPractice = advice?.profiles?.[practice] || '출구와 단지 정문에서 후보 호실까지 왕복해 실제 통행을 비교하세요.';
   const housing = site.housing?.[radius];
   const observed = (site.listedFacilities || site.nearby || []).filter(row =>
-    row.meters <= radius && (korean ? row.kind === 'koreanClinic' :
+    !row.closedOn && (row.exactMeters ?? row.meters) <= radius && (korean ? row.kind === 'koreanClinic' :
       row.kind === 'clinic' && (row.orthopedics || row.pain)));
   // Visits use the distance-sorted directory, including later verified facilities.
   const competitors = observed.slice(0,2).map(row => row.name + ' (' + quantity(row.meters,'m') + ')').join(', ');
@@ -171,6 +171,7 @@ export function buildSiteDecision({site, practice, radius, rank, otherRanks = []
         : '출구별 승강기 위치와 횡단 대기를 기록하고, 역에서 나온 보행자가 후보 건물 앞을 실제로 지나는지 확인하세요.')},
     ],
     scoreRows:selectedRank?.components || [],
+    clinicChanges:selectedRank?.clinicChanges,
     scoreNote:selectedRank?.score == null ? rankHoldReason(selectedRank,site) +
       (selectedRank?.medicalAndShops != null ? ' 의료기관·등록 업소 소계는 ' + selectedRank.medicalAndShops + ' / 70점입니다.' : '') + provisionalNote :
       '직접 비교 대상인 ' + directName + '은 '+directCounts.join(', ') +

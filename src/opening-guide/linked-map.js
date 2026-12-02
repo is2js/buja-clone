@@ -2,7 +2,7 @@ import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoom
 import {clinicSvg, clinicEventPoint} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
-import {clinicDateLabel, clinicPreviewLines, clinicSupplementLabel, createOpeningBadge, is2026ClinicOpening, renderClinicContact, renderClinicPreview} from '../clinic-marker-label.js';
+import {clinicDateLabel, clinicPreviewLines, clinicSupplementLabel, createOpeningBadge, isRecentClinicOpening, renderClinicContact, renderClinicPreview} from '../clinic-marker-label.js';
 import {catchmentGroupLabel,catchmentGroups,catchmentSvg} from '../clinic-catchment-overlay.js';
 import {FacilityCatchment,facilityCatchmentSummary} from '../clinic-catchment.js';
 import {renderApartmentRows} from './apartment-list.js';
@@ -576,7 +576,7 @@ class OpeningLinkedMap extends HTMLElement {
     const name=document.createElement('span');
     name.className='provider-identity-name';
     name.textContent=selected.name;
-    if (is2026ClinicOpening(selected)) name.append(' ',createOpeningBadge(selected.supplemental?.dateKind==='permit'));
+    if (isRecentClinicOpening(selected)) name.append(' ',createOpeningBadge(selected.supplemental?.dateKind==='permit'));
     const date=document.createElement('span');
     date.className='provider-identity-date';
     date.textContent=clinicDateLabel(selected,!selected.closedOn);

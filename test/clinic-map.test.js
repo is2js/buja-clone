@@ -6,8 +6,11 @@ import { createClinicController } from '../src/clinic-ui.js';
 import { metroFeatures, metroSvg, visibleMetroStations } from '../src/clinic-metro-map.js';
 import { createMapController, mapProjection } from '../src/map.js';
 import { distanceMeters } from '../src/walking.js';
-import {is2026ClinicOpening} from '../src/clinic-marker-label.js';
+import {isRecentClinicOpening} from '../src/clinic-marker-label.js';
+import {clinicReportAsOf,clinicReportYear,dateInClinicReport} from '../src/clinic-report-period.js';
 
+const currentOpening=clinicReportYear+'-01-01';
+const currentMonth=clinicReportYear.slice(-2)+'. 01';
 const center = [127.07,37.35];
 const [cx,cy] = mapProjection.toXY(...center);
 const view = {x:cx-4.4,y:cy-4.4,w:8.8,ratio:1,pixelWidth:440};
@@ -38,26 +41,38 @@ test('field markers distinguish the four clinical types and exclude dental and u
   assert.deepEqual(group.rows.map(row=>row.id),['의원']);
 });
 
-test('NEW uses the registered 2026 date and is restricted to clinics and Korean clinics',()=>{
+test('NEW uses the released reporting period and is restricted to clinics and Korean clinics',()=>{
   for (const kind of ['clinic','koreanClinic']) {
-    for (const date of ['2026-01-01','2026-12-31']) assert.equal(is2026ClinicOpening({kind,openedOn:date}),true);
-    for (const date of [null,'2025-12-31','2027-01-01','2026-02-29','2026-04-31','2026-13-01']) assert.equal(is2026ClinicOpening({kind,openedOn:date}),false);
+    for (const date of [currentOpening,clinicReportAsOf]) assert.equal(isRecentClinicOpening({kind,openedOn:date}),true);
+    for (const date of [null,(Number(clinicReportYear)-1)+'-12-31',(Number(clinicReportYear)+1)+'-01-01',
+      clinicReportYear+'-04-31',clinicReportYear+'-13-01']) assert.equal(isRecentClinicOpening({kind,openedOn:date}),false);
   }
-  for (const kind of ['pharmacy','hospital','koreanHospital','dentalClinic']) assert.equal(is2026ClinicOpening({kind,openedOn:'2026-01-15'}),false);
-  assert.equal(is2026ClinicOpening({kind:'clinic',typeLabel:'치과의원',openedOn:'2026-02-04'}),false);
+  for (const kind of ['pharmacy','hospital','koreanHospital','dentalClinic']) assert.equal(isRecentClinicOpening({kind,openedOn:currentOpening}),false);
+  assert.equal(isRecentClinicOpening({kind:'clinic',typeLabel:'치과의원',openedOn:currentOpening}),false);
+});
+
+test('a new reporting year starts on Jan 1 and stops at the last published check, including leap days',()=>{
+  assert.equal(dateInClinicReport('2026-12-02','2026-12-02'),true);
+  assert.equal(dateInClinicReport('2026-12-03','2026-12-02'),false);
+  assert.equal(dateInClinicReport('2026-12-31','2027-01-01'),false);
+  assert.equal(dateInClinicReport('2027-01-01','2027-01-01'),true);
+  assert.equal(dateInClinicReport('2027-01-02','2027-01-01'),false);
+  assert.equal(dateInClinicReport('2028-02-29','2028-03-01'),true);
+  for (const [date,asOf] of [['2027-02-29','2027-03-01'],['2027-01-01','2027-02-29'],[null,'2027-01-01'],
+    ['2027-1-1','2027-01-01'],['2027-01-01',null]]) assert.equal(dateInClinicReport(date,asOf),false);
 });
 
 test('facility previews use the registered month for each row and keep grouped marker actions',()=>{
   const rows=[
-    {...facility('한결한의원',center),openedOn:'2026-03-01'},
+    {...facility('한결한의원',center),openedOn:currentOpening},
     facility('동네의원',center,'clinic'),
     facility('열린약국',center,'pharmacy'),
     facility('나무한방병원',center,'koreanHospital'),
   ];
   const [single]=clinicGroups(rows.slice(0,1),profile);
-  assert.equal(single.label,'한결한의원 · 개설 26. 03 · NEW');
+  assert.equal(single.label,'한결한의원 · 개설 '+currentMonth+' · NEW');
   assert.match(clinicSvg({active:true,points:rows.slice(0,1)},view,mapProjection).markup,/clinic-new-flag/);
-  const expected='한결한의원 · 개설 26. 03 · NEW\n동네의원 · 개설일 미상\n열린약국 · 약국\n외 1곳';
+  const expected='한결한의원 · 개설 '+currentMonth+' · NEW\n동네의원 · 개설일 미상\n열린약국 · 약국\n외 1곳';
   const {markup,groups}=clinicSvg({active:true,points:rows},view,mapProjection);
   assert.equal(groups[0].preview,expected);
   assert.doesNotMatch(markup,/clinic-new-flag/);
@@ -75,8 +90,8 @@ test('external directions preserve the registered point and encode the place nam
 
 test('closed registrations remain selectable history and share their marker with a subsequent new registration',()=>{
   const closed={...facility('폐업한 기관',center),openedOn:'2026-01-05',closedOn:'2026-06-03'};
-  const active={...facility('신규 기관',center),openedOn:'2026-09-01'};
-  assert.equal(is2026ClinicOpening(closed),false);
+  const active={...facility('신규 기관',center),openedOn:currentOpening};
+  assert.equal(isRecentClinicOpening(closed),false);
   const only=clinicSvg({active:true,points:[closed]},view,mapProjection);
   assert.match(only.markup,/class="clinic-map-symbol clinic-korean-clinic is-closed"/);
   assert.match(only.groups[0].preview,/폐업일 26\. 06/);
@@ -86,7 +101,7 @@ test('closed registrations remain selectable history and share their marker with
   assert.equal(mixed.groups[0].zoomable,false);
   assert.match(mixed.markup,/clinic-opening-ring/);
   assert.match(mixed.markup,/clinic-closure-mark/);
-  assert.match(mixed.groups[0].preview,/신규 기관 · 개설 26\. 09 · NEW/);
+  assert.ok(mixed.groups[0].preview.includes('신규 기관 · 개설 '+currentMonth+' · NEW'));
   assert.match(mixed.groups[0].preview,/폐업한 기관 · 폐업일 26\. 06/);
 });
 
@@ -256,7 +271,7 @@ test('3D marker focus, pinned details, walking and candidate picking share one e
     addLayer(){},getSource:id=>sources.get(id),
     addSource:(id,spec)=>sources.set(id,{data:spec.data,setData(data){this.data=data;}}),
   };
-  const calls=[],items=[{...facility('하나한의원',center),openedOn:'2026-03-01'},facility('함께약국',center,'pharmacy')];
+  const calls=[],items=[{...facility('하나한의원',center),openedOn:currentOpening},facility('함께약국',center,'pharmacy')];
   let walking=false, clearedBuildingHovers=0;
   const layer=createClinicSceneOverlay(map,Marker,{onInspect:(rows,pin)=>calls.push([rows,pin]),
     onCandidate:id=>calls.push(id),onStation:s=>calls.push(['station',s.id]),onPick:p=>calls.push(['candidate',p]),isWalkPicking:()=>walking,
@@ -265,7 +280,7 @@ test('3D marker focus, pinned details, walking and candidate picking share one e
   layer.setState(state);
   assert.equal(drawn.size,2);
   const [group,candidate]=[...drawn].map(m=>m.element);
-  assert.equal(group.attrs['data-clinic-preview'],'하나한의원 · 개설 26. 03 · NEW\n함께약국 · 약국');
+  assert.equal(group.attrs['data-clinic-preview'],'하나한의원 · 개설 '+currentMonth+' · NEW\n함께약국 · 약국');
   assert.equal(candidate.attrs['data-clinic-preview'],undefined);
   layer.setState({...state,candidates:state.candidates.map(c=>({...c,coordinate:[...c.coordinate]}))});
   assert.equal([...drawn][0].element,group);

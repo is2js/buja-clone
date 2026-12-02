@@ -1,6 +1,7 @@
 import {housingText} from './candidate-housing.js';
 import {trafficCoverage, trafficVolume} from './station-ridership.js';
 import {defaultRadius, guideRadii, radiusLabel} from './radii.js';
+import {clinicChangeReview} from './clinic-change-review.js';
 
 const number = new Intl.NumberFormat('ko-KR');
 const directWeight = 45;
@@ -16,6 +17,7 @@ const trafficReference = 50000;
 const commonIds = new Set(['direct', 'adjacent', 'shops']);
 
 export const rankingMethod = [
+  '한의원 개설·폐업은 점수표에서 실사 참고로 표시합니다. 공급 점수에 경쟁 기관과 신고 인력이 이미 들어가며, 개설·폐업 이력의 수록 기간과 누락 범위는 지역마다 다릅니다.',
   '전체 후보 순위는 같은 진료 유형 공급 45점, 인접 유형 공급 15점, 주변 등록 업소 10점을 합친 70점 만점입니다. 역과 판교대장동 정류장에 같은 기준을 적용합니다. 배점과 기준값은 임장 비교를 위한 가정입니다.',
   '한의원 공급은 한의원 수와 심평원 신고 한의사 수의 평균으로 비교합니다. 한의원 한 곳에 한 명이 신고돼 있으면 1, 두 명이면 1.5로 셉니다. 인력 가중치는 입지를 비교하기 위해 정한 가정입니다. 실제 진료 요일과 교대 여부는 현장에서 확인하세요.',
   '한의원 모드의 인접 공급은 정형외과·마취통증의학과 중 하나 이상을 신고한 의원 수입니다. 의원 모드에서는 이 의원 수가 직접 공급, 한의원과 한의사 수가 인접 공급에 들어갑니다. 심평원 집계로 개별 의원의 통증진료 담당 인원과 진료시간을 구분하기 어렵습니다.',
@@ -133,7 +135,7 @@ function evaluate(site, practice, radius) {
   const observed = components.map(part => part.points ?? part.observedPoints);
   const lowerBoundScore = score == null && observed.every(Number.isFinite) ? observed.reduce((a,b)=>a+b,0) : null;
   return {siteId:site.id, siteName:site.name, radius, score, maxScore:100, lowerBoundScore, medicalAndShops, withTraffic,
-    rank:null, tied:false, components};
+    rank:null, tied:false, components,clinicChanges:clinicChangeReview(site,practice,radius)};
 }
 
 export function rankLabel(row) {

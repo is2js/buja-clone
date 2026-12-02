@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import {clinicReportAsOf, clinicReportYear} from '../clinic-report-period.js';
 import '../facility-footfall.js';
 import guideData from '../opening-guide-data.json';
 import {siteClinicDirectory} from '../clinic-lifecycle.js';
@@ -15,7 +16,7 @@ import {decisionPanel} from './decision-panel.js';
 import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
 import './linked-map.js';
-import {clinicCoverage, clinicDateLabel, clinicSupplementLabel, is2026ClinicOpening, renderClinicContact} from '../clinic-marker-label.js';
+import {clinicCoverage, clinicDateLabel, clinicSupplementLabel, isRecentClinicOpening, renderClinicContact} from '../clinic-marker-label.js';
 import './distribution-plot.js';
 import {visitRooms} from './visit-rooms.js';
 import {firstShopStop} from './first-shop-stop.js';
@@ -116,15 +117,16 @@ Alpine.data('openingGuide',()=>{
         disclosure.open=true;
         this.$nextTick(()=>destination.scrollIntoView({block:'start'}));
       }
-      const scoreTarget=target==='rank-scorecard' || target==='score-practice';
+      const scoreTarget=['rank-scorecard','score-practice','score-clinic-changes'].includes(target);
       this.section=scoreTarget ? 'ranking' : target;
       if(this.section==='ranking'){
         this.rankingOpen=true;
+        if(target==='score-clinic-changes')destination.querySelector('details').open=true;
         if(scoreTarget) this.$nextTick(()=>document.getElementById(target)?.scrollIntoView({block:'start'}));
       }else if(target==='lease-break-even'){
         this.$nextTick(()=>document.getElementById(target)?.openCalculator());
       }else if(target==='nearby-institutions'){
-        this.directoryScope='all';
+        this.directoryScope=new URLSearchParams(location.search).get('scope')==='korean'?'korean':'all';
       }else if(!target){
         this.rankingOpen=false;
       }
@@ -163,21 +165,26 @@ Alpine.data('openingGuide',()=>{
     get scoreCard(){return this.ranks.find(row=>row.siteId===this.scoreId) || this.ranks[0];},
     get scoreChecks(){return practicalChecks(byId.get(this.scoreCard.siteId),this.practice,this.radius,sourceDates);},
     practicalKey(id){return id==='direct' || id==='housing';},
-    checkHref(siteId,target){
+    checkHref(siteId,target,scope){
       const url=new URL(location.href);
       url.searchParams.set('site',siteId);
       url.searchParams.set('radius',this.radius);
       url.searchParams.set('practice',this.practice);
+      if(scope==='korean')url.searchParams.set('scope',scope);else url.searchParams.delete('scope');
       if(this.basis==='station')url.searchParams.set('basis','station');else url.searchParams.delete('basis');
       url.hash=target;
       return url.href;
     },
-    openCheck(event,id,target){
+    openCheck(event,id,target,scope){
       if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
       event.preventDefault();
       this.pick(id);
-      if(target==='nearby-institutions' && this.directoryScope!=='all')this.setScope('all');
-      history.replaceState(history.state,'',this.checkHref(id,target));
+      if(target==='nearby-institutions'){
+        this.statusFilter='all'; this.directoryScope=scope==='korean'?'korean':'all';
+        this.pointIndex=-1; this.listLimit=listBatch;
+        this.$nextTick(()=>this.draw());
+      }
+      history.replaceState(history.state,'',this.checkHref(id,target,scope));
       this.updateSection();
       this.$nextTick(()=>{
         const element=document.getElementById(target);
@@ -211,23 +218,25 @@ Alpine.data('openingGuide',()=>{
     get siteDecision(){return getSiteReport(this.siteId,this.practice,this.radius,this.basis);},
     get preparationStages(){return [...new Set(this.siteDecision.checks.map(check=>check.stage))];},
     get visibleSites(){return this.sites.filter(s=>!this.city || s.area.includes(this.city));},
-    catalogLines, catalogLineColors, compactOpeningMonth, is2026ClinicOpening, clinicSupplementLabel, renderClinicContact,
+    catalogLines, catalogLineColors, compactOpeningMonth, isRecentClinicOpening, clinicSupplementLabel, renderClinicContact,
+    clinicReportAsOf, clinicReportYear,
     catalogRank(id){return this.rankLabel(this.ranks.find(row=>row.siteId===id));},
     get ring(){return this.site.rings?.[this.radius] || {};},
     get housing(){return this.site.housing?.[this.radius];},
     housingText, housingCoverage, trafficVolume, trafficCoverage,
     get radiusLabel(){return formatRadius(this.radius);},
-    get scopeLabel(){return this.directoryScope==='all'?'병·의원 전체':this.directoryScope==='practice'?this.practiceLabel:'한의원 + 정형·통증 의원';},
+    get scopeLabel(){return this.directoryScope==='all'?'병·의원 전체':this.directoryScope==='korean'?'한의원만':this.directoryScope==='practice'?this.practiceLabel:'한의원 + 정형·통증 의원';},
     get activeDirectory(){
       return (this.site.listedFacilities || this.site.nearby).filter(row=>{
         if (!Number.isFinite(row.meters) || (row.exactMeters ?? row.meters)>this.radius) return false;
         if (this.directoryScope==='all') return true;
         const korean = row.kind==='koreanClinic';
+        if (this.directoryScope==='korean') return korean;
         const western = row.kind==='clinic' && (row.orthopedics || row.pain);
         return this.directoryScope==='pain' ? korean || western : this.practice==='korean' ? korean : western;
       });
     },
-    get recentOpenings(){return this.activeDirectory.filter(is2026ClinicOpening);},
+    get recentOpenings(){return this.activeDirectory.filter(isRecentClinicOpening);},
     get radiusClosures(){return (this.site.closedFacilities || []).filter(row=>Number.isFinite(row.meters) && (row.exactMeters ?? row.meters)<=this.radius);},
     get nearbyRows(){
       const includeKorean=this.directoryScope!=='practice' || this.practice==='korean';
@@ -286,6 +295,7 @@ Alpine.data('openingGuide',()=>{
       const u=new URL(location.href);
       u.searchParams.set('site',this.siteId);u.searchParams.set('practice',this.practice);u.searchParams.set('radius',String(this.radius));
       if(this.basis==='station')u.searchParams.set('basis','station');else u.searchParams.delete('basis');
+      if(this.directoryScope==='korean')u.searchParams.set('scope','korean');else u.searchParams.delete('scope');
       history.replaceState(history.state,'',u);
     },
     draw(){this.$refs.distributionMap?.setData(this.site,this.nearbyRows,this.radius,this.pointIndex,category);},

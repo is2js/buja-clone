@@ -1,5 +1,7 @@
 # 데이터 구성과 연동
 
+개원 후보지 업데이트는 [저장소 갱신 지침](AGENTS.md)에서 시작한다. 심평원 분기 자료와 기관별 운영 명부, 최근 개설·폐업의 기준일과 재생성 순서를 함께 관리한다.
+
 현재 지도는 Alpine.js와 정적 JSON을 사용한다. `public/data/demo.json`과 `sample-3d.json`은 가상 예시다. 실제 거래 집계와 부분 점수는 별도 공개 자료에서 계산되며 없는 값은 데이터 없음으로 나타낸다. 원천·기준일·검증 범위는 [실데이터 출처](docs/real-data-sources.md)와 [점수 품질](docs/data-quality-and-maintenance.md)을 참조한다.
 
 - 행정동 경계: `public/data/geo.json`. 법정동 코드 및 일부 경계: `public/data/legal.json`. 경계 시점과 재배포 조건은 [지도 데이터 출처](public/data/SOURCES.md)를 확인한다.

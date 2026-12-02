@@ -1,4 +1,5 @@
 import {distanceMeters} from './walking.js';
+import {dateInClinicReport} from './clinic-report-period.js';
 import {directoryFacilities} from './clinic-directory-updates.js';
 import seoul from './opening-guide/seoul-clinic-events.json' with {type:'json'};
 import gyeonggi from './opening-guide/clinic-license-events.json' with {type:'json'};
@@ -130,12 +131,17 @@ export function siteClinicDirectory(site, asOf, radius) {
     return {...row,exactMeters,meters:Math.round(exactMeters)};
   }).filter(row=>row.exactMeters<=radius)
     .sort((a,b)=>a.meters-b.meters || a.name.localeCompare(b.name,'ko'));
-  const coverage = (site.area.startsWith('서울') ? seoul : gyeonggi).coverage;
+  const localSource = site.area.startsWith('서울') ? seoul : gyeonggi;
+  const coverage = localSource.coverage;
+  const individualCheck = localSource.events.filter(row=>!coverage.some(s=>s.sourceUrl===row.supplemental.sourceUrl))
+    .map(row=>row.supplemental.checkedOn).filter(Boolean).sort().at(-1);
+  const licenceObservedThrough = [...coverage.map(row=>row.through),individualCheck].filter(Boolean).sort().at(-1);
   return {
     listedFacilities:measured(listed),
-    closedFacilities:measured(licences.filter(row=>row.closedOn)),
+    closedFacilities:measured(licences.filter(row=>dateInClinicReport(row.closedOn))),
+    licenceObservedThrough,
     closureCoverage:coverage.map(row=>row.sourceLabel+' '+row.through+' 기준').join(' · ') +
-      (site.area.startsWith('서울') ? '. ' : ' · 이후 개별 확인 '+gyeonggi.asOf+'. ') +
+      (individualCheck ? ' · 개별 근거 최근 확인 '+individualCheck+'. ' : '. ') +
       '0곳은 이 반경에서 위치와 폐업일을 확인한 기록이 없다는 뜻입니다.',
   };
 }
