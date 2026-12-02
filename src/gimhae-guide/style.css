@@ -45,6 +45,14 @@
 .gh-directory em {font-style:normal;color:var(--gold);font-size:12px;min-width:42px;text-align:right}
 .gh-new {color:#ffd4cb;border:1px solid #a66460;font-size:9px;padding:0 3px;border-radius:3px}
 .gh-directory .gh-closed {color:var(--faint)}.gh-directory .gh-closed>i {background:transparent;border:1px dashed #9daaa6}
+.gh-directory-controls {margin-top:10px}
+.gh-distribution .koreanClinic {--marker-color:#78c7b5}.gh-distribution .clinic {--marker-color:#86afdc}
+.gh-distribution .plot-opening-ring {stroke:#ed4c50}.gh-distribution .map-legend .opening-key::before {border-color:#ed4c50}
+.gh-distribution .nearby>.fine {padding:8px 12px}
+.gh-distribution .gh-directory {max-height:285px}
+.gh-map-link {display:inline-block;padding:6px 0;color:var(--mint);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.gh-mobile-mini {display:none}
+@media(max-width:740px){.gh-mobile-mini {display:inline-flex}}
 .gh-provider {padding:10px 14px;border-left:3px solid var(--gold);background:#e1b9630b}
 .gh-provider span,.gh-provider small {font-size:12px;color:#d1c7a5}
 .gh-steps {color:var(--muted);padding-left:1.5rem}.gh-steps li+li {margin-top:6px}
@@ -53,6 +61,7 @@
 .gh-notes,.gh-notes textarea {display:block;width:100%;margin:8px 0}.gh-notes textarea {background:var(--bg);border:1px solid var(--line-light);color:var(--ink);font:inherit;padding:8px}
 .gh-sources {margin-bottom:28px}.gh-sources summary {font-size:18px}.gh-sources li small {color:var(--faint)}
 @media(max-width:650px){
+  .gimhae .gh-distribution {grid-template-columns:minmax(0,1fr)}
   .gimhae .cover {gap:12px}.gimhae .rail-diagram {height:166px;margin:26px 10px 0}
   .gimhae .station-list {display:flex;overflow-x:auto;gap:4px}
   .gimhae .station-row {width:auto;min-width:93px;flex-shrink:0;flex-wrap:wrap;justify-content:center;gap:2px 4px}

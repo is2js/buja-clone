@@ -8,7 +8,9 @@ import {defaultRadius,guideRadii,radiusLabel} from '../opening-guide/radii.js';
 import {distanceMeters} from '../walking.js';
 import {evaluateCatchments,localRanking,visitDirectory,visitNotes} from './evaluation.js';
 import './field-map.js';
+import '../opening-guide/distribution-plot.js';
 import '../opening-guide/style.css';
+import '../opening-guide/distribution-plot.css';
 import './style.css';
 
 const sites = evaluateCatchments(transit,clinics,trade,housing);
@@ -57,6 +59,10 @@ Alpine.data('gimhaeGuide',()=>({
   get rows(){return this.localRows.filter(r=>(this.scope==='all' || this.scope===r.kind) &&
     (this.status==='all' || (this.status==='closed'?Boolean(r.closedOn):this.isNew(r))));},
   get provider(){return this.rows.find(r=>r.id===this.selected);},
+  drawDistribution(plot){
+    const rows=this.rows;
+    plot.setData(this.site,rows,this.radius,rows.findIndex(row=>row.id===this.selected),row=>row.kind);
+  },
   get newCount(){return this.events.filter(e=>registeredThisYear(e.openedOn)).length;},
   get closedCount(){return this.events.filter(e=>registeredThisYear(e.closedOn)).length;},
   get localMix(){return Object.entries(this.shops.mix).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name,n])=>name+' '+number.format(n)+'곳').join(' · ');},

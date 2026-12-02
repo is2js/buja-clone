@@ -13,7 +13,7 @@
   <a class="skip" href="#analysis">후보 분석으로 이동</a>
   <header class="topbar"><div class="top-inner">
     <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>돌범 부동산 지도</b></a>
-    <nav class="topnav" aria-label="김해 가이드 메뉴"><a href="#ranking">개원 우선순위</a><a href="#field-map">임장 지도</a><a href="#sources">자료 출처</a></nav>
+    <nav class="topnav" aria-label="김해 가이드 메뉴"><a href="#ranking">개원 우선순위</a><a href="#nearby-institutions">표시기관 간이지도</a><a href="#field-map">임장 지도</a><a href="#sources">자료 출처</a></nav>
     <a class="map-return" href="../opening-guide/">분당권 가이드 ↗</a>
   </div></header>
   <main class="shell">
@@ -22,6 +22,7 @@
         <h1>가야대역에서<br><em>시작하는 임장</em></h1>
         <p class="intro-copy">김해신명초에서 출발해 두 원장이 함께 진료할 호실을 찾습니다. 삼계동과 도심의 의료기관·배후 단지·생활상권을 같은 반경으로 비교하세요.</p>
         <a class="beginner-link" href="#ranking">김해 개원 우선순위 <span aria-hidden="true">↓</span></a>
+        <a class="beginner-link gh-mobile-mini" href="#nearby-institutions">표시기관 간이지도 <span aria-hidden="true">↓</span></a>
       </div>
       <section class="route-card" aria-label="김해 후보지 노선도">
         <header><h2>임장 노선도</h2><span>역을 눌러 후보 분석 보기</span></header>
@@ -99,20 +100,39 @@
             </div>
             <p class="fine" x-text="'경쟁과 신고 인력은 '+clinicDate+' 명부로 비교합니다. '+housingNote"></p>
           </section>
-          <section class="reader-section" id="field-map"><div class="section-head"><h3>후보지 임장 지도</h3>
-            <label>표시 기관 <select aria-label="표시 기관" x-model="scope" @change="selected=null"><option value="all">한의원과 정형·통증 의원</option><option value="koreanClinic">한의원만</option><option value="clinic">정형·통증 의원만</option></select></label>
-            <label>개설·폐업 <select aria-label="개설·폐업" x-model="status" @change="selected=null"><option value="all">전체 이력</option><option value="new">연내 개설 · 운영 명부</option><option value="closed">연내 폐업</option></select></label>
-          </div>
-            <gimhae-field-map x-effect="$el.setSelection(site,rows,radius,selected,school)" @gimhae-facility="selected=$event.detail"></gimhae-field-map>
-            <div class="gh-provider" x-show="provider"><b x-text="provider?.name"></b> <span x-text="shortDate(provider?.openedOn)+' 개설'+(provider?.closedOn?' · '+provider.closedOn+' 폐업':'')"></span><p x-text="provider?.address"></p>
+          <section class="reader-section" id="nearby-institutions" aria-labelledby="nearby-title">
+            <div class="section-head"><h3 id="nearby-title">표시기관 간이지도</h3><span x-text="site.name+' 기준 · '+radiusLabel(radius)"></span></div>
+            <div class="gh-filters gh-directory-controls">
+              <label>표시 기관 <select aria-label="표시 기관" x-model="scope" @change="selected=null"><option value="all">한의원과 정형·통증 의원</option><option value="koreanClinic">한의원만</option><option value="clinic">정형·통증 의원만</option></select></label>
+              <label>개설·폐업 <select aria-label="개설·폐업" x-model="status" @change="selected=null"><option value="all">전체 이력</option><option value="new">연내 개설 · 운영 명부</option><option value="closed">연내 폐업</option></select></label>
+              <label>반경 <select aria-label="간이지도 반경" :value="radius" @change="setRadius(Number($event.target.value))"><template x-for="r in guideRadii" :key="r"><option :value="r" :selected="radius===r" x-text="radiusLabel(r)"></option></template></select></label>
+            </div>
+            <div class="distribution gh-distribution">
+              <clinic-distribution class="map-frame" x-effect="drawDistribution($el)" @distribution-select="selected=rows[$event.detail.index]?.id">
+                <div class="map-legend"><span class="koreanClinic">한의원</span><span class="clinic">정형·통증 의원</span><span class="opening-key">신규 개설</span><span class="closure-key">폐업</span></div>
+                <svg class="distribution-map" viewBox="0 0 260 240" tabindex="0" role="group" :aria-label="site.name+' 중심 '+radiusLabel(radius)+' 의료기관 분포도'"></svg>
+                <div class="distribution-tooltip" aria-hidden="true" hidden></div>
+                <div class="plot-picker" data-plot-picker hidden><div><b></b><button type="button" data-plot-close aria-label="같은 위치의 의료기관 목록 닫기">닫기</button></div><div data-plot-members></div></div>
+                <div class="plot-footer"><div class="map-foot"><span><i></i> 기준점</span><b x-text="site.name"></b></div>
+                  <div class="plot-tools" role="group" aria-label="간이지도 확대·축소">
+                    <button type="button" data-plot-zoom="out" aria-label="분포도 축소" disabled>−</button><output data-plot-level>1배</output><button type="button" data-plot-zoom="in" aria-label="분포도 확대">+</button><button type="button" data-plot-zoom="reset" disabled>전체 보기</button>
+                  </div>
+                </div>
+              </clinic-distribution>
+              <div class="nearby"><header><b x-text="'가까운 순 · '+number(rows.length,'곳')"></b><small>개설·폐업 연월</small></header>
+                <p x-show="!rows.length" class="fine">이 반경에서 선택한 조건의 기관 기록이 확인되지 않았습니다. 반경을 넓히거나 전체 이력을 선택하세요.</p>
+                <ul class="gh-directory gh-scroll"><template x-for="row in rows" :key="row.id"><li>
+                  <button type="button" @click="selected=row.id" :class="{'gh-closed':row.closedOn}" :aria-pressed="selected===row.id"><i :class="row.kind"></i><b x-text="row.name"></b><small x-show="isNew(row)" class="gh-new">NEW</small><small x-show="row.closedOn">폐업</small><span x-text="shortDate(row.closedOn || row.openedOn)"></span><em x-text="distance(row.meters)"></em></button>
+                </li></template></ul>
+              </div>
+            </div>
+            <div class="gh-provider" x-show="provider" aria-live="polite"><b x-text="provider?.name"></b> <span x-text="shortDate(provider?.openedOn)+' 개설'+(provider?.closedOn?' · '+provider.closedOn+' 폐업':'')"></span><p x-text="provider?.address"></p>
               <small x-text="provider ? label(provider)+(provider.nhisMatched?' · 공단 명부 대조':'') : ''"></small></div>
-            <details class="gh-details" open><summary x-text="'주변 의료기관 '+number(rows.length,'곳')+' · 가까운 순'"></summary>
-              <p x-show="!rows.length" class="fine">이 반경에서 선택한 조건의 기관 기록이 확인되지 않았습니다. 반경을 넓히거나 전체 이력을 선택하세요.</p>
-              <ul class="gh-directory gh-scroll"><template x-for="row in rows" :key="row.id"><li>
-                <button type="button" @click="selected=row.id" :class="{'gh-closed':row.closedOn}" :aria-pressed="selected===row.id"><i :class="row.kind"></i><b x-text="row.name"></b><small x-show="isNew(row)" class="gh-new">NEW</small><small x-show="row.closedOn">폐업</small><span x-text="shortDate(row.closedOn || row.openedOn)"></span><em x-text="distance(row.meters)"></em></button>
-              </li></template></ul>
-            </details>
             <p class="fine" x-text="'심평원 '+clinicDate+' 분기 명부 · 김해시 인허가 '+permitDate+' · 공단 한의원 대조 '+rosterDate+' · 거리는 역사 대표점 기준입니다.'"></p>
+          </section>
+          <section class="reader-section" id="field-map"><div class="section-head"><h3>후보지 임장 지도</h3><a class="gh-map-link" href="#nearby-institutions">표시 기관·반경 변경 ↑</a></div>
+            <gimhae-field-map x-effect="$el.setSelection(site,rows,radius,selected,school)" @gimhae-facility="selected=$event.detail"></gimhae-field-map>
+            <a class="gh-map-link" x-show="provider" href="#nearby-institutions" x-text="provider?.name+' · 간이지도에서 보기 ↑'"></a>
           </section>
           <section class="reader-section" id="visit"><div class="section-head"><h3>두 사람이 현장에서 볼 것</h3></div>
             <ol class="gh-steps"><template x-for="step in advice.steps"><li x-text="step"></li></template></ol>
