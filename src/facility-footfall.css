@@ -35,6 +35,11 @@ facility-footfall > frontage-observation { order:1; grid-column:1 / -1; }
 }
 .provider-period, .provider-unknowns { font-size:11px; line-height:1.5; }
 .provider-period:empty { display:none; }
+.provider-market-summary { display:grid; gap:2px; margin-block:2px; padding-block:5px; border-block:1px solid var(--line,#c9d8d3); font-size:12px; line-height:1.4; }
+.provider-market-summary b { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.provider-market-summary.has-estimate b { color:var(--mint,#146951); font-size:16px; }
+.provider-market-summary [data-sales-context] { font-size:11px; }
+.provider-market-summary [data-sales-context]:empty { display:none; }
 .provider-unknowns { display:flex; flex-wrap:wrap; gap:2px 10px; }
 .provider-unknowns > span { color:var(--fact-accent); }
 .provider-unknowns > span + span { color:var(--rail-fact,#225486); }
