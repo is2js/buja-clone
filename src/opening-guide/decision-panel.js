@@ -4,7 +4,7 @@ const tabs = [
   {id:'preparation', label:'개원 준비'},
 ];
 
-export function decisionPanel() {
+export function decisionPanel(candidateKey = 'siteId') {
   let closeTimer;
   let watching = false;
   let skipFocus = false;
@@ -14,7 +14,7 @@ export function decisionPanel() {
     tabs, tab:'overview', opened:false, pinned:false, position:{},
     init(){
       reposition = () => { if(this.opened) this.place(); };
-      this.$watch('siteId', () => { if (this.opened) this.dismiss(); });
+      this.$watch(candidateKey, () => { if (this.opened) this.dismiss(); });
     },
     destroy(){
       cancelClose();

@@ -18,9 +18,15 @@
 .gh-filters {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .gimhae label {font-size:13px;color:var(--muted)}
 .gimhae select {padding:6px 9px;background:#112429;border:1px solid var(--line-light);border-radius:4px}
-.gimhae .station-row em {font-size:11px;color:var(--gold);white-space:nowrap}
-.gimhae .station-row>i {background:var(--rail);border-color:var(--rail)}
-.gh-tag {font-size:15px;color:var(--gold)}
+.gimhae .transit-disc i,.gimhae .catalog-swatches i {background:var(--rail)}
+.gimhae .gh-catchment {grid-template-columns:repeat(2,minmax(0,1fr))}
+.gimhae .field-map-panel {margin-top:20px}
+.gimhae .reader-heading .title-row>a {color:var(--mint);font-size:13px;text-underline-offset:3px}
+.gimhae .reader-heading .title-row {flex-wrap:wrap}
+.gimhae .decision-line {margin-bottom:0}
+.gimhae #station-traffic a {color:var(--mint);text-decoration:underline;text-underline-offset:3px}
+.gimhae #sources ul {padding-left:20px}
+.gimhae #sources li {margin:6px 0}
 .gh-first {display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;border-left:2px solid var(--gold);padding:8px 12px;margin:9px 0 12px;background:#e1b96309;font-size:13px}
 .gh-first b,.gh-sensitivity {color:var(--gold)}.gh-first a {color:var(--mint);margin-left:auto}.gh-sensitivity {margin-bottom:9px;font-size:13px}
 .gh-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:12px 0;background:var(--line);border:1px solid var(--line)}
@@ -64,8 +70,7 @@
   .gimhae .gh-distribution {grid-template-columns:minmax(0,1fr)}
   .gimhae .cover {gap:12px}.gimhae .rail-diagram {height:166px;margin:26px 10px 0}
   .gimhae .station-list {display:flex;overflow-x:auto;gap:4px}
-  .gimhae .station-row {width:auto;min-width:93px;flex-shrink:0;flex-wrap:wrap;justify-content:center;gap:2px 4px}
-  .gimhae .station-row em {margin-left:0}
+  .gimhae .station-row {width:auto;min-width:93px;flex-shrink:0}
   .gimhae .rank-layout {grid-template-columns:1fr}.gimhae .rank-row {width:100%}
   .gh-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
   .gh-metrics>div {padding:10px}

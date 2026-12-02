@@ -20,7 +20,7 @@ function readRows(area){
 class RegionalVisitBook extends HTMLElement{
   connectedCallback(){
     if(this.form)return;
-    this.innerHTML='<details class="rg-details"><summary>후보 호실 수첩 · 방문 기록</summary><small data-scope></small><div class="rg-saved"></div>'+
+    this.innerHTML='<details open class="rg-details"><summary>후보 호실 수첩 · 방문 기록</summary><small data-scope></small><div class="rg-saved"></div>'+
       '<button type="button" data-new>호실 추가</button><form class="rg-room" hidden>'+
       '<label>호실 이름<input name="label" required maxlength="100"></label><label>방문일<input type="date" name="visited"></label>'+
       '<label>도로명주소<input name="address" maxlength="180"></label><label>층·호<input name="unit" maxlength="60"></label>'+
@@ -29,7 +29,7 @@ class RegionalVisitBook extends HTMLElement{
       '<label>하차·주차·승강기<input name="access" maxlength="200"></label><label class="rg-wide">현장 메모<textarea name="note" rows="2" maxlength="1200"></textarea></label>'+
       '<details class="rg-wide"><summary>현장에서 확인한 항목</summary><div data-checks></div></details>'+
       '<div class="rg-wide"><button type="submit">호실 저장</button> <button type="button" data-cancel>닫기</button> <button type="button" data-remove hidden>저장 기록 삭제</button></div></form>'+
-      '<p role="status"></p></details><opening-rent-check></opening-rent-check>';
+      '<p role="status"></p></details>';
     this.form=this.querySelector('form');this.list=this.querySelector('.rg-saved');this.message=this.querySelector('[role=status]');
     this.pending=new Map();
     const checks=this.querySelector('[data-checks]');
@@ -56,7 +56,6 @@ class RegionalVisitBook extends HTMLElement{
     if(this.area && !this.form.hidden)this.pending.set(this.area,this.draft());
     this.area=area;this.name=name;
     this.querySelector('[data-scope]').textContent=name+' · 이 브라우저에 저장';
-    this.querySelector('opening-rent-check').setCandidate(area,name);
     this.form.hidden=true;this.message.textContent='';this.reload();
     if(this.pending.has(area))this.edit(this.pending.get(area));
   }
@@ -74,13 +73,13 @@ class RegionalVisitBook extends HTMLElement{
     this.scrollIntoView({block:'nearest'});
   }
   edit(row){
-    this.id=row.id || crypto.randomUUID();this.form.reset();
+    this.roomId=row.id || crypto.randomUUID();this.form.reset();
     for(const key of fields)if(row[key])this.form.elements[key].value=row[key];
     for(const input of this.form.querySelectorAll('[data-check]'))input.checked=row.checks?.includes(input.dataset.check)===true;
-    this.querySelector('[data-remove]').hidden=!this.rows.some(r=>r.id===this.id);
+    this.querySelector('[data-remove]').hidden=!this.rows.some(r=>r.id===this.roomId);
     this.form.hidden=false;this.message.textContent='';this.form.elements.label.focus({preventScroll:true});
   }
-  draft(){return {id:this.id,checks:[...this.form.querySelectorAll('[data-check]:checked')].map(i=>i.dataset.check),
+  draft(){return {id:this.roomId,checks:[...this.form.querySelectorAll('[data-check]:checked')].map(i=>i.dataset.check),
     ...Object.fromEntries(fields.map(k=>[k,this.form.elements[k].value.trim()]))};}
   save(){
     const row=this.draft();
@@ -94,7 +93,7 @@ class RegionalVisitBook extends HTMLElement{
   }
   remove(){
     if(!window.confirm('이 호실의 저장 기록을 삭제할까요?'))return;
-    try{localStorage.removeItem(storageKey(this.area,this.id));}
+    try{localStorage.removeItem(storageKey(this.area,this.roomId));}
     catch{this.message.textContent='삭제하지 못했습니다.';return;}
     this.form.hidden=true;this.pending.delete(this.area);this.reload();this.message.textContent='기록을 삭제했습니다.';
   }

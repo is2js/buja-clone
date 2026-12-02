@@ -11,10 +11,14 @@ import {providerLayers,buildingsFor,visitBuildings} from '../regional-guide/fiel
 import {orderDirectory} from '../regional-guide/context.js';
 import {regionalSources,uniqueSources} from '../regional-guide/sources.js';
 import '../regional-guide/comparison.js';
+import '../regional-guide/decision.js';
+import {followGuideHash,sameGuideHash,showGuideSection} from '../regional-guide/navigation.js';
 import './field-map.js';
 import '../opening-guide/distribution-plot.js';
 import '../opening-guide/style.css';
 import '../opening-guide/distribution-plot.css';
+import '../opening-guide/catalog.css';
+import '../opening-guide/visit-survey.css';
 import './style.css';
 
 const sites = evaluateCatchments(transit,clinics,trade,housing);
@@ -45,13 +49,31 @@ function defaultSelection() {
 
 Alpine.data('gimhaeGuide',()=>({
   ...defaultSelection(),sites,school:transit.school,sources,guideRadii,routeLayout,
-  preview:null,selected:null,scope:'all',status:'all',order:'distance',note:'',saveMessage:'',permitDate,
+  sectionId:location.hash.slice(1),rankingOpen:false,preview:null,selected:null,scope:'all',status:'all',order:'distance',note:'',saveMessage:'',permitDate,
   clinicDate:clinics.source.asOf,shopDate:trade.source.asOf,brokerDate:brokers.source.asOf,
   housingNote:housing.coverage,rosterDate:clinics.coverage.nhis.checkedOn,licensingUrl:clinics.coverage.licensingUrl,
-  init(){this.loadNote();},
+  init(){this.loadNote();this.$nextTick(()=>this.followHash());},
+  sameGuideHash,
+  followHash(){
+    this.sectionId=location.hash.slice(1);
+    followGuideHash(id=>{if(id==='ranking')this.rankingOpen=true;});
+  },
   get site(){return byId.get(this.id);},
   get advice(){return visitNotes[this.id];},
   get ranked(){return results.get(this.practice+this.radius);},
+  get practiceLabel(){return this.practice==='western'?'정형·통증 의원':'통증 한의원';},
+  get trafficSource(){return transit.sources.find(s=>s.id===this.site.traffic.sourceId);},
+  get decision(){
+    const summary=[{label:'등록 의료기관',value:'한의원 '+this.number(this.ring.korean,'곳')+' · 정형·통증 의원 '+this.number(this.ring.musculoskeletal,'곳')},
+      {label:'확인 배후 단지',value:this.number(this.apartments.households,'세대')+' · '+this.number(this.apartments.complexCount,'개 단지')},
+      {label:'역 전체 승하차',value:this.site.traffic.period+' 일평균 '+this.number(this.site.traffic.daily,'건')},
+      {label:'조사 의견',value:this.advice.view}];
+    const scores=this.score.components.filter(part=>part.included).map(part=>({label:part.label,
+      value:this.number(part.points,'점')+' / '+part.max+'점 · '+part.raw}));
+    scores.unshift({label:this.score.comparison?'비교 범위':'합산 점수',value:this.score.comparison?'경전선 KTX · 별도 비교':this.number(this.score.score,'점')+' / '+this.score.maxScore+'점'});
+    return {name:this.site.name,rank:this.practiceLabel+' · '+radiusLabel(this.radius)+' · '+this.rankText(this.score),overview:summary,scores,
+      visit:[...this.advice.steps.map((step,i)=>({label:'현장 '+(i+1),value:step})),{label:'중개사에게 묻기',value:this.advice.question}]};
+  },
   get score(){return this.ranked.find(s=>s.siteId===this.id);},
   get previewScore(){return this.ranked.find(s=>s.siteId===this.preview) || this.score;},
   get ring(){return this.site.rings[this.radius];},
@@ -85,12 +107,29 @@ Alpine.data('gimhaeGuide',()=>({
   isNew(row){return !row.closedOn && registeredThisYear(row.openedOn);},
   shortDate(date){return date ? date.slice(2,4)+'. '+date.slice(5,7) : '개설일 미확인';},
   label(row){return row.kind==='koreanClinic'?'한의원':row.departments.join('·')+' 신고 의원';},
-  read(id,scroll=false){if(!byId.has(id))return;this.id=id;this.selected=null;this.preview=null;this.scope='all';this.status='all';this.sync();this.loadNote();
-    if(scroll)this.$nextTick(()=>document.querySelector('#analysis-title').scrollIntoView({block:'start'}));},
+  pick(id){
+    if(!byId.has(id) || this.id===id)return;
+    this.id=id;this.selected=null;this.preview=null;this.scope='all';this.status='all';
+    this.sync();this.loadNote();
+    this.$nextTick(()=>this.revealCatalogRow());
+  },
+  revealCatalogRow(){
+    const list=this.$refs.catalog,selected=list?.querySelector('[aria-pressed="true"]');
+    if(!selected)return;
+    const row=selected.getBoundingClientRect(),frame=list.getBoundingClientRect();
+    if(row.left<frame.left || row.right>frame.right)list.scrollLeft+=row.left-frame.left-(frame.width-row.width)/2;
+    if(row.top<frame.top || row.bottom>frame.bottom)list.scrollTop+=row.top-frame.top-(frame.height-row.height)/2;
+  },
+  selectFromCatalog(id){this.read(id,'field-map');},
+  read(id,target){
+    if(!byId.has(id))return;
+    this.pick(id);this.rankingOpen=false;this.sectionId=target;this.sync();
+    this.$nextTick(()=>{this.revealCatalogRow();showGuideSection(target);});
+  },
   setRadius(r){if(!guideRadii.includes(r))return;this.radius=r;this.selected=null;this.preview=null;this.sync();},
   setPractice(p){this.practice=p;this.preview=null;this.sync();},
   sync(){const url=new URL(location.href);url.searchParams.set('site',this.id);url.searchParams.set('radius',this.radius);
-    url.searchParams.set('practice',this.practice);history.replaceState(null,'',url);},
+    url.searchParams.set('practice',this.practice);history.replaceState(history.state,'',url);},
   loadNote(){try{this.note=localStorage.getItem('gimhae-visit:'+this.id) || '';}catch{this.note='';}this.saveMessage='';},
   writeNote(){try{localStorage.setItem('gimhae-visit:'+this.id,this.note);this.saveMessage='이 기기에 저장했습니다.';}
     catch{this.saveMessage='이 브라우저에서는 저장할 수 없습니다.';}},

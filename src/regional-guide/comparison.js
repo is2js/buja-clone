@@ -29,11 +29,17 @@ const regionColumns = [
 
 class RegionalComparison extends HTMLElement {
   connectedCallback(){
-    if (this.comparison) return;
+    if (this.firstElementChild) return;
     this.classList.add('rc-guide');
-    this.dialogue=this.disclosure('동행 설명 시나리오');
-    this.comparison=this.disclosure('후보지 비교표');
-    this.append(this.dialogue.details,this.comparison.details);
+    const mode=this.getAttribute('mode');
+    if (mode!=='table') {
+      this.dialogue=this.disclosure('동행 설명 시나리오');
+      this.append(this.dialogue.details);
+    }
+    if (mode!=='scenario') {
+      this.comparison=this.disclosure('후보지 비교표');
+      this.append(mode==='table' ? this.comparison.content : this.comparison.details);
+    }
   }
   disclosure(title){
     const details=el('details'), summary=el('summary',title), content=el('div',null,'rc-content');
@@ -69,7 +75,7 @@ class RegionalComparison extends HTMLElement {
     this.tables([{level:'site',title:'김해 경전철 후보역과 진영역 · '+range,rows,columns,id,
       note:direct+' 개원 기준입니다. 진영역은 간선여객 비교용입니다. 겹치는 역 반경은 같은 기관이나 단지를 함께 포함할 수 있습니다. 승하차는 역 전체 기준입니다.'}]);
   }
-  setNamhae(townRanks, riRanks, townCode, riCode, kind) {
+  setNamhae(townRanks, riRanks, townCode, riCode, kind, office = null) {
     if(!Array.isArray(townRanks) || !Array.isArray(riRanks)) return;
     this.connectedCallback();
     const towns=regionalCounts(townRanks), villages=regionalCounts(riRanks);
@@ -79,17 +85,26 @@ class RegionalComparison extends HTMLElement {
     const localSupply=selected.unknown ? '등록주소를 확정하지 못한 기관이 있어요. 주소가 확인된 '+label+'은 '+n(selected.competitors,'곳')+'이에요.'
       : '등록주소 기준 '+label+'은 '+n(selected.competitors,'곳')+'이에요.';
     const access=Number.isFinite(selected.seniors)?'65세 이상 주민 '+n(selected.seniors,'명')+'이 사는 지역이에요.':'연령별 주민 자료가 비어 있어요.';
-    this.scenario(name,[
+    if (office) {
+      const range=radiusLabel(office.radius);
+      const competitors=kind==='clinic' ? office.western : office.korean;
+      this.scenario(office.name+' · '+range,[
+        ['출발 전 · 첫 가설',`“군청 ${range} 안에서 확인한 등록 업소는 ${n(office.shops,'곳')}이고 ${label}은 ${n(competitors,'곳')}이에요. 어느 길에서 걸어오는 사람이 후보 건물 쪽으로 이어지는지 봐요.”`],
+        ['현장에서 · 두 사람의 역할','“한 사람은 군청에서 상가 입구까지 걷고, 다른 사람은 버스정류장과 주차장에서 같은 입구까지 걸어봐요. 횡단 대기와 승강기까지 걸린 시간을 적어 두죠.”'],
+        ['귀가 전 · 다시 볼 조건','“중개사가 확인한 층·호와 비용을 기록해 두고, 같은 길을 평일 오후와 토요일에도 비교해요.”'],
+      ],'군청 직선 반경에 포함된 업소 수로 호실 앞 유동인구를 추산할 수 없습니다. 건물 입구의 실제 통행과 임대 조건을 확인하세요.');
+    } else this.scenario(name,[
       ['출발 전 · 첫 가설','“'+name+'에는 등록 주민 '+n(selected.people,'명')+', 상권 명부에 업소 '+n(selected.shops,'곳')+'이 있어요. 장보기나 통원 길이 실제로 후보 호실 앞을 지나는지 보러 가요.”'],
       ['현장에서 · 두 사람의 역할','“'+localSupply+' '+access+' 한 사람은 가까운 기관에서 후보 상가까지 걷고, 한 사람은 버스 하차점과 주차장에서 현관까지 이동 시간을 재 봐요.”'],
       ['귀가 전 · 다시 볼 조건','“같은 곳을 평일 장보기 시간과 조용한 시간에 한 번씩 봐요. 어느 쪽에서 오는 주민에게 더 편한지, 두 사람이 고른 호실의 임대료·관리비·주차 조건과 함께 적어 둬요.”'],
     ],'지역 전체의 주민과 업소가 많아도 개별 호실을 지나는 통행량은 따로 확인해야 합니다. 인접 리로 가는 길, 부부 두 명의 진료 공간, 해당 층·호의 용도와 임대조건을 확인하지 못하면 계약 판단을 보류하세요.');
     this.tables([
-      {level:'town',title:'남해군 읍·면 비교',rows:towns,columns:regionColumns,id:townCode,note:label+' 개원 기준 · 군 전체 읍·면을 같은 산식으로 비교합니다.'},
-      {level:'ri',title:town.name+' 법정리 비교',rows:villages,columns:regionColumns,id:riCode,note:town.name+' 소속 법정리 사이의 순위입니다. 의료기관은 등록주소, 인구와 업소는 해당 법정리 전체 기준입니다.'},
+      {level:'town',title:'남해군 읍·면 비교',rows:towns,columns:regionColumns,id:office?null:townCode,note:label+' 개원 기준 · 군 전체 읍·면을 같은 산식으로 비교합니다.'},
+      {level:'ri',title:town.name+' 법정리 비교',rows:villages,columns:regionColumns,id:office?null:riCode,note:town.name+' 소속 법정리 사이의 순위입니다. 의료기관은 등록주소, 인구와 업소는 해당 법정리 전체 기준입니다.'},
     ]);
   }
   scenario(name,steps,hold){
+    if (!this.dialogue) return;
     const box=this.dialogue.content, list=el('ol',null,'rc-steps');
     for(const [topic,prompt] of steps){
       const item=el('li');
@@ -101,6 +116,7 @@ class RegionalComparison extends HTMLElement {
     box.replaceChildren(el('h4',name),list,decision);
   }
   tables(groups){
+    if (!this.comparison) return;
     const body=this.comparison.content;
     const focus = body.contains(document.activeElement) ? document.activeElement.dataset : null;
     const sections=groups.map(({level,title,rows,columns,id,note})=>{

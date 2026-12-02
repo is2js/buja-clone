@@ -56,3 +56,16 @@
 .nh-field-modes button{padding:7px 10px;min-height:42px;border-radius:4px;font-size:14px}
 .nh-field-modes button[aria-pressed=true]{background:#23433e;color:#dcf2e9}
 .nh-selected-marker a{display:block;text-decoration:underline;text-underline-offset:2px}
+.nh-rank-intro {display:flex;gap:10px 22px;align-items:center;flex-wrap:wrap;margin:13px 0}
+.nh-hero-links .nh-mobile-link {display:none}
+@media(max-width:740px){.nh-hero-links .nh-mobile-link {display:inline-flex}}
+@media(min-width:741px) and (max-width:950px){.namhae .topnav a {padding:0 6px}}
+.nh-catalog-ri {display:grid;gap:5px;margin:8px 14px 14px;padding-top:7px;border-top:1px solid var(--line)}
+.nh-catalog-ri select {width:100%;min-width:0}
+.namhae .decision-line {flex-wrap:wrap}.namhae .decision-line a {margin-left:auto}
+.namhae .reader-section>regional-neighborhood,.namhae .reader-body>regional-comparison {display:block;margin-top:15px}
+.namhae .catalog-rank {margin-left:auto}
+.namhae .station-row>i {background:#74aca0}
+.namhae #station-traffic li,.namhae #site-premises>p,.namhae #sources>p {font-size:14px;color:var(--muted);margin:7px 0}
+.namhae #field-map-title:focus,.namhae #site-name:focus {outline-offset:4px}
+@media(max-width:740px){.nh-catalog-ri {display:flex;align-items:center;gap:8px;margin:0 12px 10px}.nh-catalog-ri select {width:auto;min-height:40px}.namhae .station-row {min-height:44px}}

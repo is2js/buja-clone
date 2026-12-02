@@ -9,11 +9,16 @@
   <link rel="icon" href="../src/shinbundang-line.svg?no-inline" type="image/svg+xml">
   <script type="module" src="../src/gimhae-guide/main.js"></script>
 </head>
-<body x-data="gimhaeGuide" class="gimhae">
+<body x-data="gimhaeGuide" class="gimhae" @hashchange.window="followHash()" @click="if(sameGuideHash($event)) followHash()">
   <a class="skip" href="#analysis">후보 분석으로 이동</a>
   <header class="topbar"><div class="top-inner">
     <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>돌범 부동산 지도</b></a>
-    <nav class="topnav" aria-label="김해 가이드 메뉴"><a href="#ranking">개원 우선순위</a><a href="#nearby-institutions">표시기관 간이지도</a><a href="#field-map">임장 지도</a><a href="#sources">자료 출처</a></nav>
+    <nav class="topnav" aria-label="김해 가이드 메뉴">
+      <a href="#ranking" @click="rankingOpen=true" :aria-current="sectionId==='ranking'?'location':null">개원 우선순위</a>
+      <a href="#field-map" :aria-current="sectionId==='field-map'?'location':null">임장 지도</a>
+      <a href="#compare" @click="$refs.compare.open=true" :aria-current="sectionId==='compare'?'location':null">후보지 비교</a>
+      <a href="#visit" @click="$refs.visit.open=true" :aria-current="sectionId==='visit'?'location':null">현장 체크</a>
+    </nav>
     <a class="map-return" href="../opening-guide/">분당권 가이드 ↗</a>
     <a class="map-return" href="../namhae-guide/">남해군 가이드 ↗</a>
   </div></header>
@@ -22,7 +27,7 @@
       <div class="cover-intro"><p class="eyebrow"><i></i> 김해 개원 입지 가이드</p>
         <h1>가야대역에서<br><em>시작하는 임장</em></h1>
         <p class="intro-copy">김해신명초에서 출발해 두 원장이 함께 진료할 호실을 찾습니다. 삼계동과 도심의 의료기관·배후 단지·생활상권을 같은 반경으로 비교하세요.</p>
-        <a class="beginner-link" href="#ranking">김해 개원 우선순위 <span aria-hidden="true">↓</span></a>
+        <a class="beginner-link" href="#ranking" @click="rankingOpen=true">김해 개원 우선순위 <span aria-hidden="true">↓</span></a>
         <a class="beginner-link gh-mobile-mini" href="#nearby-institutions">표시기관 간이지도 <span aria-hidden="true">↓</span></a>
       </div>
       <section class="route-card" aria-label="김해 후보지 노선도">
@@ -36,26 +41,30 @@
           <span class="pass-stop">박물관</span>
           <template x-for="s in sites" :key="s.id">
             <button type="button" class="rail-stop" :class="s.id==='jinyeong'?'ktx above':'bgl'" :style="{left:routeLayout[s.id][0]+'%',top:routeLayout[s.id][1]+'%'}"
-              :aria-pressed="id===s.id" @click="read(s.id,true)"><i></i><b x-text="s.name"></b></button>
+              :aria-pressed="id===s.id" @click="read(s.id,'analysis')"><i></i><b x-text="s.name"></b></button>
           </template>
         </div>
         <footer><div class="line-keys"><span><i class="bgl"></i>부산김해경전철</span><span><i class="ktx"></i>경전선 KTX</span></div><small>진영역은 별도 이동 · 개략도</small></footer>
       </section>
     </header>
     <noscript>후보별 집계와 지도를 보려면 JavaScript를 켜 주세요.</noscript>
-    <section id="ranking" class="wide-panel gh-ranking" x-cloak>
-      <div class="section-head"><div><p class="section-kicker">김해권 비교</p><h2>먼저 임장할 후보지</h2></div>
+    <section id="ranking" class="wide-panel rank-panel gh-ranking" aria-labelledby="ranking-title" x-cloak>
+      <h2 id="ranking-title"><button type="button" class="ranking-trigger" aria-controls="ranking-content" :aria-expanded="rankingOpen" @click="rankingOpen=!rankingOpen">
+        <span>먼저 임장할 후보지</span><span class="ranking-action" aria-hidden="true" x-text="rankingOpen?'접기':'펼치기'"></span>
+      </button></h2>
+      <div id="ranking-content" x-show="rankingOpen">
+      <div class="section-head">
         <div class="gh-filters">
           <div class="seg" role="group" aria-label="개원 유형"><button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button><button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button></div>
           <label>반경 <select aria-label="비교 반경" :value="radius" @change="setRadius(Number($event.target.value))"><template x-for="r in guideRadii" :key="r"><option :value="r" :selected="radius===r" x-text="radiusLabel(r)"></option></template></select></label>
         </div>
       </div>
       <p class="fine">경전철 네 역은 분당권과 같은 70점 기준으로 비교합니다. 역이나 점수에 마우스를 올리면 근거를, 누르면 아래에서 해당 생활권 분석을 볼 수 있습니다.</p>
-      <p class="gh-first" x-show="ranked[0].rank===1"><b x-text="'첫 답사 후보 · '+ranked[0].siteName"></b> <span x-text="radiusLabel(radius)+'에서 한의원 '+number(sites.find(s=>s.id===ranked[0].siteId).rings[radius].korean,'곳')+' · 확인된 아파트 '+number(sites.find(s=>s.id===ranked[0].siteId).housing[radius].households,'세대')"></span> <a :href="'?site='+ranked[0].siteId+'&amp;radius='+radius+'&amp;practice='+practice+'#analysis'" @click.prevent="read(ranked[0].siteId,true)">분석 보기 ↓</a></p>
+      <p class="gh-first" x-show="ranked[0].rank===1"><b x-text="'첫 답사 후보 · '+ranked[0].siteName"></b> <span x-text="radiusLabel(radius)+'에서 한의원 '+number(sites.find(s=>s.id===ranked[0].siteId).rings[radius].korean,'곳')+' · 확인된 아파트 '+number(sites.find(s=>s.id===ranked[0].siteId).housing[radius].households,'세대')"></span> <a :href="'?site='+ranked[0].siteId+'&amp;radius='+radius+'&amp;practice='+practice+'#analysis'" @click.prevent="read(ranked[0].siteId,'site-reader')">분석 보기 ↓</a></p>
       <div class="rank-layout">
         <ol class="rank-list" aria-label="김해 답사 순위"><template x-for="row in ranked" :key="row.siteId"><li>
           <button type="button" class="rank-row" :class="{'gh-comparison':row.comparison}" :aria-pressed="previewScore.siteId===row.siteId"
-            @pointerenter="if($event.pointerType==='mouse')preview=row.siteId" @pointerleave="preview=null" @focus="preview=row.siteId" @blur="preview=null" @click="read(row.siteId,true)">
+            @pointerenter="if($event.pointerType==='mouse')preview=row.siteId" @pointerleave="preview=null" @focus="preview=row.siteId" @blur="preview=null" @click="read(row.siteId,'site-reader')">
             <span class="rank-num" x-text="row.comparison?'KTX':rankText(row)"></span><b x-text="row.siteName"></b>
             <span class="rank-track" aria-hidden="true"><i :style="{width:row.comparison?'0%':(100*row.score/row.maxScore)+'%'}"></i></span><strong x-text="row.comparison?'별도 비교':number(row.score,'점')"></strong>
           </button>
@@ -73,36 +82,39 @@
           </details>
         </div>
       </div>
+      </div>
     </section>
-    <section class="analysis" id="analysis" x-cloak>
+
+    <section class="analysis" id="analysis" aria-label="후보 분석" x-cloak>
       <aside class="catalog"><header><p class="section-kicker">김해 생활권</p><h2>후보지 목록</h2></header>
-        <div class="station-list"><template x-for="s in sites" :key="s.id"><button type="button" class="station-row" :aria-pressed="id===s.id" @click="read(s.id,true)">
-          <i :class="s.id==='jinyeong'?'ktx':'bgl'"></i><span><b x-text="s.name"></b><small x-text="s.line"></small></span><em x-text="rankText(ranked.find(row=>row.siteId===s.id))"></em>
+        <details class="catalog-key"><summary>노선 색상</summary><div class="catalog-swatches"><span><i class="bgl" aria-hidden="true"></i>부산김해경전철</span><span><i class="ktx" aria-hidden="true"></i>경전선 KTX</span></div></details>
+        <div class="station-list" x-ref="catalog" aria-label="후보지 선택"><template x-for="s in sites" :key="s.id"><button type="button" class="station-row" :aria-pressed="id===s.id" @click="selectFromCatalog(s.id)">
+          <span class="transit-disc" aria-hidden="true"><i :class="s.id==='jinyeong'?'ktx':'bgl'"></i></span>
+          <span class="catalog-station"><b x-text="s.name"></b><small class="station-lines" x-text="s.line"></small></span>
+          <span class="catalog-rank" x-text="rankText(ranked.find(row=>row.siteId===s.id))"></span>
         </button></template></div>
       </aside>
-      <article class="reader">
-        <header class="reader-heading"><p class="site-meta"><span x-text="advice.area"></span><span x-text="radiusLabel(radius)+' 생활권'"></span></p>
-          <div class="title-row"><h2 id="analysis-title" tabindex="-1" x-text="site.name"></h2><strong class="gh-tag" x-text="rankText(score)"></strong></div>
-          <p class="gh-sensitivity" x-text="sensitivity"></p>
-          <p class="headline" x-text="advice.view"></p>
+      <article class="reader" id="site-reader" aria-labelledby="analysis-title">
+        <header class="reader-heading"><p class="site-meta"><span x-text="advice.area"></span><span x-text="site.line"></span></p>
+          <div class="title-row"><h2 id="analysis-title" tabindex="-1" x-text="site.name"></h2>
+            <regional-decision></regional-decision><a href="#field-map">아래 임장 지도 ↓</a>
+          </div>
           <p class="fine" x-text="id==='gayadae'?school.name+' · '+school.address+' · 역에서 직선 '+distance(schoolMeters):'가야대역에서 직선 '+distance(anchorDistance)+' · '+site.address"></p>
+          <p class="decision-line"><i></i><strong x-text="practiceLabel+' · '+radiusLabel(radius)+' · '+rankText(score)"></strong></p>
         </header>
         <div class="reader-body">
-          <section class="reader-section"><div class="section-head"><h3>경쟁과 배후세대</h3><span x-text="'역사 대표점에서 직선 '+radiusLabel(radius)"></span></div>
-            <div class="gh-metrics">
-              <div><span>한의원</span><strong x-text="number(ring.korean,'곳')"></strong><small x-text="'신고 한의사 '+number(site.staffing[radius].korean.practitioners,'명')"></small></div>
-              <div><span>정형·통증 신고 의원</span><strong x-text="number(ring.musculoskeletal,'곳')"></strong><small>두 과 중복 신고는 1곳</small></div>
-              <div><span>확인된 배후 아파트</span><strong x-text="number(apartments.households,'세대')"></strong><small x-text="'위치·세대수 대조 '+number(apartments.complexCount,'개 단지')"></small>
-                <details x-show="apartments.complexCount" class="gh-details"><summary>단지 목록</summary><ul class="gh-scroll"><template x-for="a in apartments.complexes" :key="a.id"><li><b x-text="a.name"></b> <span x-text="number(a.households,'세대')+' · '+distance(a.meters)"></span></li></template></ul></details>
-              </div>
-              <div><span>등록 상가업소</span><strong x-text="number(shops.shops,'곳')"></strong><small x-text="localMix"></small></div>
-              <div><span>역 하루 평균 승하차</span><strong x-text="number(site.traffic.daily,'건')"></strong><small x-text="site.traffic.period+' · '+site.traffic.scope"></small></div>
-              <div><span>올해 인허가 변동</span><strong x-text="'개설 '+newCount+' · 폐업 '+closedCount"></strong><small x-text="permitDate+'까지 확인 · 한의원과 정형·통증 신고 의원 · 총점 미반영'"></small></div>
-            </div>
-            <p class="fine" x-text="'경쟁과 신고 인력은 '+clinicDate+' 명부로 비교합니다. '+housingNote"></p>
-          </section>
+          <div class="controls">
+            <fieldset><legend>개원 유형</legend><div class="seg"><button type="button" :aria-pressed="practice==='korean'" @click="setPractice('korean')">통증 한의원</button><button type="button" :aria-pressed="practice==='western'" @click="setPractice('western')">정형·통증 의원</button></div></fieldset>
+            <fieldset><legend>기준점 반경</legend><div class="seg"><template x-for="r in guideRadii" :key="r"><button type="button" :aria-pressed="radius===r" @click="setRadius(r)" x-text="radiusLabel(r)"></button></template></div></fieldset>
+          </div>
           <section class="reader-section" id="nearby-institutions" aria-labelledby="nearby-title">
-            <div class="section-head"><h3 id="nearby-title">표시기관 간이지도</h3><span x-text="site.name+' 기준 · '+radiusLabel(radius)"></span></div>
+            <div class="section-head"><h3 id="nearby-title">주변 의료기관</h3><span x-text="site.name+' 기준 · '+radiusLabel(radius)"></span></div>
+            <div class="metrics">
+              <div class="metric"><span>한의원</span><strong x-text="number(ring.korean)"></strong><small>곳</small></div>
+              <div class="metric"><span>신고 한의사</span><strong x-text="number(site.staffing[radius].korean.practitioners)"></strong><small>명</small></div>
+              <div class="metric"><span>정형·통증 신고 의원</span><strong x-text="number(ring.musculoskeletal)"></strong><small>곳</small></div>
+            </div>
+            <p class="fine" x-text="'올해 인허가 · 개설 '+newCount+'곳 · 폐업 '+closedCount+'곳 · '+permitDate+'까지 확인'"></p>
             <div class="gh-filters gh-directory-controls">
               <label>목록 정렬 <select x-model="order"><option value="distance">가까운 순</option><option value="opened">최근 개설·폐업 순</option></select></label>
               <label>표시 기관 <select aria-label="표시 기관" x-model="scope" @change="selected=null"><option value="all">한의원과 정형·통증 의원</option><option value="koreanClinic">한의원만</option><option value="clinic">정형·통증 의원만</option></select></label>
@@ -135,16 +147,26 @@
             <regional-provider-context x-effect="$el.setSelection('gimhae',provider,radius)"></regional-provider-context>
             <p class="fine" x-text="'심평원 '+clinicDate+' 분기 명부 · 김해시 인허가 '+permitDate+' · 공단 한의원 대조 '+rosterDate+' · 거리는 역사 대표점 기준입니다.'"></p>
           </section>
-          <section class="reader-section" id="field-map"><div class="section-head"><h3>후보지 임장 지도</h3><a class="gh-map-link" href="#nearby-institutions">표시 기관·반경 변경 ↑</a></div>
-            <gimhae-field-map x-effect="$el.setSelection(site,rows,radius,selected,school,mapLayers)" @gimhae-facility="selected=$event.detail"></gimhae-field-map>
-            <a x-show="provider" class="gh-map-link" href="#provider-details" x-text="provider?.name+' · 의료인력·매출 카드 ↑'"></a>
+          <section class="reader-section" id="catchment"><div class="section-head"><h3>상권과 배후 세대</h3><span x-text="site.name+' · '+radiusLabel(radius)"></span></div>
+            <div class="gh-metrics gh-catchment">
+              <div><span>확인된 배후 아파트</span><strong x-text="number(apartments.households,'세대')"></strong><small x-text="'위치·세대수 대조 '+number(apartments.complexCount,'개 단지')"></small>
+                <details x-show="apartments.complexCount" class="gh-details"><summary>단지 목록</summary><ul class="gh-scroll"><template x-for="a in apartments.complexes" :key="a.id"><li><b x-text="a.name"></b> <span x-text="number(a.households,'세대')+' · '+distance(a.meters)"></span></li></template></ul></details>
+              </div>
+              <div><span>등록 상가업소</span><strong x-text="number(shops.shops,'곳')"></strong><small x-text="localMix"></small></div>
+            </div>
+            <p class="fine" x-text="housingNote"></p>
             <regional-neighborhood x-effect="$el.setData('gimhae',site,radius,false)"></regional-neighborhood>
-            <regional-street-review x-effect="$el.setArea('gimhae',site,radius,practice,premises)" @regional-street-select="document.querySelector('gimhae-field-map').showStreet($event.detail)"></regional-street-review>
-            <regional-premises x-effect="$el.setData('gimhae',site.name+' 직선 '+radiusLabel(radius),premises)"></regional-premises>
-            <a class="gh-map-link" x-show="provider" href="#nearby-institutions" x-text="provider?.name+' · 간이지도에서 보기 ↑'"></a>
           </section>
-          <section class="reader-section" id="visit"><div class="section-head"><h3>두 사람이 현장에서 볼 것</h3></div>
-            <ol class="gh-steps"><template x-for="step in advice.steps"><li x-text="step"></li></template></ol>
+          <details class="reader-section guide-disclosure" id="candidate-rationale"><summary><h3>이곳을 검토하는 이유</h3></summary>
+            <p class="headline" x-text="advice.view"></p><p class="gh-sensitivity" x-text="sensitivity"></p>
+          </details>
+          <regional-comparison id="companion-tour" mode="scenario" x-effect="$el.setGimhae(sites,ranked,id,radius,practice)"></regional-comparison>
+          <details class="reader-section guide-disclosure" id="station-traffic"><summary><h3>역세권 유동</h3><small x-text="'일평균 승하차 '+number(site.traffic.daily,'건')"></small></summary>
+            <p x-text="site.traffic.period+' · '+site.traffic.scope"></p><p class="fine">역 전체 승하차는 후보 상가 앞 통행과 구분해 봅니다. 실제 출구에서 상가까지 걷는 인원은 현장에서 확인하세요.</p>
+            <a :href="trafficSource.url" target="_blank" rel="noopener" x-text="trafficSource.name+' ↗'"></a>
+          </details>
+          <details class="reader-section guide-disclosure" id="site-premises"><summary><h3>상가 용도와 중개사 연락처</h3><small x-text="site.name+' · '+radiusLabel(radius)"></small></summary>
+            <regional-premises x-effect="$el.setData('gimhae',site.name+' 직선 '+radiusLabel(radius),premises)"></regional-premises>
             <details class="gh-details"><summary>중개사 연락처와 매물 문의</summary>
               <blockquote x-text="'“'+advice.question+'”'"></blockquote>
               <p class="fine" x-text="brokerDate+' 김해시 등록 사무소 '+number(offices.count,'곳')+' · 055 대표번호 확인 '+number(offices.callable,'곳')"></p>
@@ -152,15 +174,41 @@
               <p x-show="!offices.offices.length">이 반경에 공개 대표번호가 확인된 사무소가 없습니다.</p>
               <p>방문 전 층·호, 주차 지원, 월세와 관리비를 받아 두세요. 계약 전에는 해당 호실 건축물대장과 평면도를 관할 건축부서·보건소에 대조하세요. <a href="https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098" target="_blank" rel="noopener">건축물대장 열람 ↗</a></p>
             </details>
-            <details class="gh-details"><summary>현장 메모</summary><label class="gh-notes">이 역에서 확인한 호실과 재방문 조건<textarea maxlength="1500" x-model="note" @input="saveMessage=''" rows="3"></textarea></label><button type="button" class="map-return" @click="writeNote()">이 기기에 저장</button> <small role="status" x-text="saveMessage"></small></details>
-            <regional-visit-book x-effect="$el.setArea('gimhae',site.id,site.name,practice)"></regional-visit-book>
-            <regional-comparison x-effect="$el.setGimhae(sites,ranked,id,radius,practice)" @comparison-select="read($event.detail.id)"></regional-comparison>
-          </section>
+          </details>
         </div>
       </article>
     </section>
-    <details id="sources" class="wide-panel gh-details gh-sources" x-cloak>
-      <summary>자료 기준과 출처</summary>
+    <section class="wide-panel field-map-panel" id="field-map" aria-labelledby="field-map-title" x-cloak>
+      <div class="section-head"><div><p class="section-kicker">부자 지도</p><h2 id="field-map-title" tabindex="-1">후보지 임장 지도</h2></div>
+        <div class="directory-controls"><label>후보지 <select aria-label="지도 후보지" :value="id" @change="pick($event.target.value)"><template x-for="s in sites" :key="s.id"><option :value="s.id" :selected="s.id===id" x-text="s.name"></option></template></select></label>
+          <label>반경 <select aria-label="지도 반경" :value="radius" @change="setRadius(Number($event.target.value))"><template x-for="r in guideRadii" :key="r"><option :value="r" :selected="r===radius" x-text="radiusLabel(r)"></option></template></select></label>
+        </div>
+      </div>
+      <div class="map-help-row"><p class="section-copy" aria-live="polite" x-text="site.name+' · '+radiusLabel(radius)+' · 표시 기관 '+number(rows.length,'곳')"></p>
+        <a href="#site-reader">선택 후보 분석 ↑</a><a href="#site-premises" @click="document.getElementById('site-premises').open=true">상가·중개사 정보 ↑</a><a href="#nearby-institutions">표시기관 간이지도 ↑</a></div>
+      <gimhae-field-map x-effect="$el.setSelection(site,rows,radius,selected,school,mapLayers)" @gimhae-facility="selected=$event.detail"></gimhae-field-map>
+      <a x-show="provider" class="gh-map-link" href="#provider-details" x-text="provider?.name+' · 의료인력·매출 카드 ↑'"></a>
+      <details class="visit-walk guide-disclosure" id="visit-walk">
+        <summary><h3 x-text="site.name+'에서 걸어볼 순서'"></h3><small x-text="rankText(score)"></small></summary>
+        <ol class="gh-steps"><template x-for="step in advice.steps" :key="step"><li x-text="step"></li></template></ol>
+        <regional-street-review x-effect="$el.setArea('gimhae',site,radius,practice,premises)" @regional-street-select="document.querySelector('gimhae-field-map').showStreet($event.detail)"></regional-street-review>
+      </details>
+      <regional-visit-book id="room-notebook" x-effect="$el.setArea('gimhae',site.id,site.name,practice)"></regional-visit-book>
+    </section>
+    <details class="wide-panel guide-disclosure" id="compare" x-ref="compare" x-cloak>
+      <summary><h2><span class="section-kicker">후보지와 비교역</span>같은 반경으로 비교하기</h2></summary>
+      <regional-comparison mode="table" x-effect="$el.setGimhae(sites,ranked,id,radius,practice)" @comparison-select="read($event.detail.id,'site-reader')"></regional-comparison>
+    </details>
+    <details class="wide-panel guide-disclosure" id="visit" x-ref="visit"><summary><h2><span class="section-kicker">현장 방문과 임대차</span>현장 체크리스트</h2></summary>
+      <p class="section-copy" x-text="site.name+' · '+practiceLabel"></p>
+      <ul class="gh-steps"><li>역에서 후보 호실까지 직접 걸어 횡단보도 대기와 경사를 확인하세요. 주차장에서는 하차 공간과 승강기까지의 턱을 살펴보세요.</li>
+        <li>후보 호실 두 곳의 전용면적, 보증금, 월세, 관리비와 토요일 주차 조건을 같은 기준으로 적어 보세요.</li>
+        <li>해당 층·호의 대장과 평면도를 관할 건축부서·보건소와 대조하고 진료실·치료실의 동선과 칸막이를 확인하세요.</li></ul>
+      <opening-rent-check id="lease-break-even" x-effect="$el.setCandidate('gimhae/'+site.id,site.name)"></opening-rent-check>
+      <details class="gh-details"><summary>현장 메모</summary><label class="gh-notes">이 역에서 확인한 호실과 재방문 조건<textarea maxlength="1500" x-model="note" @input="saveMessage=''" rows="3"></textarea></label><button type="button" class="map-return" @click="writeNote()">이 기기에 저장</button> <small role="status" x-text="saveMessage"></small></details>
+    </details>
+    <details id="sources" class="source-panel guide-disclosure gh-sources" x-cloak>
+      <summary><h2>자료 기준과 출처</h2></summary>
       <p>의료기관·단지·상가는 역 대표점에서의 직선 반경으로 집계했습니다. 인접한 두 역의 합계에는 같은 기관이나 단지가 중복될 수 있습니다. 의료기관 순위는 분기 명부 기준이고, 지도에는 이후 확인된 인허가 이력도 표시합니다. 호실별 유동인구·임대료·매출은 현장 확인 항목입니다.</p>
       <ul><template x-for="s in sources" :key="s.title"><li><a :href="s.url" target="_blank" rel="noopener" x-text="s.title+' ↗'"></a> <small x-text="s.date"></small></li></template></ul>
     </details>

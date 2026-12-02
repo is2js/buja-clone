@@ -1,0 +1,34 @@
+<div class="decision-wrap" x-data="regionalDecisionPanel" x-ref="decisionWrap"
+     @pointerenter="enter($event)" @pointerleave="leave($event)" @focusout="blur($event)"
+     @click.outside="dismiss()" @keydown.escape.window="if (opened) dismiss($refs.decisionWrap.contains(document.activeElement))">
+  <button type="button" class="decision-trigger" x-ref="decisionTrigger" aria-controls="site-decision-popup"
+          aria-haspopup="dialog" :aria-expanded="opened" @focus="focusTrigger()" @click="togglePin()">
+    종합정보 <span aria-hidden="true">›</span>
+  </button>
+  <template x-if="opened">
+    <div class="decision-popup" id="site-decision-popup" x-ref="decisionPopup" role="dialog"
+         aria-labelledby="decision-heading" :style="position" @pointerenter="stay()">
+      <header>
+        <div><h3 id="decision-heading" x-text="decision.name+' 종합정보'"></h3><p x-text="decision.rank"></p></div>
+        <button type="button" class="decision-close" @click="dismiss(true)" :aria-label="decision.name+' 종합정보 닫기'">닫기</button>
+      </header>
+      <div class="decision-tabs" role="tablist" aria-label="종합정보 항목" @keydown="moveTab($event)">
+        <template x-for="item in tabs" :key="item.id">
+          <button type="button" role="tab" :id="'decision-tab-'+item.id" :aria-selected="tab===item.id"
+                  :tabindex="tab===item.id?0:-1" :aria-controls="'decision-page-'+item.id" @click="useTab(item.id)" x-text="item.label"></button>
+        </template>
+      </div>
+      <div class="decision-body" x-ref="panelBody">
+        <template x-for="item in tabs" :key="item.id">
+          <section role="tabpanel" tabindex="0" :id="'decision-page-'+item.id" :aria-labelledby="'decision-tab-'+item.id" x-show="tab===item.id">
+            <dl class="decision-status">
+              <template x-for="(row,index) in decision[item.id==='preparation'?'visit':item.id]" :key="index">
+                <div><dt x-text="row.label"></dt><dd x-text="row.value"></dd></div>
+              </template>
+            </dl>
+          </section>
+        </template>
+      </div>
+    </div>
+  </template>
+</div>
