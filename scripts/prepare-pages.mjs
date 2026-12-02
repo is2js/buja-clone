@@ -8,10 +8,15 @@ import directoryUpdates from '../src/clinic-directory-updates.json' with {type: 
 import rosterChecks from '../src/opening-guide/clinic-roster-checks.json' with {type:'json'};
 import seoulEvents from '../src/opening-guide/seoul-clinic-events.json' with {type:'json'};
 import ggEvents from '../src/opening-guide/clinic-license-events.json' with {type:'json'};
+import gimhaeTransit from '../src/gimhae-transit.json' with {type:'json'};
+import gimhaeHousing from '../src/gimhae-catchment.json' with {type:'json'};
+import gimhaeClinics from '../src/gimhae-clinics.json' with {type:'json'};
+import gimhaeTrade from '../src/gimhae-shops.json' with {type:'json'};
+import gimhaeBrokers from '../src/gimhae-brokers.json' with {type:'json'};
 
 export const PUBLIC_PROFILE = 'github-pages-public-v1';
 export const WITHHELD_TRANSACTIONS = ['data/real/transactions.json','data/real/transactions-other.json'];
-const FILES = ['index.html','opening-guide/index.html','opening-guide/help/index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
+const FILES = ['index.html','opening-guide/index.html','opening-guide/help/index.html','gimhae-guide/index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
 const DIRECTORIES = ['assets','data/buildings','data/walking','data/real/apartments'];
 const METRIC_FIELDS = new Set(['price','score','transactions','jeonse','change1','change3','change6','monthlyCounts','commercialByRegion','deals','series','history','rentMedian','monthlyRentMedian']);
 
@@ -127,6 +132,10 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
   ].join('\n');
   await fs.writeFile(path.join(stage,'DATA-LICENSES.md'),LICENSE_NOTICE+'\n## 서울·성남 개업 임장\n\n기관 기본정보·인구·업종 좌표·교통·시간대별 통계를 지도 비교용으로 가공했습니다. 각 자료의 기준일 및 적용 지역은 데이터 출처 카드에 표시합니다. 후보지와 현장 기록은 사용자의 기기에 저장됩니다.\n\n'+clinicCredits+'\n\n## 광교–판교 개원 후보지 분석\n\n기관 위치·업종·지역통계를 후보지별로 재집계했습니다. 항목별 기준일과 방법은 [전용 페이지](opening-guide/#sources)에서 확인할 수 있습니다.\n\n'+guideCredits+'\n');
   await fs.writeFile(path.join(stage,'.nojekyll'),'');
+  const gimhaeSources = [gimhaeClinics.source,gimhaeClinics.coverage.nhis,gimhaeClinics.licensing.source,gimhaeTrade.source,gimhaeBrokers.source,
+    ...Object.values(gimhaeHousing.sources),...gimhaeTransit.sources];
+  await fs.appendFile(path.join(stage,'DATA-LICENSES.md'), '\n## 김해 개원 임장\n\n[가야대역·김해 생활권 가이드](gimhae-guide/#sources)의 공식 자료를 역별로 재집계했습니다.\n\n'+
+    gimhaeSources.map(s=>`- [${s.label || s.name}](${s.url}) · ${s.asOf || s.checkedOn}${s.license?' · '+s.license:''}`).join('\n')+'\n');
   // Preserve an old verified artifact as a reversible sibling before replacing it.
   // Windows may keep a complete directory locked; use the complete unique
   // candidate in that case, never merge it into an old or unreviewed directory.

@@ -135,7 +135,7 @@ function evaluate(site, practice, radius) {
   const observed = components.map(part => part.points ?? part.observedPoints);
   const lowerBoundScore = score == null && observed.every(Number.isFinite) ? observed.reduce((a,b)=>a+b,0) : null;
   return {siteId:site.id, siteName:site.name, radius, score, maxScore:100, lowerBoundScore, medicalAndShops, withTraffic,
-    rank:null, tied:false, components,clinicChanges:clinicChangeReview(site,practice,radius)};
+    rank:null, tied:false, components};
 }
 
 export function rankLabel(row) {
@@ -156,7 +156,7 @@ export function partLabel(part) {
   return part.included === false ? '참고 자료 없음' : '산정 보류';
 }
 
-export function rankOpeningSites(sites, practice = 'korean', radius = defaultRadius, basis = 'integrated') {
+export function rankOpeningEvidence(sites, practice = 'korean', radius = defaultRadius, basis = 'integrated') {
   if (!['korean', 'western'].includes(practice) || !guideRadii.includes(radius) || !['integrated','station'].includes(basis)) {
     throw new RangeError('지원하는 진료 유형, 반경과 순위 기준을 선택하세요.');
   }
@@ -185,4 +185,11 @@ export function rankOpeningSites(sites, practice = 'korean', radius = defaultRad
     }
   }
   return rows;
+}
+
+export function rankOpeningSites(sites, practice = 'korean', radius = defaultRadius, basis = 'integrated') {
+  const byId = new Map(sites.map(site => [site.id,site]));
+  return rankOpeningEvidence(sites,practice,radius,basis).map(row => ({
+    ...row,clinicChanges:clinicChangeReview(byId.get(row.siteId),practice,radius),
+  }));
 }

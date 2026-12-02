@@ -23,6 +23,7 @@
       <div class="clinic-entry" x-show="!mapExpanded">
         <div class="clinic-entry-heading"><div><small>서울 · 성남</small><b>의사·한의사 개업 임장</b></div><button type="button" :aria-pressed="clinicActive" @click="toggleClinic()" x-text="clinicActive?'임장 닫기':'개업 임장 시작'"></button></div>
         <a class="clinic-corridor-link" href="./opening-guide/"><span>신분당선·분당권 개원 후보지 랭킹</span><span aria-hidden="true">→</span></a>
+        <a class="clinic-corridor-link" href="./gimhae-guide/"><span>김해 가야대역·경전철 개원 후보지 랭킹</span><span aria-hidden="true">→</span></a>
         <a class="clinic-guide-link" href="./opening-guide/help/">처음 사용하는 분을 위한 후보지 가이드</a>
         <div class="clinic-dong-search" x-show="clinicActive">
           <label><span class="sr-only">임장할 동네 검색</span><input type="search" placeholder="임장할 동네 검색 · 예) 구미동" x-model.debounce.120ms="clinicSearch" @keydown.escape="clinicSearch=''" @keydown.enter.prevent="if(clinicSearchResults.length===1)clinicChooseDong(clinicSearchResults[0])"></label>

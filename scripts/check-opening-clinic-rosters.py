@@ -64,9 +64,9 @@ def retrieve(cache, url, params, post=False):
     return path.read_bytes().decode('utf-8-sig')
 
 
-def nhis_rows(cache):
+def nhis_rows(cache, districts=DISTRICTS):
     rows = {}
-    for district in DISTRICTS:
+    for district in districts:
         expected = None
         ids = set()
         page = 1
@@ -94,6 +94,24 @@ def dist(a, b):
     lng, lat, lng2, lat2 = map(math.radians, [*a, *b])
     h = math.sin((lat2-lat)/2)**2 + math.cos(lat)*math.cos(lat2)*math.sin((lng2-lng)/2)**2
     return 12_742_017.6 * math.asin(math.sqrt(h))
+
+
+def district_rings(codes):
+    geo = json.loads((ROOT/'public/data/geo.json').read_text('utf8'))['gu']
+    return {key:[[tuple(map(float,pair.split(','))) for pair in re.findall(r'[-.\d]+,[-.\d]+',ring)]
+                 for ring in geo[key]['d'].split('Z') if ring] for key in codes}
+
+
+def in_district(point,rings):
+    x = (point[0]*math.cos(math.radians(36.5))-100.1684389)*1200
+    y = (-point[1]+38.6136915)*1200
+    inside = False
+    for ring in rings:
+        for i,(ax,ay) in enumerate(ring):
+            bx,by = ring[i-1]
+            if (ay>y)!=(by>y) and x < (bx-ax)*(y-ay)/(by-ay)+ax:
+                inside = not inside
+    return inside
 
 
 def normalized(name):
@@ -313,20 +331,7 @@ def build(checked_on, nhis, board_rows, seoul_file):
             by_id[key] = evidence
     # Both health-center and NHIS address evidence take priority over an
     # obviously displaced pin. Test against the reported district polygon.
-    geo = json.loads((ROOT/'public/data/geo.json').read_text('utf8'))['gu']
-    outlines = {key:[[tuple(map(float,pair.split(','))) for pair in re.findall(r'[-.\d]+,[-.\d]+',ring)]
-                     for ring in geo[key]['d'].split('Z') if ring] for key in DISTRICTS}
-
-    def in_district(point,code):
-        x = (point[0]*math.cos(math.radians(36.5))-100.1684389)*1200
-        y = (-point[1]+38.6136915)*1200
-        inside = False
-        for ring in outlines.get(code,[]):
-            for i,(ax,ay) in enumerate(ring):
-                bx,by = ring[i-1]
-                if (ay>y)!=(by>y) and x < (bx-ax)*(y-ay)/(by-ay)+ax:
-                    inside = not inside
-        return inside
+    outlines = district_rings(DISTRICTS)
 
     additions = []
     for provider, row in sorted(nhis.items()):
@@ -338,9 +343,9 @@ def build(checked_on, nhis, board_rows, seoul_file):
         normalized_name = normalized(name)
         district = str(row['SI_DO_CD'])+str(row['SI_GUN_GU_CD'])
         coordinate_source = None
-        if not in_district(coords,district):
+        if not in_district(coords,outlines.get(district,[])):
             corrected = municipal_points.get((normalized_name,road(addr)))
-            if not corrected or not in_district(corrected,district):
+            if not corrected or not in_district(corrected,outlines.get(district,[])):
                 continue
             coords,coordinate_source = corrected,'suwon'
         if not any(dist(site['coordinate'],coords)<=1500 for site in sites):

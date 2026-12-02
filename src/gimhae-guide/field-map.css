@@ -1,0 +1,16 @@
+gimhae-field-map{display:block;min-width:0}
+gimhae-field-map [hidden]{display:none!important}
+gimhae-field-map [data-caption]{font-size:.85rem;font-weight:650}
+gimhae-field-map .olmap-frame{overflow:hidden;border-radius:6px}
+gimhae-field-map .olmap-surface{height:clamp(320px,48vh,500px)}
+gimhae-field-map [data-landmarks] text{font:700 11px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px;fill:#2b3331}
+.gim-station-point path{fill:#e6ab43;stroke:#4f3614;stroke-width:1.6px}
+.gim-school-point path{fill:#4c3582;stroke:white;stroke-width:1.2px}
+.gim-school-point text{fill:#4c3582!important}
+.gim-active-point{fill:none;stroke:#75251a;stroke-width:3px;stroke-dasharray:5 2;vector-effect:non-scaling-stroke}
+.gim-map-key,.gim-map-choices{display:flex;align-items:center;gap:5px 14px;flex-wrap:wrap;margin-top:9px}
+.gim-map-key{font-size:12px;color:var(--muted,#b7c9c2)}
+.gim-map-key span:first-child{color:#f1bf66}
+.gim-map-key span:nth-child(2){color:#d1b5f6}
+.gim-map-choices strong{width:100%;font-size:13px}
+.gim-map-choices button{max-width:100%;overflow-wrap:anywhere;cursor:pointer;padding:6px 12px;min-height:44px;background:#132a2e;color:#f0f4e8;border:1px solid #476260;border-radius:4px}

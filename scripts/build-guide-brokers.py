@@ -31,14 +31,14 @@ def read_csv(blob):
     return list(csv.DictReader(io.StringIO(content)))
 
 
-def fetch_city(session, city):
+def fetch_city(session, city, province='경기도'):
     from bs4 import BeautifulSoup
     # The national preview is capped. Download each custodian's registered full file.
     params = {'publicDataPk':'15107745','searchKeyword2':city,'pageIndex':1}
     listing = session.get(PORTAL+'/tcs/dss/stdFileList.do', params=params, timeout=25)
     listing.raise_for_status()
-    options = BeautifulSoup(listing.content,'html.parser').select('a.openFileDetailPopup')
-    office, = [a for a in options if f'경기도_{city}_공인중개사사무소' in a.get_text(strip=True)]
+    options = BeautifulSoup(listing.content,'html.parser').find_all('a',class_='openFileDetailPopup')
+    office, = [a for a in options if f'{province}_{city}_공인중개사사무소' in a.get_text(strip=True)]
     pk = office['data-public-pk']
     detail = session.post(PORTAL+'/tcs/dss/selectDpkDetailInfo.do', data={'publicDataDetailPk':pk}, timeout=25)
     detail.raise_for_status()

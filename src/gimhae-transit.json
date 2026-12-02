@@ -1,0 +1,140 @@
+{
+  "checkedOn": "2026-12-02",
+  "stations": [
+    {
+      "id": "gayadae",
+      "name": "가야대역",
+      "line": "부산김해경전철",
+      "lat": 35.2667272134,
+      "lng": 128.8650703496,
+      "address": "경상남도 김해시 해반천로 211",
+      "positionSourceId": "lrt-stations",
+      "positionAsOf": "2026-09-04",
+      "traffic": {
+        "period": "2025년",
+        "daily": 4521,
+        "boarded": 874811,
+        "alighted": 775497,
+        "total": 1650308,
+        "scope": "경전철 승차·하차 합계",
+        "sourceId": "lrt-traffic"
+      }
+    },
+    {
+      "id": "jangsin",
+      "name": "장신대역",
+      "line": "부산김해경전철",
+      "lat": 35.2595564155,
+      "lng": 128.8671141931,
+      "address": "경상남도 김해시 해반천로 129",
+      "positionSourceId": "lrt-stations",
+      "positionAsOf": "2026-09-04",
+      "traffic": {
+        "period": "2025년",
+        "daily": 4081,
+        "boarded": 737327,
+        "alighted": 752354,
+        "total": 1489681,
+        "scope": "경전철 승차·하차 합계",
+        "sourceId": "lrt-traffic"
+      }
+    },
+    {
+      "id": "yeonji",
+      "name": "연지공원역",
+      "line": "부산김해경전철",
+      "lat": 35.2496576259,
+      "lng": 128.8692908342,
+      "address": "경상남도 김해시 해반천로 5",
+      "positionSourceId": "lrt-stations",
+      "positionAsOf": "2026-09-04",
+      "traffic": {
+        "period": "2025년",
+        "daily": 2540,
+        "boarded": 481638,
+        "alighted": 445463,
+        "total": 927101,
+        "scope": "경전철 승차·하차 합계",
+        "sourceId": "lrt-traffic"
+      }
+    },
+    {
+      "id": "suro",
+      "name": "수로왕릉역",
+      "line": "부산김해경전철",
+      "lat": 35.2328214954,
+      "lng": 128.8721409276,
+      "address": "경상남도 김해시 김해대로 2181",
+      "positionSourceId": "lrt-stations",
+      "positionAsOf": "2026-09-04",
+      "traffic": {
+        "period": "2025년",
+        "daily": 4724,
+        "boarded": 877384,
+        "alighted": 846748,
+        "total": 1724132,
+        "scope": "경전철 승차·하차 합계",
+        "sourceId": "lrt-traffic"
+      }
+    },
+    {
+      "id": "jinyeong",
+      "name": "진영역",
+      "line": "경전선 KTX",
+      "lat": 35.29857567,
+      "lng": 128.7739252,
+      "address": "경상남도 김해시 진영읍 김해대로 809",
+      "positionSourceId": "station-premises",
+      "positionAsOf": "2026-02-02",
+      "traffic": {
+        "period": "2025년",
+        "daily": 1475,
+        "boarded": 274968,
+        "alighted": 263306,
+        "total": 538274,
+        "scope": "진영역 간선여객 전체 · KTX 포함",
+        "sourceId": "korail-traffic"
+      }
+    }
+  ],
+  "school": {
+    "name": "김해신명초등학교",
+    "address": "경상남도 김해시 가야로 31",
+    "lat": 35.27091324,
+    "lng": 128.864408,
+    "sourceId": "school",
+    "asOf": "2026-09-20"
+  },
+  "sources": [
+    {
+      "id": "lrt-stations",
+      "name": "김해시 경전철 역사 현황",
+      "url": "https://www.data.go.kr/data/15033339/fileData.do",
+      "asOf": "2026-09-04"
+    },
+    {
+      "id": "lrt-traffic",
+      "name": "김해시 경전철 역사별 시간대별 승하차 인원",
+      "url": "https://www.data.go.kr/data/15105181/fileData.do",
+      "asOf": "2025-12-31"
+    },
+    {
+      "id": "korail-traffic",
+      "name": "한국철도공사 역별 승하차 현황",
+      "url": "https://www.data.go.kr/data/15029727/fileData.do",
+      "asOf": "2025-12-31"
+    },
+    {
+      "id": "station-premises",
+      "name": "김해시서부보건소 소독의무대상시설 · 진영역 역사",
+      "url": "https://www.data.go.kr/data/15139211/standard.do",
+      "asOf": "2026-02-02"
+    },
+    {
+      "id": "school",
+      "name": "한국교육시설안전원 초중등학교위치",
+      "url": "https://www.data.go.kr/data/15159184/fileData.do",
+      "asOf": "2026-09-20"
+    }
+  ]
+}

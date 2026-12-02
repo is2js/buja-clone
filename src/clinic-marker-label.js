@@ -51,7 +51,7 @@ export function clinicMarkerLabel(name, openedOn, dateKind) {
 
 export function isRecentClinicOpening(row) {
   return !row?.closedOn && ['clinic','koreanClinic'].includes(row?.kind) &&
-    row.typeLabel!=='치과의원' && dateInClinicReport(row.openedOn);
+    row.typeLabel!=='치과의원' && dateInClinicReport(row.openedOn,row.openingReportAsOf);
 }
 
 export function clinicGroupStatus(rows) {
