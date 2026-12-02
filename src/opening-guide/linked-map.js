@@ -2,7 +2,7 @@ import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoom
 import {clinicSvg, clinicEventPoint} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
-import {clinicPreviewLines, compactOpeningMonth, createOpeningBadge, is2026ClinicOpening, renderClinicPreview} from '../clinic-marker-label.js';
+import {clinicDateLabel, clinicPreviewLines, clinicSupplementLabel, createOpeningBadge, is2026ClinicOpening, renderClinicPreview} from '../clinic-marker-label.js';
 import {catchmentGroupLabel,catchmentGroups,catchmentSvg} from '../clinic-catchment-overlay.js';
 import {FacilityCatchment,facilityCatchmentSummary} from '../clinic-catchment.js';
 import {renderApartmentRows} from './apartment-list.js';
@@ -570,16 +570,29 @@ class OpeningLinkedMap extends HTMLElement {
     const name=document.createElement('span');
     name.className='provider-identity-name';
     name.textContent=selected.name;
-    if (is2026ClinicOpening(selected)) name.append(' ',createOpeningBadge());
+    if (is2026ClinicOpening(selected)) name.append(' ',createOpeningBadge(selected.supplemental?.dateKind==='permit'));
     const date=document.createElement('span');
     date.className='provider-identity-date';
-    date.textContent='개설일 '+compactOpeningMonth(selected.openedOn);
-    date.title='개설일 '+(selected.openedOn || '미상');
+    date.textContent=clinicDateLabel(selected,true);
+    date.title=clinicDateLabel(selected);
     date.setAttribute('aria-label',date.title);
     const kind=document.createElement('span');
     kind.className='provider-identity-kind';
     kind.textContent=selected.typeLabel || FACILITY_LABELS[selected.kind] || '';
     detail.replaceChildren(name,date,kind);
+    if (selected.supplemental) {
+      const {sourceUrl,facilitySourceUrl,facilitySourceLabel}=selected.supplemental;
+      for (const [url,label] of [[sourceUrl,clinicSupplementLabel(selected)],[facilitySourceUrl,facilitySourceLabel]]) {
+        if (!url) continue;
+        const source=document.createElement('a');
+        source.className='provider-source';
+        source.href=url;
+        source.target='_blank';
+        source.rel='noopener noreferrer';
+        source.textContent=label;
+        detail.append(source);
+      }
+    }
   }
 
   showStation(station) {

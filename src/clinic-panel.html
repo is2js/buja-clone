@@ -13,11 +13,12 @@
         <div><span>주민등록인구</span><strong x-text="clinicStats?.population ? clinicStats.population.total.toLocaleString()+'명' : '자료 없음'"></strong><small x-text="(clinicDong.kind==='legal'?clinicSources.populationLegal:clinicSources.populationAdmin)?.asOf"></small></div>
         <div><span>65세 이상</span><strong x-text="clinicStats?.population ? clinicStats.population.age65Plus.toLocaleString()+'명' : '자료 없음'"></strong><small x-text="clinicStats?.population?.total ? '주민의 '+(100*clinicStats.population.age65Plus/clinicStats.population.total).toFixed(1)+'%' : ''"></small></div>
       </div>
-      <div class="clinic-data-stamp"><span>심평원 등록 자료 <b x-text="clinicFreshness.label"></b></span><a :href="clinicVerifyUrl" target="_blank" rel="noopener noreferrer">현재 기관 조회 ↗</a></div>
+      <div class="clinic-data-stamp"><span>등록 기관 집계 · 심평원 <b x-text="clinicFreshness.label"></b></span><a :href="clinicVerifyUrl" target="_blank" rel="noopener noreferrer">현재 기관 조회 ↗</a></div>
       <details class="clinic-facility-list"><summary x-text="'지도에 보이는 '+clinicKinds[clinicKind]+' 목록'"></summary>
         <label><span class="sr-only">지도에 보이는 기관 찾기</span><input type="search" x-model.debounce.100ms="clinicNameQuery" placeholder="기관명 또는 주소"></label>
+        <p class="clinic-muted" x-text="clinicCoverage(clinicSources.facilities?.asOf,clinicViewportList)"></p>
         <p class="clinic-muted" x-show="!clinicViewportList.length">현재 화면과 검색 조건에 맞는 기관 좌표가 없습니다.</p>
-        <template x-for="p in clinicViewportList.slice(0,clinicListLimit)" :key="p.id"><button type="button" class="clinic-find-row" @click="clinicLocateFacility(p)"><b><span x-text="p.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(p)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span></b><span x-text="p.address"></span><i>지도 보기</i></button></template>
+        <template x-for="p in clinicViewportList.slice(0,clinicListLimit)" :key="p.id"><button type="button" class="clinic-find-row" @click="clinicLocateFacility(p)"><b><span x-text="p.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(p)" role="img" :aria-label="clinicDateLabel(p)" :title="clinicDateLabel(p)">NEW</span></b><span x-text="[p.address,p.supplemental && '개별 확인'].filter(Boolean).join(' · ')"></span><i>지도 보기</i></button></template>
         <button type="button" x-show="clinicViewportList.length>clinicListLimit" @click="clinicListLimit+=20">더 보기</button>
       </details>
       <details><summary>기관별 등록 현황</summary><p class="clinic-muted" x-show="clinicDong.kind==='dong'">이 행정동 경계에 좌표가 연결된 기관 수입니다.</p><div class="clinic-counts"><template x-for="g in clinicGroupCounts" :key="g.kind"><p><span x-text="g.label"></span><b x-text="g.value"></b></p></template></div>
@@ -62,10 +63,17 @@
       <template x-for="row in clinicComparisonRows" :key="row.label"><tr><th x-text="row.label"></th><template x-for="(text,i) in row.cells" :key="clinicCandidates[i]?.id"><td x-text="text"></td></template></tr></template>
     </tbody></table></div></details>
     <div class="clinic-subhead"><h3 x-text="'후보 '+clinicCurrent.id+' 주변'"></h3><button type="button" @click="clinicFocusCandidate(clinicCurrent)">지도로 이동</button></div>
-    <p class="clinic-muted">등록 좌표가 있는 곳만 반경에 포함됩니다. 기관 위치와 건물 출입구는 다를 수 있어요.</p>
+    <p class="clinic-muted" x-text="'비교표 기관 수는 심평원 '+(clinicSources.facilities?.asOf || '기준일 미확인')+' 집계입니다. 반경은 기관 좌표까지의 직선거리입니다.'"></p>
     <details><summary>가까운 기관·약국 <span x-text="'('+clinicNearbyList.length+')'"></span></summary>
+      <p class="clinic-muted" x-text="clinicCoverage(clinicSources.facilities?.asOf,clinicNearbyList)"></p>
       <p class="clinic-muted" x-show="!clinicCompareBusy && !clinicNearbyList.length" x-text="clinicCurrentResult?.medicalFailure || clinicSources.facilities?.status!=='available' && clinicSources.facilities?.status!=='ready' ? '기관 위치 자료를 모두 확인하지 못했습니다.' : '이 반경에서 선택한 조건에 해당하는 기관·약국 좌표가 없습니다.'"></p>
-      <template x-for="p in clinicNearbyList.slice(0,clinicListLimit)" :key="p.id"><div class="clinic-result"><div><b><span x-text="p.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(p)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span></b><small x-text="[p.typeLabel || clinicFacilityLabels[p.kind],clinicMeters(p.meters),p.address].filter(Boolean).join(' · ')"></small></div><button type="button" x-show="clinicWalkAvailable(p)" @click="clinicWalkTo(p)">보행 경로</button></div></template>
+      <template x-for="p in clinicNearbyList.slice(0,clinicListLimit)" :key="p.id"><div class="clinic-result">
+        <div><b><span x-text="p.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(p)" role="img" :aria-label="clinicDateLabel(p)" :title="clinicDateLabel(p)">NEW</span></b>
+          <small x-text="[p.typeLabel || clinicFacilityLabels[p.kind],clinicMeters(p.meters),p.address].filter(Boolean).join(' · ')"></small>
+          <template x-if="p.supplemental"><small><span x-text="clinicDateLabel(p)"></span> · <a :href="p.supplemental.sourceUrl" target="_blank" rel="noopener noreferrer" x-text="clinicSupplementLabel(p)"></a>
+            <a x-show="p.supplemental.facilitySourceUrl" :href="p.supplemental.facilitySourceUrl" target="_blank" rel="noopener noreferrer" x-text="p.supplemental.facilitySourceLabel"></a></small></template>
+        </div><button type="button" x-show="clinicWalkAvailable(p)" @click="clinicWalkTo(p)">보행 경로</button>
+      </div></template>
       <button type="button" x-show="clinicNearbyList.length>clinicListLimit" @click="clinicListLimit+=20">더 보기</button>
     </details>
     <details><summary>주변 업종별 점포</summary><p x-show="!clinicCurrentResult?.shops.length" x-text="clinicShopCount(clinicCurrent)"></p><div class="clinic-counts"><template x-for="[name,n] in (clinicCurrentResult?.shops || [])" :key="name"><p><span x-text="name"></span><b x-text="n+'곳'"></b></p></template></div></details>

@@ -164,13 +164,13 @@
           </div>
           <div class="reader-section" id="nearby-institutions" tabindex="-1">
             <div class="section-head"><h3>주변 의료기관</h3><span x-text="radiusLabel+' 직선거리'"></span></div>
+            <p class="facility-coverage" x-text="'기관 수·점수 기준 · 심평원 '+dates.hira"></p>
             <div class="metrics"><template x-for="metric in medicalMetrics" :key="metric.label"><div class="metric"><span x-text="metric.label"></span><strong x-text="number(metric.value)"></strong><small x-text="metric.value==null?'자료 없음':'곳'"></small></div></template></div>
             <p class="fine" x-text="medicalNote"></p>
             <p class="specialist" x-show="practice==='western'"><strong>전문의 보유 기관</strong> 정형외과 <b x-text="unit(ring.orthoSpecialist,'곳')"></b> · 마취통증의학과 <b x-text="unit(ring.painSpecialist,'곳')"></b></p>
-            <p class="data-date" x-text="'심평원 기관·약국 기준 '+dates.hira"></p>
             <div class="directory-controls"><label>표시 기관 <select :value="directoryScope" @change="setScope($event.target.value)"><option value="pain">한의원 + 정형·통증 의원</option><option value="practice">선택한 개원 유형</option><option value="all">병·의원 전체 (치과 제외)</option></select></label>
-              <label>정렬 <select :value="pointOrder" @change="setOrder($event.target.value)"><option value="distance">가까운 순</option><option value="opened">최근 개설 순</option></select></label>
-            </div><p class="fine" x-text="openingSummary"></p>
+              <label>정렬 <select :value="pointOrder" @change="setOrder($event.target.value)"><option value="distance">가까운 순</option><option value="opened">최근 개설·인허가 순</option></select></label>
+            </div><p class="facility-coverage" x-text="directoryCoverage"></p><p class="fine" x-text="openingSummary"></p>
             <div class="distribution">
               <clinic-distribution class="map-frame" x-ref="distributionMap" @distribution-select="selectPoint($event.detail.index)">
                 <div class="map-legend"><template x-for="key in visibleCategories" :key="key"><span :class="key" x-text="categoryLabels[key]"></span></template></div>
@@ -185,13 +185,13 @@
                   </div>
                 </div>
               </clinic-distribution>
-              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설 순':'기준점 가까운 순'"></span> <small x-text="nearbyRows.length+'곳'"></small></b><small class="opening-column-label">개설 연월</small></header>
+              <div class="nearby"><header><b><span x-text="pointOrder==='opened'?'최근 개설·인허가 순':'기준점 가까운 순'"></span> <small x-text="nearbyRows.length+'곳'"></small></b><small class="opening-column-label">개설·인허가 연월</small></header>
                 <p class="empty" x-show="!nearbyRows.length">선택한 반경과 유형에 해당하는 기관이 없습니다. 표시 기관이나 비교 반경을 바꿔 보세요.</p>
                 <div class="nearby-list"><template x-for="(row,i) in nearbyRows.slice(0,listLimit)" :key="i">
                   <button class="provider-row" type="button" :aria-pressed="pointIndex===i" @click="selectPoint(i)">
                     <i :class="pointClass(row)" aria-hidden="true"></i>
-                    <b class="provider-name"><span x-text="row.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(row)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span></b>
-                    <small class="provider-kind" x-text="pointLabel(row)"></small>
+                    <b class="provider-name"><span x-text="row.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(row)" role="img" :aria-label="openedLabel(row)" :title="openedLabel(row)">NEW</span></b>
+                    <small class="provider-kind" x-text="[pointLabel(row),row.supplemental && '개별 확인'].filter(Boolean).join(' · ')"></small>
                     <small class="opening-date" :title="openedLabel(row)"><span class="opening-short" aria-hidden="true" x-text="compactOpeningMonth(row.openedOn)"></span><span class="opening-full" x-text="openedLabel(row)"></span></small>
                     <em class="provider-distance" x-text="distance(row.meters)"></em>
                   </button>
@@ -200,9 +200,11 @@
             </div>
             <div class="point-detail" x-show="activePoint">
               <div class="provider-identity">
-                <strong class="provider-identity-name"><span x-text="activePoint?.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span></strong>
-                <span class="provider-identity-date" :title="openedLabel(activePoint)" :aria-label="openedLabel(activePoint)" x-text="'개설일 '+compactOpeningMonth(activePoint?.openedOn)"></span>
+                <strong class="provider-identity-name"><span x-text="activePoint?.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" :aria-label="openedLabel(activePoint)" :title="openedLabel(activePoint)">NEW</span></strong>
+                <span class="provider-identity-date" :title="openedLabel(activePoint)" :aria-label="openedLabel(activePoint)" x-text="openedLabel(activePoint,true)"></span>
                 <span class="provider-identity-kind" x-text="pointLabel(activePoint)"></span>
+                <template x-if="activePoint?.supplemental"><a class="provider-source" :href="activePoint.supplemental.sourceUrl" target="_blank" rel="noopener noreferrer" x-text="clinicSupplementLabel(activePoint)"></a></template>
+                <template x-if="activePoint?.supplemental?.facilitySourceUrl"><a class="provider-source" :href="activePoint.supplemental.facilitySourceUrl" target="_blank" rel="noopener noreferrer" x-text="activePoint.supplemental.facilitySourceLabel"></a></template>
               </div>
               <a href="#field-map">아래 임장 지도 ↓</a>
               <div class="provider-facts">
@@ -302,6 +304,7 @@
         <label>반경 <select :value="radius" @change="setRadius(Number($event.target.value))"><template x-for="r in guideRadii" :key="r"><option :value="r" :selected="r===radius" x-text="formatRadius(r)"></option></template></select></label></div></div>
       <div class="map-help-row"><p class="section-copy" x-text="site.name+' · '+scopeLabel+' '+nearbyRows.length+'곳'"></p>
         <a href="#site-premises">상가·중개사 정보 ↑</a><a href="./help/?guide=map" :href="usageGuide('map','field-map')">지도 사용법</a></div>
+      <p class="facility-coverage" x-text="directoryCoverage"></p>
       <div x-data="visitRooms" @storage.window="reloadRooms()" @guide-room-picked="newRoom($event.detail.coordinate)" @guide-room-open="editRoom($event.detail.id)">
         <opening-linked-map id="survey-map" x-effect="$el.setSelection(site, nearbyRows, radius, pointIndex)" x-init="$el.stationCandidates=allSites.filter(s=>s.anchorType==='station'); $watch('rooms', rows => $el.setRooms(rows)); $nextTick(() => $el.setRooms(rooms))" @guide-place="selectPoint($event.detail.index)"></opening-linked-map>
         <details class="visit-walk guide-disclosure" id="visit-walk">

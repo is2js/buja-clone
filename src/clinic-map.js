@@ -1,6 +1,6 @@
 import { CLINIC_KINDS, isFieldFacility } from './clinic-notebook.js';
 import { metroSvg, metroStationName, metroColor } from './clinic-metro-map.js';
-import { clinicPreviewLines, clinicPreviewText, compactOpeningMonth, is2026ClinicOpening } from './clinic-marker-label.js';
+import { clinicCoverage, clinicDateLabel, clinicPreviewLines, clinicPreviewText, clinicSupplementLabel, compactOpeningMonth, is2026ClinicOpening } from './clinic-marker-label.js';
 
 // Both renderers use the same point grid and geographic radius. The grid only
 // reduces the number of drawn symbols. Analytics always use the original rows.
@@ -36,7 +36,7 @@ async function clinicCopyText(value,label) {
 }
 
 export const clinicMapTools = {
-  clinicMarkers, clinicDirectionsUrl, clinicCopyText, compactOpeningMonth, is2026ClinicOpening, metroStationName, metroColor,
+  clinicMarkers, clinicDirectionsUrl, clinicCopyText, clinicCoverage, clinicDateLabel, clinicSupplementLabel, compactOpeningMonth, is2026ClinicOpening, metroStationName, metroColor,
   clinicStationCard:null,
   clinicOpenStation(station) {
     this.clinicDismiss();

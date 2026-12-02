@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import '../facility-footfall.js';
 import guideData from '../opening-guide-data.json';
+import {siteDirectory} from '../clinic-directory-updates.js';
 import catchments from './candidate-catchments.json';
 import trafficData from './station-traffic.json';
 import staffingData from './staffing-rings.json';
@@ -14,7 +15,7 @@ import {decisionPanel} from './decision-panel.js';
 import {buildSiteDecision} from './site-decision.js';
 import './decision-panel.css';
 import './linked-map.js';
-import {is2026ClinicOpening} from '../clinic-marker-label.js';
+import {clinicCoverage, clinicDateLabel, clinicSupplementLabel, is2026ClinicOpening} from '../clinic-marker-label.js';
 import './distribution-plot.js';
 import {visitRooms} from './visit-rooms.js';
 import {firstShopStop} from './first-shop-stop.js';
@@ -38,6 +39,7 @@ const num = new Intl.NumberFormat('ko-KR');
 const benchmarks = guideData.comparisonSites || [];
 const sourceDates = Object.fromEntries(guideData.sources.map(source=>[source.id,source.asOf]));
 const candidates = [...guideData.sites, ...benchmarks].map(site=>({...site, housing:catchments.sites[site.id],
+  listedFacilities:siteDirectory(site,sourceDates.hira,Math.max(...guideRadii)),
   staffing:{...staffingData.sites[site.id],asOf:staffingData.asOf,facilityAsOf:sourceDates.hira,sourceUrl:staffingData.sourceUrl},
   traffic:stationTrafficFor(site,trafficData)}));
 const byId = new Map(candidates.map(site=>[site.id,site]));
@@ -209,7 +211,7 @@ Alpine.data('openingGuide',()=>{
     get siteDecision(){return getSiteReport(this.siteId,this.practice,this.radius,this.basis);},
     get preparationStages(){return [...new Set(this.siteDecision.checks.map(check=>check.stage))];},
     get visibleSites(){return this.sites.filter(s=>!this.city || s.area.includes(this.city));},
-    catalogLines, catalogLineColors, compactOpeningMonth, is2026ClinicOpening,
+    catalogLines, catalogLineColors, compactOpeningMonth, is2026ClinicOpening, clinicSupplementLabel,
     catalogRank(id){return this.rankLabel(this.ranks.find(row=>row.siteId===id));},
     get ring(){return this.site.rings?.[this.radius] || {};},
     get housing(){return this.site.housing?.[this.radius];},
@@ -217,7 +219,7 @@ Alpine.data('openingGuide',()=>{
     get radiusLabel(){return formatRadius(this.radius);},
     get scopeLabel(){return this.directoryScope==='all'?'병·의원 전체':this.directoryScope==='practice'?this.practiceLabel:'한의원 + 정형·통증 의원';},
     get nearbyRows(){
-      const rows = this.site.nearby.filter(row=>{
+      const rows = (this.site.listedFacilities || this.site.nearby).filter(row=>{
         if (!Number.isFinite(row.meters) || row.meters>this.radius) return false;
         if (this.directoryScope==='all') return true;
         const korean = row.kind==='koreanClinic';
@@ -227,11 +229,12 @@ Alpine.data('openingGuide',()=>{
       if (this.pointOrder==='opened') rows.sort((a,b)=>(b.openedOn || '').localeCompare(a.openedOn || '') || a.meters-b.meters);
       return rows;
     },
+    get directoryCoverage(){return clinicCoverage(this.dates.hira,this.nearbyRows);},
     get openingSummary(){
-      const rows=this.nearbyRows;
+      const rows=this.nearbyRows.filter(row=>!row.supplemental);
       const dated=rows.filter(r=>r.openedOn);
       const recent=dated.filter(r=>r.openedOn>openingStart && r.openedOn<=this.dates.hira);
-      return '표시 기관 중 최근 2년 등록 개설 '+recent.length+'곳 · 개설일 미상 '+(rows.length-dated.length)+'곳. 심평원 '+this.dates.hira+' 기준 운영 목록이며 이전·폐업 이력과 첫 진료일은 별도 확인이 필요합니다.';
+      return '이 목록의 심평원 기관 중 기준일 직전 2년 개설 '+recent.length+'곳 · 개설일 미상 '+(rows.length-dated.length)+'곳. 기준일 이후 개·폐업은 일부만 확인했습니다.';
     },
     get visibleCategories(){return [...new Set(this.nearbyRows.map(category))];},
     get activePoint(){return this.nearbyRows[this.pointIndex];},
@@ -254,7 +257,7 @@ Alpine.data('openingGuide',()=>{
     prose(value){return Array.isArray(value)?value.join(' '):value || '';},
     pointClass:category,
     pointLabel(row){return row?.typeLabel && ['hospital','koreanHospital','clinic'].includes(category(row))?row.typeLabel:pointNames[category(row)] || '';},
-    openedLabel(row){return '개설일 '+(row?.openedOn || '미상');},
+    openedLabel:clinicDateLabel,
     persist(){
       const u=new URL(location.href);
       u.searchParams.set('site',this.siteId);u.searchParams.set('practice',this.practice);u.searchParams.set('radius',String(this.radius));

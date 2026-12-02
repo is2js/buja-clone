@@ -78,7 +78,7 @@ export function createClinicSceneOverlay(map, Marker, {onInspect,onCandidate,onS
       button.setAttribute('data-clinic-preview',group.preview);
       button.clinicPreviewLines=group.previewLines;
       if (group.newOpening) {
-        const badge=createOpeningBadge();
+        const badge=createOpeningBadge(group.previewLines[0].permit);
         badge.setAttribute('aria-hidden','true');
         button.appendChild(badge);
       }

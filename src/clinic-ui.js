@@ -7,6 +7,7 @@ import { facilityFreshness, clinicPermitGuide, CLINIC_VERIFY_URL } from './clini
 import { clinicJson, regionKey, districtAt, isPilotDistrict, viewportBounds, radiusBounds, contains, readShards, compareAt, countLabel, nearbyRows } from './clinic-data.js';
 import { mapProjection, viewRatio, viewPixelWidth } from './map.js';
 import { distanceMeters, isWalkingCoverage } from './walking.js';
+import {directoryFacilities} from './clinic-directory-updates.js';
 
 export function createClinicController() {
   let core=null, context=null, regions={}, addressOnly=[], dataRequest=0, viewRequest=0, comparisonRequest=0, timer, storageListener;
@@ -241,7 +242,8 @@ export function createClinicController() {
       timer=setTimeout(async()=>{
         const {rows,failed}=await readShards(core.shards,b);
         if(req!==viewRequest || !this.clinicActive)return;
-        this.clinicMapRows=immutable(rows.filter(row=>contains(b,row.coordinate) && this.clinicMatches(row,false)));
+        const directory=directoryFacilities(rows,core.sources.facilities?.asOf);
+        this.clinicMapRows=immutable(directory.filter(row=>contains(b,row.coordinate) && this.clinicMatches(row,false)));
         this.clinicViewNotice=failed ? '일부 지도 자료를 불러오지 못했습니다.' : this.clinicMapRows.length ? '' : '이 화면에 표시할 좌표가 없습니다.';
         this.clinicRedraw();
       },130);

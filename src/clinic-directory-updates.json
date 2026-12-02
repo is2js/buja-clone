@@ -1,0 +1,23 @@
+[
+  {
+    "id": "b51158b188e564cbb3e2",
+    "name": "경희롭다한의원",
+    "kind": "koreanClinic",
+    "typeLabel": "한의원",
+    "openedOn": "2026-10-19",
+    "coordinate": [127.114402863925, 37.3774904150797],
+    "address": "경기도 성남시 분당구 황새울로200번길 40, 5층 (수내동)",
+    "legalCode": "4113510200",
+    "adminCode": "4113552000",
+    "departments": ["한방내과", "한방부인과", "한방소아과", "한방안·이비인후·피부과", "한방신경정신과", "침구과", "한방재활의학과", "사상체질과"],
+    "supplemental": {
+      "dateKind": "permit",
+      "checkedOn": "2026-12-02",
+      "sourceLabel": "지방행정인허가 자료 재게시 · 오픈체크",
+      "sourceUrl": "https://inhu.kr/permits/106005422",
+      "facilitySourceLabel": "성남시 보건소 기관 목록",
+      "facilitySourceUrl": "https://www.seongnam.go.kr/health/ht-pm030101?searchKey=title&searchText=경희롭다",
+      "mapSourceUrl": "https://www.nhis.or.kr/nhis/healthin/retrieveMdcAdminDtlSknsClinicInq.do?ykiho=42931665"
+    }
+  }
+]

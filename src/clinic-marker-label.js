@@ -3,9 +3,28 @@ export function compactOpeningMonth(date) {
   return match ? match[1].slice(-2) + '. ' + match[2] : '미상';
 }
 
-export function clinicMarkerLabel(name, openedOn) {
+export function clinicDateLabel(row, compact = false) {
+  const label = row?.supplemental?.dateKind === 'permit' ? '인허가일' : '개설일';
+  const value = compact ? compactOpeningMonth(row?.openedOn) : row?.openedOn || '미상';
+  return label + ' ' + value;
+}
+
+export function clinicCoverage(asOf, rows) {
+  const additions = rows.filter(row=>row.supplemental);
+  const lastChecked = additions.reduce((latest,row)=>row.supplemental.checkedOn > latest ? row.supplemental.checkedOn : latest,'');
+  const extra = '이후 개별 확인 ' + additions.length + '곳' + (lastChecked ? ' (최근 확인 ' + lastChecked + ')' : '');
+  return ['심평원 목록 ' + (asOf ? asOf + ' 기준' : '기준일 미확인'), extra].join(' · ');
+}
+
+export function clinicSupplementLabel(row) {
+  const source = row?.supplemental;
+  return source ? [source.sourceLabel, source.checkedOn && source.checkedOn + ' 개별 확인'].filter(Boolean).join(' · ') : '';
+}
+
+export function clinicMarkerLabel(name, openedOn, dateKind) {
   const month = compactOpeningMonth(openedOn);
-  return name + ' · ' + (month === '미상' ? '개설일 미상' : '개설 ' + month);
+  const label = dateKind === 'permit' ? '인허가' : '개설';
+  return name + ' · ' + (month === '미상' ? label + '일 미상' : label + ' ' + month);
 }
 
 export function is2026ClinicOpening(row) {
@@ -16,8 +35,9 @@ export function is2026ClinicOpening(row) {
 
 export function clinicPreviewLines(rows, limit = rows.length) {
   const lines = rows.slice(0,limit).map(row=>({
-    label: row.kind === 'pharmacy' ? row.name + ' · 약국' : clinicMarkerLabel(row.name,row.openedOn),
+    label: row.kind === 'pharmacy' ? row.name + ' · 약국' : clinicMarkerLabel(row.name,row.openedOn,row.supplemental?.dateKind),
     newOpening: is2026ClinicOpening(row),
+    ...(row.supplemental?.dateKind === 'permit' ? {permit:true} : {}),
   }));
   if (lines.length < rows.length) lines.push({label:'외 ' + (rows.length-lines.length) + '곳'});
   return lines;
@@ -25,12 +45,12 @@ export function clinicPreviewLines(rows, limit = rows.length) {
 
 export const clinicPreviewText = lines => lines.map(line=>line.label + (line.newOpening ? ' · NEW' : '')).join('\n');
 
-export function createOpeningBadge() {
+export function createOpeningBadge(permit = false) {
   const badge=document.createElement('span');
   badge.className='clinic-new-badge';
   badge.setAttribute('role','img');
-  badge.setAttribute('aria-label','2026년 개설');
-  badge.title='2026년 개설';
+  badge.title=permit ? '2026년 인허가' : '2026년 개설';
+  badge.setAttribute('aria-label',badge.title);
   badge.textContent='NEW';
   return badge;
 }
@@ -39,6 +59,6 @@ export function renderClinicPreview(element, lines) {
   element.replaceChildren();
   for (const [index,line] of lines.entries()) {
     element.append((index ? '\n' : '')+line.label);
-    if (line.newOpening) element.append(' ',createOpeningBadge());
+    if (line.newOpening) element.append(' ',createOpeningBadge(line.permit));
   }
 }

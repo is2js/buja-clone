@@ -127,10 +127,10 @@ export function buildSiteDecision({site, practice, radius, rank, otherRanks = []
   const directCounts = guideRadii.map(r => radiusLabel(r)+' 안 '+quantity(site.rings?.[r]?.[directKey], '곳'));
   const localPractice = advice?.profiles?.[practice] || '출구와 단지 정문에서 후보 호실까지 왕복해 실제 통행을 비교하세요.';
   const housing = site.housing?.[radius];
-  const observed = (site.nearby || []).filter(row =>
+  const observed = (site.listedFacilities || site.nearby || []).filter(row =>
     row.meters <= radius && (korean ? row.kind === 'koreanClinic' :
       row.kind === 'clinic' && (row.orthopedics || row.pain)));
-  // The source builder writes nearby in increasing order of measured distance.
+  // Visits use the distance-sorted directory, including later verified facilities.
   const competitors = observed.slice(0,2).map(row => row.name + ' (' + quantity(row.meters,'m') + ')').join(', ');
   const competitorVisit = competitors
     ? competitors + '에서 주력 진료와 평일 마지막 접수·토요일 운영을 확인하세요.'

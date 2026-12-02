@@ -1,4 +1,5 @@
 import { distanceMeters } from './walking.js';
+import {directoryFacilities} from './clinic-directory-updates.js';
 import { mapProjection, viewRatio } from './map.js';
 import { pathRings, inside } from './dong-boundary.js';
 import { isFieldFacility, validCoordinate } from './clinic-notebook.js';
@@ -75,7 +76,9 @@ export async function compareAt(candidate,radius,core,context) {
     shops[category]=(shops[category]||0)+1; totalShops++;
   }
   const access=nearbyRows(context?.points || [],candidate.coordinate,radius);
-  return {counts,facilities,access,shopCount:totalShops,shops:Object.entries(shops).sort((a,b)=>b[1]-a[1]),
+  const directory=directoryFacilities(f.rows,core?.sources?.facilities?.asOf);
+  const listed=directory === f.rows ? facilities : nearbyRows(directory.filter(isFieldFacility),candidate.coordinate,radius);
+  return {counts,facilities:listed,access,shopCount:totalShops,shops:Object.entries(shops).sort((a,b)=>b[1]-a[1]),
     medicalFailure:f.failed,shopFailure:s.failed};
 }
 

@@ -151,6 +151,7 @@
           </div>
           <div class="clinic-strip-tools"><button type="button" @click="clinicBeginPick()" x-show="!clinicPicking">+ 후보지 찍기</button><button type="button" @click="clinicPickCenter()" x-show="clinicPicking">지도 중심에 지정</button><button type="button" @click="clinicCancelPick()" x-show="clinicPicking">취소</button><button type="button" @click="clinicOpenPanel(clinicCurrent?'비교':'동네')" x-text="clinicCurrent?'후보 비교 ↓':'동네 요약 ↓'"></button></div>
           <small x-show="clinicPicking || clinicViewNotice" x-text="clinicPicking ? '건물 외곽 또는 원하는 출입구 위치를 누르세요.' : clinicViewNotice"></small>
+          <small class="clinic-strip-summary" x-show="clinicMapRows.length" x-text="'현재 지도 · '+clinicCoverage(clinicSources.facilities?.asOf,clinicMapRows)"></small>
           <div class="clinic-map-key">
             <button type="button" class="clinic-pharmacy" :aria-pressed="clinicShowPharmacies" @click="clinicTogglePharmacies()"><i aria-hidden="true">약</i>약국 함께 보기</button>
             <span x-show="clinicCandidates.length"><i class="clinic-candidate" aria-hidden="true">A</i> 후보지</span>
@@ -174,9 +175,10 @@
               <div class="clinic-visit-head" x-show="clinicPinned || clinicCard.length>1"><small x-text="clinicCard.length>1 ? '묶음 위치 · '+clinicCard.length+'곳' : '등록 기관'"></small><button type="button" x-show="clinicPinned" @click="clinicDismiss()" aria-label="의료기관 카드 닫기">×</button></div>
               <template x-for="item in (clinicPinned ? clinicCard : clinicCard.slice(0,3))" :key="item.id">
                 <section class="clinic-visit-place" :class="'clinic-'+clinicMarkers[item.kind].style" x-data="{copyMessage:''}">
-                  <div class="clinic-place-title"><i aria-hidden="true" x-text="clinicMarkers[item.kind].symbol"></i><strong x-text="item.name"></strong><span class="clinic-new-badge" x-show="is2026ClinicOpening(item)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span><small class="clinic-place-opened" x-show="item.kind!=='pharmacy'" :title="item.openedOn" x-text="'개설일 '+compactOpeningMonth(item.openedOn)"></small></div>
+                  <div class="clinic-place-title"><i aria-hidden="true" x-text="clinicMarkers[item.kind].symbol"></i><strong x-text="item.name"></strong><span class="clinic-new-badge" x-show="is2026ClinicOpening(item)" role="img" :aria-label="clinicDateLabel(item)" :title="clinicDateLabel(item)">NEW</span><small class="clinic-place-opened" x-show="item.kind!=='pharmacy'" :title="clinicDateLabel(item)" x-text="clinicDateLabel(item,true)"></small></div>
                   <small x-show="clinicPinned" x-text="[item.kind==='pharmacy' ? '약국' : clinicKinds[item.kind], item.kind==='hospital' ? item.typeLabel : '', clinicDistance(item)].filter(Boolean).join(' · ')"></small>
                   <p class="clinic-place-address" x-show="clinicPinned" x-text="item.address || '주소 자료 없음'"></p>
+                  <template x-if="item.supplemental && clinicPinned"><div class="clinic-visit-source"><a :href="item.supplemental.sourceUrl" target="_blank" rel="noopener noreferrer" x-text="clinicSupplementLabel(item)"></a><a x-show="item.supplemental.facilitySourceUrl" :href="item.supplemental.facilitySourceUrl" target="_blank" rel="noopener noreferrer" x-text="item.supplemental.facilitySourceLabel"></a></div></template>
                   <template x-if="clinicPinned && item.kind!=='pharmacy' && clinicCard.length>1 && clinicCatchmentPlace?.id!==item.id">
                     <button type="button" class="clinic-catchment-open" @click="clinicShowCatchment(item)">이 기관 배후세대·유동인구 보기</button>
                   </template>
@@ -204,7 +206,7 @@
                 </section>
               </template>
               <small x-show="!clinicPinned && clinicCard.length>3" x-text="'외 '+(clinicCard.length-3)+'곳'"></small>
-              <div class="clinic-visit-source" x-show="clinicPinned"><small x-text="'심평원 등록 기준 '+(clinicSources.facilities?.asOf || '확인 중')"></small><a :href="clinicVerifyUrl" target="_blank" rel="noopener noreferrer">심평원에서 운영 정보 확인 ↗</a></div>
+              <div class="clinic-visit-source" x-show="clinicPinned"><small x-text="'기본 목록 · 심평원 '+(clinicSources.facilities?.asOf || '기준일 미확인')"></small><a :href="clinicVerifyUrl" target="_blank" rel="noopener noreferrer">심평원에서 운영 정보 확인 ↗</a></div>
             </aside>
           </template>
           <template x-if="selectedDong && mapDisplay === '2d' && mapDataMode === 'real' && dongBuildingInfo">
