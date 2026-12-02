@@ -10,9 +10,19 @@ test('진료기관을 한 개의 공식 상권 통계에만 연결한다', () =>
     const market = gyeonggiClinicMarket(row);
     assert.equal(market.name, snapshot.areas[areaId][0]);
     assert.equal(market.industry,kind==='clinic'?'일반의원':'한의원');
-    assert.deepEqual([market.amount, market.transactions],snapshot.areas[areaId][2][kind]);
-    assert.ok(Number.isSafeInteger(market.amount) && market.amount >= 0);
-    assert.ok(Number.isSafeInteger(market.transactions) && market.transactions >= 0);
+    const history = snapshot.areas[areaId][2][kind];
+    const latest = history[String(snapshot.year)+snapshot.quarter];
+    assert.deepEqual([market.amount, market.transactions],latest ?? [null,null]);
+    for (const [offset, annual] of [market.annual.latest, market.annual.previous].entries()) {
+      const year = snapshot.year-offset;
+      const rows = Object.entries(history).filter(([period]) => period.startsWith(String(year)));
+      if (offset && !rows.length) { assert.equal(annual, null); continue; }
+      const total = rows.reduce((sum,[,[amount]]) => sum+amount,0);
+      assert.equal(annual.total, rows.length ? total : null);
+      assert.equal(annual.monthlyAverage, rows.length ? total/(rows.length*3) : null);
+      assert.deepEqual(annual.quarters, rows.map(([period])=>Number(period[4])).sort());
+      assert.equal(annual.months, rows.length*3);
+    }
     for (const other of ['koreanClinic','clinic','koreanHospital','hospital'].filter(k => k!==kind)) {
       assert.equal(gyeonggiClinicMarket({...row, kind:other}), null);
     }
@@ -29,7 +39,10 @@ test('같은 대지로 상권에서도 업종에 따라 해당 분기 금액과 
       const markets=station.nearby.filter(r=>r.kind===kind).map(gyeonggiClinicMarket).filter(m=>m?.name==='대지로');
       assert.ok(markets.length>1);
       for (const market of markets) {
-        assert.deepEqual(market,{name:'대지로',type:'발달상권',amount,transactions,industry,period:'2025년 3분기'});
+        assert.equal(market.type,'발달상권');
+        assert.equal(market.industry,industry);
+        assert.deepEqual([market.amount, market.transactions], [amount, transactions]);
+        assert.equal(market.period,'2025년 3분기');
       }
     }
   }

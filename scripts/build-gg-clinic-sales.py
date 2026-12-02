@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import shutil
 import sys
 import tempfile
 from collections import Counter, defaultdict
@@ -43,7 +44,22 @@ def download(cache):
                 raise ValueError('CSV 응답 확인 실패')
             with tempfile.NamedTemporaryFile(dir=cache, delete=False) as file:
                 file.write(response.content)
-            Path(file.name).replace(cache / (name + '.bin'))
+            target = cache / (name + '.bin')
+            if name == 'sales' and target.exists():
+                # The public export can contain just one quarter. Retain it before switching periods.
+                old = max(period_of(row) for row in rows(cache, 'sales'))
+                with Path(file.name).open(encoding='cp949', newline='') as incoming:
+                    new = max(period_of(row) for row in csv.DictReader(incoming))
+                if new < old:
+                    raise ValueError('갱신용 원본이 보관 중인 매출 자료보다 과거입니다.')
+                if new > old:
+                    folder = cache / 'sales-history'
+                    folder.mkdir(exist_ok=True)
+                    archive = folder / f'sales-{old[0]}{old[1]}.bin'
+                    with tempfile.NamedTemporaryFile(dir=folder, delete=False) as saved, target.open('rb') as original:
+                        shutil.copyfileobj(original, saved)
+                    Path(saved.name).replace(archive)
+            Path(file.name).replace(target)
 
 
 def rows(cache, name):
@@ -58,20 +74,18 @@ def amount(value):
     return int(n)
 
 
-def matched_sales(cache):
-    ids = defaultdict(set)
-    clinic = defaultdict(set)
-    latest = (0, 0)
-    for row in rows(cache, 'sales'):
-        period = (int(row['기준연도']), int(row['기준분기']))
-        if not 1 <= period[1] <= 4:
-            raise ValueError('분기 형식 변경')
-        if period < latest:
-            continue
-        if period > latest:
-            latest = period
-            ids.clear()
-            clinic.clear()
+def period_of(row):
+    period = (int(row['기준연도']), int(row['기준분기']))
+    if not 2000 <= period[0] < 2100 or not 1 <= period[1] <= 4:
+        raise ValueError('분기 형식 변경')
+    return period
+
+
+def quarter_records(stream):
+    periods = {}
+    for row in csv.DictReader(stream):
+        period = period_of(row)
+        ids, clinic = periods.setdefault(period, (defaultdict(set), defaultdict(set)))
         area = row['상권ID'], row['상권명']
         ids[area[1]].add(area[0])
         industry = INDUSTRIES.get(row['산업분류코드'])
@@ -79,14 +93,32 @@ def matched_sales(cache):
             kind, label = industry
             if row['산업분류코드명'] != label:
                 raise ValueError(f'{label} 산업분류코드와 업종명 불일치')
-            clinic[(*area, kind)].add(tuple(row.items()))
+            clinic[(*area,kind)].add(tuple(row.items()))
+    return periods
+
+
+def matched_sales(cache):
+    periods = {}
+    sources = sorted((cache/'sales-history').glob('sales-*.bin')) + [cache/'sales.bin']
+    for source in sources:
+        with source.open(encoding='cp949', newline='') as stream:
+            # An official republication supersedes this entire quarter, including withdrawn entries.
+            periods.update(quarter_records(stream))
+    latest = max(periods)
+    latest_ids = periods[latest][0]
     areas = {}
-    for (area_id, name, kind), records in clinic.items():
-        if len(ids[name]) != 1 or len(records) != 1:
+    # An older row can only refer to the same registry area if the latest file still
+    # resolves its name to that ID and the earlier period has no name ambiguity.
+    for period, (ids, clinic) in periods.items():
+        if period[0] < latest[0] - 1:
             continue
-        record = dict(next(iter(records)))
-        if record['매출금액'] and record['매출건수']:
-            areas[name, kind] = (area_id, amount(record['매출금액']), amount(record['매출건수']))
+        for (area_id, name, kind), records in clinic.items():
+            if len(records) != 1 or len(ids[name]) != 1 or latest_ids.get(name) != {area_id}:
+                continue
+            record = dict(next(iter(records)))
+            if record['매출금액'] and record['매출건수']:
+                _, series = areas.setdefault((name, kind), (area_id, {}))
+                series[f'{period[0]}{period[1]}'] = [amount(record['매출금액']), amount(record['매출건수'])]
     return latest, areas
 
 
@@ -133,11 +165,11 @@ def build(cache, output):
         name = names[idx]
         if not point.within(boundaries[idx]) or multiplicity[name] != 1 or (name, kind) not in sales:
             continue
-        area_id, gross, count = sales[name, kind]
+        area_id, series = sales[name, kind]
         area = areas.setdefault(area_id, [name, kinds[idx], {}])
         if area[:2] != [name, kinds[idx]]:
             raise ValueError('상권 ID에 연결된 이름·유형 불일치')
-        area[2][kind] = [gross, count]
+        area[2][kind] = series
         by_id[provider_id] = [area_id,kind]
     if {pair[1] for pair in by_id.values()} != {kind for kind, _ in INDUSTRIES.values()}:
         raise ValueError('기관 종별 상권 연결 결과를 확인하세요. 기존 자료를 보존합니다.')

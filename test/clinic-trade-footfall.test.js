@@ -29,12 +29,26 @@ test('Seoul estimates only the selected clinic industry in its identified area',
     const match = name===flows.areas[code][0] && type===flows.areas[code][1];
     const coordinate = point.split(',').map(Number);
     for (const [kind, industryCode, industry] of [['clinic', 'CS200006', '일반의원'], ['koreanClinic', 'CS200008', '한의원']]) {
-      const value = match ? amounts[industryCode] : undefined;
+      const history = match ? amounts[industryCode] : undefined;
       const result = providerPedestrianContext(coordinate, kind).industrySales;
-      if (value===undefined) {
+      if (!history) {
         assert.equal(result, null);
       } else {
-        assert.deepEqual(result, {won:value,period:sales.period,url:sales.source,industry});
+        assert.equal(result.won, history[sales.latestQuarter] ?? null);
+        assert.equal(result.period, sales.period);
+        assert.equal(result.industry, industry);
+        assert.equal(result.url, sales.source);
+        for (const [offset, record] of [result.annual.latest, result.annual.previous].entries()) {
+          const year = Number(sales.latestQuarter.slice(0,4)) - offset;
+          const entries = Object.entries(history).filter(([period]) => period.startsWith(String(year)));
+          if (offset === 1 && !entries.length) { assert.equal(record, null); continue; }
+          assert.equal(record.year, year);
+          assert.equal(record.months, entries.length * 3);
+          assert.deepEqual(record.quarters, entries.map(([period]) => Number(period[4])).sort());
+          const sum = entries.reduce((total, [, won]) => total + won, 0);
+          assert.equal(record.total, entries.length ? sum : null);
+          assert.equal(record.monthlyAverage, entries.length ? sum / (entries.length * 3) : null);
+        }
         observed.add(kind);
       }
     }

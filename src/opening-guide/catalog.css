@@ -85,6 +85,9 @@
     clip-path:inset(50%);white-space:nowrap;
   }
 }
+.nearby-list .provider-row[aria-pressed="true"] { box-shadow:inset 3px 0 var(--mint); }
+.nearby-list .provider-row[aria-pressed="true"] .provider-name { color:var(--ink); font-size:15px; font-weight:800; }
+.nearby-list .provider-row[aria-pressed="true"] .opening-date { color:#ffe0a0; font-size:13px; font-weight:750; }
 @media(max-width:740px) {
   .catalog-key {padding:0 12px;font-size:11px}
   .catalog-key summary {padding:5px 0}

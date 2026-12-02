@@ -2,7 +2,7 @@ import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoom
 import {clinicSvg, clinicEventPoint} from '../clinic-map.js';
 import {metroSvg, metroStationName} from '../clinic-metro-map.js';
 import {FACILITY_LABELS, validCoordinate} from '../clinic-notebook.js';
-import {clinicPreviewLines, createOpeningBadge, is2026ClinicOpening, renderClinicPreview} from '../clinic-marker-label.js';
+import {clinicPreviewLines, compactOpeningMonth, createOpeningBadge, is2026ClinicOpening, renderClinicPreview} from '../clinic-marker-label.js';
 import {catchmentGroupLabel,catchmentGroups,catchmentSvg} from '../clinic-catchment-overlay.js';
 import {FacilityCatchment,facilityCatchmentSummary} from '../clinic-catchment.js';
 import {renderApartmentRows} from './apartment-list.js';
@@ -95,6 +95,10 @@ class OpeningLinkedMap extends HTMLElement {
         <p>계약 전에는 해당 층·호의 용도를 확인하세요. <a href="https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098" target="_blank" rel="noopener">건축물대장 열람 ↗</a></p>
         <button type="button" data-open-offices>주변 중개사 연락처 보기</button></section>
       <div class="olmap-detail" aria-live="polite"><strong data-detail></strong><div data-choices></div></div>
+      <div class="provider-facts">
+        <facility-footfall guide-from="field-map" hidden></facility-footfall>
+        <field-walk data-provider hidden></field-walk>
+      </div>
       <section data-catchment-panel class="olmap-catchment" aria-label="선택한 병·의원의 배후 아파트" hidden>
         <div><span class="olmap-house-icon" aria-hidden="true">⌂</span><strong role="status" data-catchment-summary></strong>
           <button type="button" data-catchment-clear>기관 선택 해제</button></div>
@@ -102,10 +106,6 @@ class OpeningLinkedMap extends HTMLElement {
         <button type="button" data-catchment-retry hidden>다시 불러오기</button>
         <details data-catchment-list hidden><summary>반경 내 단지 보기</summary><ul class="guide-apartment-rows" tabindex="0" aria-label="선택한 기관 주변 아파트, 가까운 순"></ul></details>
       </section>
-      <div class="provider-facts">
-        <facility-footfall guide-from="field-map" hidden></facility-footfall>
-        <field-walk data-provider hidden></field-walk>
-      </div>
       <p class="olmap-survey-key"><span data-shop-legend><i class="shop-sign">▤</i> 100m 격자 업소 묶음 · <i class="outline-sign"></i> 확대 시 OSM 상업·판매 건물</span>
         <span><i class="use-recommended-key">1</i> 한의원 추천 순위</span><span><i class="use-first-key">1</i> 건물 주용도 제1종</span><span><i class="use-mixed-key">복</i> 기타용도에 제1종 포함</span>
         <span><i class="room-unverified">?</i> 호실 용도 미확인</span><span><i class="room-ledger">✓</i> 대장 열람 기록</span><span data-room-first-key hidden><i class="room-verifiedFirst">1</i> 내가 대장으로 확인한 제1종 호실</span><span><i class="room-review">!</i> 변경·추가 확인</span></p>
@@ -549,7 +549,6 @@ class OpeningLinkedMap extends HTMLElement {
     const slot=this.querySelector('[data-choices]');
     slot.replaceChildren();
     let info=this.survey.selectedDescription() || this.stationLabel || '';
-    let showNew=false;
     const roomChoices=this.survey.roomChoiceIds.map(id=>this.survey.rooms.find(room=>room.id===id)).filter(Boolean);
     if (roomChoices.length) {
       info='같은 위치에 기록한 후보 호실 '+roomChoices.length+'개';
@@ -563,14 +562,24 @@ class OpeningLinkedMap extends HTMLElement {
         const row=this.rows[index],button=document.createElement('button');
         button.type='button';button.dataset.place=String(index);renderClinicPreview(button,clinicPreviewLines([row]));slot.append(button);
       }
-    } else if (!info && selected) {
-      const label=selected.typeLabel || FACILITY_LABELS[selected.kind];
-      info=[selected.name,label,selected.openedOn?'개설 '+selected.openedOn:'개설일 미제공'].filter(Boolean).join(' · ');
-      showNew=is2026ClinicOpening(selected);
     }
     const detail=this.querySelector('[data-detail]');
-    detail.textContent=info;
-    if(showNew)detail.append(' ',createOpeningBadge());
+    const showProvider=Boolean(!info && selected);
+    detail.classList.toggle('provider-identity',showProvider);
+    if (!showProvider) { detail.textContent=info; return; }
+    const name=document.createElement('span');
+    name.className='provider-identity-name';
+    name.textContent=selected.name;
+    if (is2026ClinicOpening(selected)) name.append(' ',createOpeningBadge());
+    const date=document.createElement('span');
+    date.className='provider-identity-date';
+    date.textContent='개설일 '+compactOpeningMonth(selected.openedOn);
+    date.title='개설일 '+(selected.openedOn || '미상');
+    date.setAttribute('aria-label',date.title);
+    const kind=document.createElement('span');
+    kind.className='provider-identity-kind';
+    kind.textContent=selected.typeLabel || FACILITY_LABELS[selected.kind] || '';
+    detail.replaceChildren(name,date,kind);
   }
 
   showStation(station) {

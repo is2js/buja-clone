@@ -47,6 +47,9 @@ button.catchment-scene-pin { z-index:4;display:grid;place-items:center;width:24p
 .clinic-place-title { display:flex; gap:6px; align-items:baseline; }
 .clinic-place-title strong { color:#193b34; overflow-wrap:anywhere; }
 .clinic-place-opened { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.clinic-visit-card:not(.is-hover) .clinic-place-title { align-items:center; flex-wrap:wrap; row-gap:3px; }
+.clinic-visit-card:not(.is-hover) .clinic-place-title strong { font-size:18px; font-weight:800; line-height:1.4; color:#133c33; }
+.clinic-visit-card:not(.is-hover) .clinic-place-opened { color:#254a3f; font-size:14px; font-weight:700; }
 .clinic-visit-card .clinic-place-address { margin:3px 0; font-size:12px; color:#394d48; line-height:1.45; user-select:text; }
 .clinic-place-actions { display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px; }
 .clinic-place-actions a,.clinic-place-actions button,.clinic-visit-source a { display:inline-flex; align-items:center; min-height:40px; font:600 11px/1.4 system-ui,sans-serif; padding:4px; color:#244c6e; }

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#061014">
   <meta name="description" content="광교·분당·판교와 청계산입구의 통증 한의원·의원 개원 임장 가이드. 후보별 점수표와 의료기관 개설일을 지도에서 비교하세요.">
   <title>신분당선·분당권 개원 후보지 분석 · 돌범 부동산 지도</title>
+  <link rel="icon" type="image/svg+xml" sizes="any" href="../src/shinbundang-line.svg?no-inline">
 </head>
 <body x-data="openingGuide" @hashchange.window="updateSection()" @click="reopenSectionLink($event)">
   <a class="skip" href="#analysis">후보 분석으로 이동</a>
@@ -197,12 +198,19 @@
                 </template><button class="show-more" type="button" x-show="nearbyRows.length>listLimit" @click="moreInstitutions()">기관 더 보기</button></div>
               </div>
             </div>
-            <div class="point-detail" x-show="activePoint"><span><b x-text="activePoint?.name"></b> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span> · <span x-text="pointLabel(activePoint)"></span></span><span x-text="openedLabel(activePoint)"></span><a href="#field-map">아래 임장 지도 ↓</a>
-              <opening-apartment-list x-effect="$el.setPlace(activePoint,radius)"></opening-apartment-list>
+            <div class="point-detail" x-show="activePoint">
+              <div class="provider-identity">
+                <strong class="provider-identity-name"><span x-text="activePoint?.name"></span> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span></strong>
+                <span class="provider-identity-date" :title="openedLabel(activePoint)" :aria-label="openedLabel(activePoint)" x-text="'개설일 '+compactOpeningMonth(activePoint?.openedOn)"></span>
+                <span class="provider-identity-kind" x-text="pointLabel(activePoint)"></span>
+              </div>
+              <a href="#field-map">아래 임장 지도 ↓</a>
               <div class="provider-facts">
                 <facility-footfall guide-from="analysis" hidden x-effect="$el.facility=activePoint"></facility-footfall>
                 <field-walk data-provider hidden x-effect="$el.setRoute(site,radius,practice,activePoint)"></field-walk>
-              </div></div>
+              </div>
+              <opening-apartment-list x-effect="$el.setPlace(activePoint,radius)"></opening-apartment-list>
+            </div>
           </div>
           <div class="reader-section" id="market-context" tabindex="-1">
             <div class="section-head"><h3>상권과 배후 세대</h3></div>

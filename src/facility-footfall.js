@@ -2,6 +2,7 @@ import {isFieldFacility, validCoordinate} from './clinic-notebook.js';
 import {nearestObservedStation, trafficCoverage, trafficVolume} from './opening-guide/station-ridership.js';
 import {helpLink} from './opening-guide/help-links.js';
 import {footfallReviewDate} from './footfall-reviews.js';
+import {describeSalesYear, wonInTenMillions} from './clinic-sales-display.js';
 import './frontage-observation.js';
 import './facility-footfall.css';
 
@@ -24,11 +25,11 @@ class FacilityFootfall extends HTMLElement {
       this.innerHTML = `
         <section class="provider-fact" data-staff><details><summary>
             <small>심평원 신고 의료인력 · 매출 확인</small><strong data-staff-value></strong>
-            <span class="provider-market-summary" data-industry-summary hidden><span data-sales-label></span><b data-sales-value></b><span data-sales-context></span></span>
+            <span class="provider-market-summary" data-industry-summary hidden><span data-sales-label></span><b data-sales-value></b><span data-sales-context></span><span data-sales-hint></span></span>
             <span class="provider-unknowns"><span>원장 수 <b>자료 없음</b></span><span>기관 신고매출 <b>공개 자료 없음</b></span></span>
           </summary><div class="provider-fact-body">
-            <section data-market-sales hidden><h4></h4><strong></strong><p></p><div></div></section>
-            <section data-gg-market-sales hidden><h4></h4><strong></strong><p></p>
+            <section data-market-sales hidden><h4></h4><dl class="provider-sales-years"></dl><p></p><div data-sales-source></div></section>
+            <section data-gg-market-sales hidden><h4></h4><dl class="provider-sales-years"></dl><p></p>
               <a href="https://www.data.go.kr/data/15106677/openapi.do" target="_blank" rel="noopener noreferrer">경기도 업종별 분기 추정매출 ↗</a>
               <a href="https://sbiz.gmr.or.kr/map/trdArea.do" target="_blank" rel="noopener noreferrer">경기도 공식 상권지도 ↗</a>
             </section>
@@ -96,18 +97,44 @@ class FacilityFootfall extends HTMLElement {
     this.area.querySelector('ul').replaceChildren();
     this.querySelector('[data-market-sales]').hidden = true;
     this.querySelector('[data-gg-market-sales]').hidden = true;
+    for (const list of this.querySelectorAll('.provider-sales-years')) list.replaceChildren();
     this.showSalesSummary(salesIndustries[row.kind], '조회 중');
     this.showArea(row, key);
     this.showRail(row.coordinate, key);
   }
 
-  showSalesSummary(industry, value, context = '', estimated = false) {
+  showSalesSummary(industry, value, context = '', estimated = false, hint = '') {
     const summary = this.querySelector('[data-industry-summary]');
     summary.hidden = !industry;
     summary.classList.toggle('has-estimate', estimated);
-    summary.querySelector('[data-sales-label]').textContent = industry ? '상권 추정매출 · '+industry+' 업종 전체' : '';
+    summary.querySelector('[data-sales-label]').textContent = industry ? '상권 월평균 추정매출 · '+industry+' 업종 전체' : '';
     summary.querySelector('[data-sales-value]').textContent = industry ? value : '';
     summary.querySelector('[data-sales-context]').textContent = context;
+    summary.querySelector('[data-sales-hint]').textContent = hint;
+  }
+
+  showSalesYears(panel, market, scope, inWon) {
+    const {latest, previous} = market.annual;
+    const current = describeSalesYear(latest.year, latest, inWon);
+    const prior = describeSalesYear(latest.year-1, previous, inWon);
+    const period = [current.label, current.coverage].filter(Boolean).join(' · ');
+    this.showSalesSummary(market.industry, current.value, scope+' · '+period, current.measured,
+      prior.measured ? (latest.year-1)+'년 월평균 보기' : '연도별 자료 보기');
+
+    const list = panel.querySelector('.provider-sales-years');
+    list.replaceChildren();
+    for (const row of [current, prior]) {
+      const heading = document.createElement('dt');
+      const value = document.createElement('dd');
+      heading.textContent = row.label;
+      value.textContent = row.value;
+      if (row.coverage) {
+        const coverage = document.createElement('small');
+        coverage.textContent = row.coverage;
+        heading.append(coverage);
+      }
+      list.append(heading, value);
+    }
   }
 
   async showStaff(row, key) {
@@ -166,15 +193,14 @@ class FacilityFootfall extends HTMLElement {
       const panel=this.querySelector('[data-market-sales]');
       const sales=trade.industrySales;
       const scope = trade.areaName+' '+trade.areaType;
-      this.showSalesSummary(industry, sales ? number.format(sales.won)+'원' : '해당 업종 자료 없음',
-        sales ? scope+' · '+sales.period : scope, !!sales);
-      panel.querySelector('h4').textContent='서울 상권 전체 · '+industry+' 업종 추정매출';
-      panel.querySelector('strong').textContent=[trade.areaName, trade.areaType, sales?.period,
-        sales ? number.format(sales.won)+'원' : '해당 업종 자료 없음'].filter(Boolean).join(' · ');
+      if (sales?.annual) this.showSalesYears(panel, sales, scope, true);
+      else this.showSalesSummary(industry, '해당 업종 자료 없음', scope);
+      panel.querySelector('h4').textContent=scope+' · '+industry+' 업종 월평균';
       panel.querySelector('p').textContent=sales
-        ? '같은 상권의 '+industry+' 업종 전체 추정액입니다. 기관별 매출과 후보 점수에는 반영하지 않습니다.'
+        ? '공개된 분기 매출의 합계를 집계 개월 수로 나누고 천만원 미만을 내림했습니다.'
+          +(Number.isFinite(sales.won) ? ' '+sales.period+' 합계 '+wonInTenMillions(sales.won)+'.' : '')
         : '서울시 자료에 이 상권과 업종에 일치하는 매출이 수록되지 않았습니다.';
-      panel.querySelector('div').replaceChildren(sourceLink(sales?.url || 'https://data.seoul.go.kr/dataList/OA-15572/S/1/datasetView.do','서울시 상권별 업종 추정매출'));
+      panel.querySelector('[data-sales-source]').replaceChildren(sourceLink(sales?.url || 'https://data.seoul.go.kr/dataList/OA-15572/S/1/datasetView.do','서울시 상권별 업종 추정매출'));
       panel.hidden=false;
     }
     let area = trade;
@@ -235,32 +261,30 @@ class FacilityFootfall extends HTMLElement {
   async showGyeonggiSales(row, key, inProvince, industry, tradeFailed) {
     const panel = this.querySelector('[data-gg-market-sales]');
     const details = panel.querySelector('p');
-    panel.querySelector('h4').textContent='경기 상권 전체 · '+industry+' 업종 추정매출';
+    panel.querySelector('h4').textContent='경기 상권 전체 · '+industry+' 업종 월평균';
     try {
       const {gyeonggiClinicMarket} = await import('./gg-clinic-sales.js');
       if (this.key !== key) return;
       const market = gyeonggiClinicMarket(row);
-      if (market) {
-        this.showSalesSummary(industry, number.format(market.amount)+' (단위 미기재)',
-          market.name+' '+market.type+' · '+market.period+' · 추정 거래 '+number.format(market.transactions)+'건', true);
+      if (market?.annual) {
+        const scope = market.name+' '+market.type;
+        this.showSalesYears(panel, market, scope, false);
+        panel.querySelector('h4').textContent=scope+' · '+industry+' 업종 월평균';
       } else {
         this.showSalesSummary(industry, tradeFailed && !inProvince ? '상권 자료 조회 실패' : '이 위치의 업종 자료 없음',
           '상권 경계와 업종이 모두 연결된 곳만 표시');
         if (!inProvince) return;
       }
-      panel.querySelector('strong').textContent = market
-        ? market.name + ' ' + market.type + ' · ' + market.period + ' · ' + number.format(market.transactions) + '건'
-        : '이 위치에 연결되는 '+industry+' 업종 자료 없음';
       details.textContent = market
-        ? '분기 추정 매출금액 ' + number.format(market.amount) + ' (공개 CSV 원표기, 금액 단위 미기재). 같은 상권의 '+industry+' 업종 전체 추정치입니다. 기관별 매출과 후보 점수에는 반영하지 않습니다.'
+        ? '공개된 분기 매출 합계를 집계 개월 수로 나눈 값입니다. 경기 원자료에는 금액 단위가 적혀 있지 않습니다.'
+          +(Number.isFinite(market.amount) ? ' '+market.period+' 합계 '+number.format(market.amount)+' (단위 미기재) · 추정 거래 '+number.format(market.transactions)+'건.' : '')
         : '공식 경계 안에 위치하고 상권과 업종 매출 행이 하나로 확인되는 곳에서만 금액을 표시합니다. 매출 미확인은 0원을 뜻하지 않습니다.';
       panel.hidden = false;
     } catch {
       if (this.key !== key) return;
       this.showSalesSummary(industry, '상권 자료 조회 실패');
       if (!inProvince) return;
-      panel.querySelector('strong').textContent = '경기 상권 매출 자료를 불러오지 못했습니다.';
-      details.textContent = '경기도 공식 상권자료에서 지역·분기별 범위를 확인할 수 있습니다.';
+      details.textContent = '경기 상권 매출 자료를 불러오지 못했습니다. 경기도 공식 상권지도에서 확인하세요.';
       panel.hidden = false;
     }
   }
