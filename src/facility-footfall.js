@@ -1,5 +1,6 @@
 import {isFieldFacility, validCoordinate} from './clinic-notebook.js';
 import {nearestObservedStation, trafficCoverage, trafficVolume} from './opening-guide/station-ridership.js';
+import {helpLink} from './opening-guide/help-links.js';
 import {footfallReviewDate} from './footfall-reviews.js';
 import './frontage-observation.js';
 import './facility-footfall.css';
@@ -21,16 +22,20 @@ class FacilityFootfall extends HTMLElement {
       this.setAttribute('role', 'group');
       this.innerHTML = `
         <section class="provider-fact" data-staff><details><summary>
-            <small>심평원 신고 의료인력</small><strong data-staff-value></strong>
-            <span class="provider-unknowns"><span>원장 수 <b>자료 없음</b></span><span>개별 신고매출 <b>자료 없음</b></span></span>
+            <small>심평원 신고 의료인력 · 매출 확인</small><strong data-staff-value></strong>
+            <span class="provider-unknowns"><span>원장 수 <b>자료 없음</b></span><span>기관 신고매출 <b>공개 자료 없음</b></span></span>
+            <span class="provider-period" data-industry-summary></span>
           </summary><div class="provider-fact-body">
             <p data-staff-period></p>
             <p>신고 인력은 해당 면허의 일반의·인턴·레지던트·전문의 수를 합한 값입니다. 대표·공동원장 직위, 요일별 근무표는 자료에서 확인되지 않습니다.</p>
             <a href="https://www.data.go.kr/data/15051059/fileData.do" target="_blank" rel="noopener noreferrer">심평원 기관 원자료 ↗</a>
-            <p>개별 기관 세무 신고매출을 확인할 공개 자료가 없습니다. 기관별 과세정보 제공은 법률상 제한됩니다.</p>
+            <h4>이 기관의 매출을 확인하려면</h4>
+            <p>개인 원장의 소득세는 비용과 공제 등에 따라 달라져 납부액만으로 매출을 계산할 수 없습니다. 건강보험 요양급여비용에는 비급여 진료 수입이 빠집니다.</p>
+            <p>양수를 검토할 때는 운영자에게 같은 사업장·기간의 신고 수입 증빙과 월별 진료수입·환불 집계를 요청하세요.</p>
+            <a data-revenue-guide href="./opening-guide/help/?guide=revenue" target="_blank" rel="noopener noreferrer">매출 증빙과 대조 방법 ↗</a>
             <a href="https://law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1018488795" target="_blank" rel="noopener noreferrer">국세기본법 제81조의13 ↗</a>
-            <section data-market-sales hidden><h4>서울 상권 전체 · 한의원 업종 추정매출</h4><strong></strong><p>서울시가 상권 내 한의원 업종 전체에 대해 공표한 추정액입니다. 개별 기관의 매출은 미확인이며 이 추정액은 후보 점수에서 제외합니다.</p><div></div></section>
-            <section data-gg-market-sales hidden><h4>경기 상권 전체 · 한의원 업종 추정매출</h4><strong></strong><p></p>
+            <section data-market-sales hidden><h4></h4><strong></strong><p></p><div></div></section>
+            <section data-gg-market-sales hidden><h4></h4><strong></strong><p></p>
               <a href="https://www.data.go.kr/data/15106677/openapi.do" target="_blank" rel="noopener noreferrer">경기도 업종별 분기 추정매출 ↗</a>
               <a href="https://sbiz.gmr.or.kr/map/trdArea.do" target="_blank" rel="noopener noreferrer">경기도 공식 상권지도 ↗</a>
             </section>
@@ -63,12 +68,17 @@ class FacilityFootfall extends HTMLElement {
     const row = this.place;
     const eligible = isFieldFacility(row) && row.kind !== 'pharmacy' && validCoordinate(row.coordinate);
     this.hidden = !eligible;
+    const guideFrom = this.getAttribute('guide-from');
+    if (eligible && guideFrom) {
+      const selection = Object.fromEntries(new URLSearchParams(location.search));
+      this.querySelector('[data-revenue-guide]').href = helpLink('revenue', selection, guideFrom);
+    }
     const key = eligible ? JSON.stringify([row.id, row.name, row.kind, row.coordinate, row.adminCode]) : null;
     if (this.key === key) return;
     this.key = key;
     this.frontage.facility = eligible ? row : null;
     if (!eligible) return;
-    this.setAttribute('aria-label', row.name + '의 의료인력·유동인구·현장 기록');
+    this.setAttribute('aria-label', row.name + '의 의료인력·매출·유동인구·현장 기록');
     this.staff.querySelector('details').open = false;
     this.staff.querySelector('[data-staff-value]').textContent = '자료 확인 중';
     this.staff.querySelector('[data-staff-period]').textContent = '';
@@ -85,6 +95,7 @@ class FacilityFootfall extends HTMLElement {
     this.area.querySelector('ul').replaceChildren();
     this.querySelector('[data-market-sales]').hidden = true;
     this.querySelector('[data-gg-market-sales]').hidden = true;
+    this.querySelector('[data-industry-summary]').textContent = '';
     this.showArea(row, key);
     this.showRail(row.coordinate, key);
   }
@@ -129,22 +140,29 @@ class FacilityFootfall extends HTMLElement {
     const value = this.area.querySelector('strong');
     let trade = null;
     let tradeFailed = false;
+    const industry = {clinic:'일반의원', koreanClinic:'한의원'}[row.kind];
     const [lon, lat] = row.coordinate;
     // The Seoul trade-area index is only needed for facilities in its bounding box.
     if (lon >= 126.75 && lon <= 127.2 && lat >= 37.41 && lat <= 37.72) {
       try {
         const {providerPedestrianContext} = await import('./clinic-trade-footfall.js');
-        trade = providerPedestrianContext(row.coordinate);
+        trade = providerPedestrianContext(row.coordinate, row.kind);
       } catch {
         tradeFailed = true;
       }
     }
     if (this.key !== key) return;
-    if (row.kind === 'koreanClinic' && trade?.koreanClinicSales) {
+    if (industry && trade) {
       const panel=this.querySelector('[data-market-sales]');
-      const {won,period,url}=trade.koreanClinicSales;
-      panel.querySelector('strong').textContent = trade.areaName + ' ' + trade.areaType + ' · ' + period + ' · ' + number.format(won) + '원';
-      panel.querySelector('div').replaceChildren(sourceLink(url,'서울시 상권별 업종 추정매출'));
+      const sales=trade.industrySales;
+      if (sales) this.querySelector('[data-industry-summary]').textContent=industry+' 상권 추정매출 보기 · '+sales.period;
+      panel.querySelector('h4').textContent='서울 상권 전체 · '+industry+' 업종 추정매출';
+      panel.querySelector('strong').textContent=[trade.areaName, trade.areaType, sales?.period,
+        sales ? number.format(sales.won)+'원' : '해당 업종 자료 없음'].filter(Boolean).join(' · ');
+      panel.querySelector('p').textContent=sales
+        ? '같은 상권의 '+industry+' 업종 전체 추정액입니다. 기관별 매출과 후보 점수에는 반영하지 않습니다.'
+        : '서울시 자료에 이 상권과 업종에 일치하는 매출이 수록되지 않았습니다.';
+      panel.querySelector('div').replaceChildren(sourceLink(sales?.url || 'https://data.seoul.go.kr/dataList/OA-15572/S/1/datasetView.do','서울시 상권별 업종 추정매출'));
       panel.hidden=false;
     }
     try {
@@ -154,9 +172,9 @@ class FacilityFootfall extends HTMLElement {
         area = providerAdminContext(row.coordinate, row.adminCode);
         if (this.key !== key) return;
       }
-      if (!trade && row.kind === 'koreanClinic' && lon >= 126.3 && lon <= 127.9 && lat >= 36.8 && lat <= 38.3) {
+      if (!trade && industry && lon >= 126.3 && lon <= 127.9 && lat >= 36.8 && lat <= 38.3) {
         const inProvince = row.address?.startsWith('경기도 ') || area?.sourceUrl === 'https://www.data.go.kr/data/15151641/fileData.do';
-        this.showGyeonggiSales(row, key, inProvince);
+        this.showGyeonggiSales(row, key, inProvince, industry);
       }
       if (!area) {
         value.textContent = tradeFailed ? '상권 자료를 불러오지 못했고, 연결된 지역 통계가 없습니다.'
@@ -194,19 +212,21 @@ class FacilityFootfall extends HTMLElement {
     }
   }
 
-  async showGyeonggiSales(row, key, inProvince) {
+  async showGyeonggiSales(row, key, inProvince, industry) {
     const panel = this.querySelector('[data-gg-market-sales]');
     const details = panel.querySelector('p');
+    panel.querySelector('h4').textContent='경기 상권 전체 · '+industry+' 업종 추정매출';
     try {
       const {gyeonggiClinicMarket} = await import('./gg-clinic-sales.js');
       if (this.key !== key) return;
       const market = gyeonggiClinicMarket(row);
       if (!market && !inProvince) return;
+      if (market) this.querySelector('[data-industry-summary]').textContent=industry+' 상권 추정매출 보기 · '+market.period;
       panel.querySelector('strong').textContent = market
         ? market.name + ' ' + market.type + ' · ' + market.period + ' · ' + number.format(market.transactions) + '건'
-        : '이 위치에 연결되는 한의원 업종 매출 미확인';
+        : '이 위치에 연결되는 '+industry+' 업종 자료 없음';
       details.textContent = market
-        ? '분기 추정 매출금액 ' + number.format(market.amount) + ' (공개 CSV 원표기, 금액 단위 미기재). 해당 상권 한의원 업종의 모델 추정값입니다. 같은 상권의 기관에는 같은 값이 표시되며 개별 기관의 신고매출과 후보 점수에서는 제외합니다.'
+        ? '분기 추정 매출금액 ' + number.format(market.amount) + ' (공개 CSV 원표기, 금액 단위 미기재). 같은 상권의 '+industry+' 업종 전체 추정치입니다. 기관별 매출과 후보 점수에는 반영하지 않습니다.'
         : '공식 경계 안에 위치하고 상권과 업종 매출 행이 하나로 확인되는 곳에서만 금액을 표시합니다. 매출 미확인은 0원을 뜻하지 않습니다.';
       panel.hidden = false;
     } catch {

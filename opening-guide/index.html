@@ -92,7 +92,7 @@
             </template>
             <a class="review-evidence" href="https://github.com/is2js/buja-clone/blob/main/docs/opening-practical-review.md" target="_blank" rel="noopener">개원 연구·상권분석 자료와 대조한 근거 ↗</a>
           </section>
-          <details class="fine"><summary x-text="reportedRevenue.label"></summary><p x-text="reportedRevenue.note"></p><a :href="reportedRevenue.url" x-text="reportedRevenue.source+' ↗'" target="_blank" rel="noopener"></a></details>
+          <details class="fine"><summary x-text="reportedRevenue.label"></summary><p x-text="reportedRevenue.note"></p><a :href="usageGuide('revenue','ranking',scoreCard.siteId)">양수할 의원·한의원 매출 확인 방법 →</a> · <a :href="reportedRevenue.url" x-text="reportedRevenue.source+' ↗'" target="_blank" rel="noopener"></a></details>
           <p class="radius-readout" x-text="radiusComparison"></p><p class="fine" x-text="supplyComparison"></p>
           <button class="score-read" type="button" @click="readSite(scoreCard.siteId)">이 후보지 상세 보기 <span aria-hidden="true">↓</span></button>
         </div>
@@ -137,7 +137,7 @@
                     <h4>선택한 진료 유형과 반경의 배점</h4>
                     <dl class="decision-points"><template x-for="item in siteDecision.scoreRows" :key="item.label"><div :class="{'practice-key-row':practicalKey(item.id)}"><dt><span class="practice-key" x-show="practicalKey(item.id)">실무 핵심</span><span x-text="item.label"></span></dt><dd x-text="item.raw"></dd><strong x-text="partLabel(item)"></strong><small x-text="item.formula"></small><small x-show="item.sources?.length"><template x-for="s in item.sources || []" :key="s.id"><a :href="s.url" x-text="s.label+' ↗'" target="_blank" rel="noopener"></a></template></small></div></template></dl>
                     <a class="practice-jump" :href="checkHref(siteId,'score-practice')" @click="openCheck($event,siteId,'score-practice');dismiss()">이 후보의 수요·동선·비용과 계약 조건 확인 →</a>
-                    <details class="decision-note"><summary x-text="reportedRevenue.label"></summary><p x-text="reportedRevenue.note"></p><a :href="reportedRevenue.url" x-text="reportedRevenue.source+' ↗'" target="_blank" rel="noopener"></a></details>
+                    <details class="decision-note"><summary x-text="reportedRevenue.label"></summary><p x-text="reportedRevenue.note"></p><a :href="usageGuide('revenue','site-reader')">양수할 의원·한의원 매출 확인 방법 →</a> · <a :href="reportedRevenue.url" x-text="reportedRevenue.source+' ↗'" target="_blank" rel="noopener"></a></details>
                     <p class="decision-note" x-text="siteDecision.scoreNote"></p>
                   </section>
                   <section id="decision-page-preparation" role="tabpanel" aria-labelledby="decision-tab-preparation" x-show="tab==='preparation'" tabindex="0">
@@ -200,7 +200,7 @@
             <div class="point-detail" x-show="activePoint"><span><b x-text="activePoint?.name"></b> <span class="clinic-new-badge" x-show="is2026ClinicOpening(activePoint)" role="img" aria-label="2026년 개설" title="2026년 개설">NEW</span> · <span x-text="pointLabel(activePoint)"></span></span><span x-text="openedLabel(activePoint)"></span><a href="#field-map">아래 임장 지도 ↓</a>
               <opening-apartment-list x-effect="$el.setPlace(activePoint,radius)"></opening-apartment-list>
               <div class="provider-facts">
-                <facility-footfall hidden x-effect="$el.facility=activePoint"></facility-footfall>
+                <facility-footfall guide-from="analysis" hidden x-effect="$el.facility=activePoint"></facility-footfall>
                 <field-walk data-provider hidden x-effect="$el.setRoute(site,radius,practice,activePoint)"></field-walk>
               </div></div>
           </div>

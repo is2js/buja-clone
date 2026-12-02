@@ -1,4 +1,4 @@
-"""Match Gyeonggi Korean-clinic industry estimates to unambiguous trade areas."""
+"""Match Gyeonggi outpatient industry estimates to unambiguous trade areas."""
 import argparse
 import csv
 import json
@@ -16,6 +16,7 @@ from shapely.geometry import shape
 PORTAL = 'https://data.gg.go.kr'
 DATASETS = {'sales':'B7BIA8NM4VIXSPPQQV0132089283', 'alley':'VC8S8H646TPGS80AKMU630453421',
             'big':'SYPPJE5ZYOU3SYUJ10ZR30445090'}
+INDUSTRIES = {'86201': ('clinic', '일반의원'), '86203': ('koreanClinic', '한의원')}
 
 
 def download(cache):
@@ -73,15 +74,19 @@ def matched_sales(cache):
             clinic.clear()
         area = row['상권ID'], row['상권명']
         ids[area[1]].add(area[0])
-        if row['산업분류코드'] == '86203' and row['산업분류코드명'] == '한의원':
-            clinic[area].add(tuple(row.items()))
+        industry = INDUSTRIES.get(row['산업분류코드'])
+        if industry:
+            kind, label = industry
+            if row['산업분류코드명'] != label:
+                raise ValueError(f'{label} 산업분류코드와 업종명 불일치')
+            clinic[(*area, kind)].add(tuple(row.items()))
     areas = {}
-    for (area_id, name), records in clinic.items():
+    for (area_id, name, kind), records in clinic.items():
         if len(ids[name]) != 1 or len(records) != 1:
             continue
         record = dict(next(iter(records)))
         if record['매출금액'] and record['매출건수']:
-            areas[name] = (area_id, amount(record['매출금액']), amount(record['매출건수']))
+            areas[name, kind] = (area_id, amount(record['매출금액']), amount(record['매출건수']))
     return latest, areas
 
 
@@ -90,10 +95,10 @@ def providers():
     manifest = json.loads((core / 'index.json').read_bytes())
     places = {}
     def add(row):
-        if row['kind'] == 'koreanClinic' and row.get('coordinate'):
-            coords = row['coordinate']
-            if places.setdefault(row['id'], coords) != coords:
-                raise ValueError('기관 좌표 불일치')
+        if row['kind'] in ('koreanClinic', 'clinic') and row.get('coordinate'):
+            place = row['coordinate'], row['kind']
+            if places.setdefault(row['id'], place) != place:
+                raise ValueError('기관 좌표 또는 종별 불일치')
     for shard in manifest['shards']:
         for row in json.loads((core / shard['file']).read_bytes()):
             if row['address'].startswith('경기도 '):
@@ -119,20 +124,23 @@ def build(cache, output):
     tree = STRtree(boundaries)
     multiplicity = Counter(names)
     areas, by_id = {}, {}
-    for provider_id, coords in providers().items():
+    for provider_id, (coords, kind) in providers().items():
         point = Point(*coords)
         hits = tree.query(point, predicate='intersects')
         if len(hits) != 1:
             continue
         idx = hits[0]
         name = names[idx]
-        if not point.within(boundaries[idx]) or multiplicity[name] != 1 or name not in sales:
+        if not point.within(boundaries[idx]) or multiplicity[name] != 1 or (name, kind) not in sales:
             continue
-        area_id, gross, count = sales[name]
-        areas[area_id] = [name, kinds[idx], gross, count]
-        by_id[provider_id] = area_id
-    if not by_id:
-        raise ValueError('한의원과 상권을 연결할 수 없어 기존 자료를 보존합니다.')
+        area_id, gross, count = sales[name, kind]
+        area = areas.setdefault(area_id, [name, kinds[idx], {}])
+        if area[:2] != [name, kinds[idx]]:
+            raise ValueError('상권 ID에 연결된 이름·유형 불일치')
+        area[2][kind] = [gross, count]
+        by_id[provider_id] = [area_id,kind]
+    if {pair[1] for pair in by_id.values()} != {kind for kind, _ in INDUSTRIES.values()}:
+        raise ValueError('기관 종별 상권 연결 결과를 확인하세요. 기존 자료를 보존합니다.')
     report = {'year':period[0], 'quarter':period[1], 'areas':dict(sorted(areas.items())),
               'byProvider':dict(sorted(by_id.items()))}
     with tempfile.NamedTemporaryFile(dir=output.parent, mode='w', encoding='utf-8', newline='\n', delete=False) as file:

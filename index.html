@@ -194,6 +194,7 @@
                   </template>
                   <template x-if="clinicPinned && clinicCatchmentPlace?.id===item.id"><facility-footfall hidden x-effect="$el.facility=item"></facility-footfall></template>
                   <div class="clinic-place-actions" x-show="clinicPinned">
+                    <a x-show="item.kind!=='pharmacy'" href="./opening-guide/help/?guide=revenue" target="_blank" rel="noopener noreferrer">의료기관 매출 확인법 ↗</a>
                     <a x-show="clinicDirectionsUrl(item)" :href="clinicDirectionsUrl(item)" target="_blank" rel="noopener noreferrer" :aria-label="item.name+' 카카오맵 길찾기 (새 창)'">카카오맵 길찾기 ↗</a>
                     <button type="button" x-show="item.address" @click="copyMessage=await clinicCopyText(item.address,'주소')">주소 복사</button>
                     <button type="button" @click="copyMessage=await clinicCopyText(item.name,'기관명')">기관명 복사</button>

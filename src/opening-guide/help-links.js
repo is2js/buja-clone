@@ -1,6 +1,6 @@
 import {guideRadii} from './radii.js';
 
-const sections = new Set(['ranking','analysis','site-reader','companion-tour','field-map','compare','room-notebook','visit']);
+const sections = new Set(['ranking','analysis','site-reader','nearby-institutions','companion-tour','field-map','compare','room-notebook','visit']);
 
 function sectionName(value) {
   const name = String(value || '').replace(/^#/, '');

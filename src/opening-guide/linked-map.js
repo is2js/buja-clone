@@ -103,7 +103,7 @@ class OpeningLinkedMap extends HTMLElement {
         <details data-catchment-list hidden><summary>반경 내 단지 보기</summary><ul class="guide-apartment-rows" tabindex="0" aria-label="선택한 기관 주변 아파트, 가까운 순"></ul></details>
       </section>
       <div class="provider-facts">
-        <facility-footfall hidden></facility-footfall>
+        <facility-footfall guide-from="field-map" hidden></facility-footfall>
         <field-walk data-provider hidden></field-walk>
       </div>
       <p class="olmap-survey-key"><span data-shop-legend><i class="shop-sign">▤</i> 100m 격자 업소 묶음 · <i class="outline-sign"></i> 확대 시 OSM 상업·판매 건물</span>

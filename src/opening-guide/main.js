@@ -147,8 +147,8 @@ Alpine.data('openingGuide',()=>{
         document.getElementById('companion-tour').scrollIntoView({block:'start'});
       });
     },
-    usageGuide(topic,from) {
-      return helpLink(topic,{site:this.siteId,practice:this.practice,radius:this.radius,basis:this.basis},from);
+    usageGuide(topic,from,site=this.siteId) {
+      return helpLink(topic,{site,practice:this.practice,radius:this.radius,basis:this.basis},from);
     },
     showShopStop(id){
       const map=document.getElementById('survey-map');

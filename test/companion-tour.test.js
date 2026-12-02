@@ -42,7 +42,7 @@ test('a Seoul clinic inherits the estimate for its identified commercial area an
   const area=providerPedestrianContext([127.027722,37.496692]);
   assert.equal(area.areaName,'강남역');
   const row=Object.values(sales.areas).find(r=>r[0]===area.areaName && r[1]===area.areaType);
-  assert.equal(area.koreanClinicSales.won,row[2]);
+  assert.equal(area.koreanClinicSales.won,row[2].CS200008);
   assert.equal(area.koreanClinicSales.period,sales.period);
   assert.equal(area.koreanClinicSales.url,sales.source);
   assert.equal(providerPedestrianContext([127.108331,37.350748]),null);

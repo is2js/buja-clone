@@ -1,4 +1,4 @@
-"""Publish the latest Seoul trade-area estimates for the Korean medicine clinic industry."""
+"""Publish Seoul trade-area sales estimates for general and Korean medicine clinics."""
 import argparse
 import csv
 import json
@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = 'https://data.seoul.go.kr/dataList/OA-15572/S/1/datasetView.do'
+INDUSTRIES = {'CS200006': '일반의원', 'CS200008': '한의원'}
 
 
 def extract(path):
@@ -26,14 +27,20 @@ def extract(path):
                 raise ValueError('공표 분기 형식 변경')
             if quarter > period:
                 period, areas = quarter, {}
-            if quarter != period or row['서비스_업종_코드'] != 'CS200008':
+            industry = row['서비스_업종_코드']
+            if quarter != period or industry not in INDUSTRIES:
                 continue
             code, won = row['상권_코드'], row['당월_매출_금액']
-            if code in areas or not won.isdecimal() or row['서비스_업종_코드_명'] != '한의원':
-                raise ValueError('한의원 업종명 또는 상권별 금액·중복 확인 필요')
-            areas[code] = [row['상권_코드_명'], row['상권_구분_코드_명'], int(won)]
-    if not areas:
-        raise ValueError('최신 공표 분기에 한의원 업종 자료가 없습니다.')
+            name, area_type = row['상권_코드_명'], row['상권_구분_코드_명']
+            if not code or not name or not area_type or not won.isdecimal() or row['서비스_업종_코드_명'] != INDUSTRIES[industry]:
+                raise ValueError(f'{quarter}/{code}/{industry} 항목·업종명·금액 확인 필요')
+            area = areas.setdefault(code, [name, area_type, {}])
+            if area[:2] != [name, area_type] or industry in area[2]:
+                raise ValueError(f'{quarter}/{code}/{industry} 상권 불일치 또는 중복')
+            area[2][industry] = int(won)
+    covered = {industry for _, _, amounts in areas.values() for industry in amounts}
+    if covered != INDUSTRIES.keys():
+        raise ValueError('최신 공표 분기에 일반의원·한의원 중 한 업종 이상의 자료가 없습니다.')
     return {'period': f'{period[:4]}년 {period[4]}분기', 'source': SOURCE, 'areas': areas}
 
 

@@ -62,6 +62,11 @@
                 <li><template x-for="(part,idx) in tokens(step)" :key="idx"><span :class="{'control-name':part.control}" x-text="part.text"></span></template></li>
               </template>
             </ol>
+            <template x-if="section.sources?.length">
+              <div class="reading-sources" aria-label="공식 근거 자료">
+                <template x-for="source in section.sources" :key="source.url"><a :href="source.url" x-text="source.label" target="_blank" rel="noopener noreferrer"></a></template>
+              </div>
+            </template>
             <template x-if="sectionIndex===0 && example">
               <figure class="help-example">
                 <img :src="example.src" :alt="example.alt" :width="example.width" :height="example.height" loading="lazy" decoding="async">
