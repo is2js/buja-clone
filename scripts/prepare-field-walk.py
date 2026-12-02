@@ -23,8 +23,8 @@ def station_name(label):
     return label.removesuffix('역')
 
 
-def entrances(pbf, sites):
-    west, south, east, north = BOUNDS
+def entrances(pbf, sites, bounds=BOUNDS):
+    west, south, east, north = bounds
     found = {}
     nodes = osmium.FileProcessor(str(pbf), osmium.osm.NODE)
     for n in nodes.with_filter(osmium.filter.TagFilter(('railway', 'subway_entrance'))):

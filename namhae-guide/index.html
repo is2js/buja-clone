@@ -11,7 +11,7 @@
 <a class="skip" href="#regions">지역 비교로 이동</a>
 <header class="topbar"><div class="top-inner">
   <a class="brand" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>돌범 부동산 지도</b></a>
-  <nav class="topnav" aria-label="남해 임장 메뉴"><a href="#regions">읍·면과 리</a><a href="#office">군청권 간이지도</a><a href="#sources">자료 출처</a></nav>
+  <nav class="topnav" aria-label="남해 임장 메뉴"><a href="#field-map">임장 지도</a><a href="#regions">읍·면과 리</a><a href="#office">군청권 간이지도</a><a href="#sources">자료 출처</a></nav>
   <a class="map-return" href="../gimhae-guide/">김해 가이드 ↗</a>
 </div></header>
 <main class="shell">
@@ -19,19 +19,42 @@
     <div class="nh-intro"><p class="eyebrow"><i></i> 경상남도 남해군 개원 임장</p>
       <h1>남해군청에서<br><em>어디부터 걸을까</em></h1>
       <p class="intro-copy">두 원장이 통증 진료를 시작할 입지를 찾습니다. 서변리 군청 앞에서는 의료기관까지 직접 걸어 보고, 다음 답사지는 주민과 생활상권이 모인 리에서 고르세요.</p>
-      <div class="nh-hero-links"><a class="beginner-link" href="#office">군청 주변 의료기관 ↓</a><a class="beginner-link" href="#regions">지역별 우선순위 ↓</a></div>
+      <div class="nh-hero-links"><a class="beginner-link" href="#field-map">실제 임장 지도 ↓</a><a class="beginner-link" href="#regions">지역별 우선순위 ↓</a></div>
     </div>
     <section class="nh-atlas" aria-labelledby="atlas-title">
       <div class="section-head"><h2 id="atlas-title" x-text="mapLevel==='town'?'남해군 읍·면 지도':town.name+' 법정리 지도'"></h2>
         <button type="button" class="nh-action" @click="mapLevel=mapLevel==='town'?'ri':'town'" x-text="mapLevel==='town'?town.name+' 확대':'군 전체 보기'"></button></div>
       <svg id="area-map" role="group" aria-label="선택 가능한 남해군 지역 경계" x-effect="drawArea($el)"></svg>
       <div x-show="mapLevel==='ri'" class="nh-map-legend"><span>● 한의원</span><span>● 정형·통증 신고 의원</span><small>점을 누르면 기관명·개설 연월</small></div>
-      <div x-show="mapLevel==='ri' && mapFacilities.length" class="nh-selected-marker" aria-live="polite"><template x-for="r in mapFacilities" :key="r.id"><p><b x-text="r.name"></b> <span x-text="shortDate(r.openedOn)+' 개설'"></span></p></template></div>
+      <div x-show="mapLevel==='ri' && mapFacilities.length" class="nh-selected-marker" aria-live="polite"><template x-for="r in mapFacilities" :key="r.id"><a href="#field-map" @click="chooseAreaProvider(r.id)"><b x-text="r.name"></b> <span x-text="shortDate(r.openedOn)+' 개설 · 임장 지도 ↓'"></span></a></template></div>
       <footer><span><i></i> 남해군청 · 서변리</span><label><input type="checkbox" x-model="showIslands"> 외곽 부속도서까지 보기</label></footer>
       <small class="nh-map-source">국토교통부·브이월드 행정구역도 · 공공누리 제1유형</small>
     </section>
   </header>
   <noscript>지역 지도와 비교표를 보려면 자바스크립트를 켜 주세요.</noscript>
+  <section id="field-map" class="nh-block" aria-labelledby="field-title" x-cloak>
+    <div class="nh-heading"><div><p class="eyebrow">도로 · 건물 · 의료기관</p><h2 id="field-title">남해 개원 임장 지도</h2></div>
+      <div class="nh-field-modes" role="group" aria-label="도로 지도 범위"><button type="button" :aria-pressed="fieldMode==='office'" @click="changeField('office')">군청 반경</button><button type="button" :aria-pressed="fieldMode==='area'" @click="changeField('area')">선택 읍·면·리</button></div></div>
+    <div class="gh-filters nh-field-filters">
+      <label x-show="fieldMode==='office'">군청 직선 반경 <select aria-label="임장 지도 반경" :value="radius" @change="setRadius($event.target.value)"><option value="500">500m</option><option value="1000">1km</option><option value="1500">1.5km</option></select></label>
+      <label>읍·면 <select aria-label="임장 지도 읍면" :value="townCode" @change="selectTown($event.target.value)"><template x-for="t in towns" :key="t.code"><option :value="t.code" :selected="townCode===t.code" x-text="t.name"></option></template></select></label>
+      <label>법정리 <select aria-label="임장 지도 법정리" :value="riCode" @change="selectRi($event.target.value)"><option value="">읍·면 전체</option><template x-for="v in town.villages" :key="v.code"><option :value="v.code" :selected="riCode===v.code" x-text="v.name"></option></template></select></label>
+      <label>의료기관 <select aria-label="임장 지도 의료기관" x-model="scope" @change="selected=''"><option value="all">한의원과 정형·통증 의원</option><option value="koreanClinic">한의원</option><option value="clinic">정형·통증 의원</option></select></label>
+      <label>개설·폐업 <select aria-label="임장 지도 개설·폐업" x-model="status" @change="selected=''"><option value="all">전체 이력</option><option value="new">연내 신규 · 운영</option><option value="closed">연내 폐업</option></select></label>
+    </div>
+    <gimhae-field-map anchor-label="군청" x-effect="$el.setSelection(fieldSite,fieldRows,fieldMode==='office'?radius:null,selected,null,mapLayers)" @gimhae-facility="chooseProvider($event.detail,fieldMode)"></gimhae-field-map>
+    <p x-show="!fieldRows.length" class="nh-boundary-note" role="status">이 범위와 표시 조건에서 확인된 대상 의료기관은 0곳입니다. 인접 리를 살펴보거나 표시 조건을 바꿔 보세요.</p>
+    <p class="fine" x-show="fieldMode==='area'">경계는 국토교통부·브이월드 행정구역도 기준입니다. 등록주소 또는 지도 대표점이 선택 구역에 속하는 기관을 표시합니다.</p>
+    <div id="namhae-provider-details">
+      <p x-show="!provider && fieldRows.length" class="rg-intro"><button type="button" class="rg-choose" @click="chooseProvider((fieldRows.find(r=>!r.closedOn && r.kind==='koreanClinic') || fieldRows[0]).id,fieldMode)">기관 상세 보기</button> 지도의 기관을 선택하면 의료인력·매출·통행·도보와 배후 단지를 볼 수 있습니다.</p>
+      <div x-show="provider" class="gh-provider"><b x-text="provider?.name"></b> <span x-text="shortDate(provider?.openedOn)+' 개설'+(provider?.closedOn?' · '+provider.closedOn+' 폐업':'')"></span><p x-text="provider?.address"></p></div>
+      <regional-institution-cards x-effect="$el.setContext({region:'namhae',provider,anchor:hall,asOf:clinicDate})"></regional-institution-cards>
+      <regional-provider-context x-effect="$el.setSelection('namhae',provider,radius)"></regional-provider-context>
+    </div>
+    <regional-neighborhood x-effect="$el.setData('namhae',fieldSite,radius,true)"></regional-neighborhood>
+    <regional-street-review x-effect="$el.setArea('namhae',fieldSite,radius,kind,premises,fieldMode==='area'?area.code:null)" @regional-street-select="document.querySelector('gimhae-field-map').showStreet($event.detail)"></regional-street-review>
+    <regional-premises x-effect="$el.setData('namhae',fieldSite.name+(fieldMode==='office'?' 직선 '+radiusText(radius):' 등록주소 전체'),premises)"></regional-premises>
+  </section>
   <section id="regions" class="nh-block" x-cloak>
     <div class="nh-heading"><div><p class="eyebrow">개원 후보지 비교</p><h2>어느 생활권부터 볼까</h2></div>
       <label class="nh-control">개원 유형 <select :value="kind" @change="setKind($event.target.value)"><option value="koreanClinic">통증 한의원</option><option value="clinic">정형·통증 의원</option></select></label></div>
@@ -65,7 +88,7 @@
           <p>가중치는 이 가이드의 답사 가설입니다. 연령, 개폐업 건수, 미확인 유동·매출·임대료에는 배점을 주지 않았습니다.</p>
         </details>
         <details class="nh-details"><summary x-text="'이 지역 의료기관 '+area.rows.length+'곳 · 개설일과 주소'"></summary>
-          <ul class="nh-offices"><template x-for="r in activeAreaClinics" :key="r.id"><li><div><b x-text="r.name"></b> <small x-text="r.kind==='clinic'?'정형·통증 신고 의원':'한의원'"></small><p x-text="r.address"></p></div><time x-text="shortDate(r.openedOn)"></time></li></template></ul>
+          <ul class="nh-offices"><template x-for="r in activeAreaClinics" :key="r.id"><li><div><a href="#namhae-provider-details" @click="chooseAreaProvider(r.id)"><b x-text="r.name"></b> · 상세 보기</a> <small x-text="r.kind==='clinic'?'정형·통증 신고 의원':'한의원'"></small><p x-text="r.address"></p></div><time x-text="shortDate(r.openedOn)"></time></li></template></ul>
           <p x-show="!area.rows.length">분기 명부에서 이 구역에 배정된 대상기관이 없습니다. 인접 리와 이동 동선을 함께 확인하세요.</p>
           <template x-for="e in areaEvents" :key="e.id"><p x-text="e.name+' · '+(e.closedOn?e.closedOn+' 폐업':e.openedOn+' 개설')"></p></template>
         </details>
@@ -80,32 +103,35 @@
     <div class="gh-filters"><label>표시 기관 <select x-model="scope" @change="selected=''"><option value="all">한의원과 정형·통증 의원</option><option value="koreanClinic">한의원</option><option value="clinic">정형·통증 의원</option></select></label>
       <label>개설·폐업 <select x-model="status" @change="selected=''"><option value="all">전체 이력</option><option value="new">연내 신규 · 운영</option><option value="closed">연내 폐업</option></select></label></div>
     <div class="distribution gh-distribution">
-      <clinic-distribution class="map-frame" x-effect="drawDistribution($el)" @distribution-select="selected=rows[$event.detail.index]?.id">
+      <clinic-distribution class="map-frame" x-effect="drawDistribution($el)" @distribution-select="chooseProvider(rows[$event.detail.index]?.id,'office')">
         <div class="map-legend"><span class="koreanClinic">한의원</span><span class="clinic">정형·통증 의원</span><span class="opening-key">신규</span><span class="closure-key">폐업</span></div>
         <svg class="distribution-map" viewBox="0 0 260 240" tabindex="0" role="group" aria-label="군청 기준 의료기관 위치와 거리"></svg>
         <div class="distribution-tooltip" hidden></div><div class="plot-picker" data-plot-picker hidden><div><b></b><button type="button" data-plot-close>닫기</button></div><div data-plot-members></div></div>
         <div class="plot-footer"><div class="map-foot"><span><i></i> 기준점</span><b>남해군청</b></div><div class="plot-tools" role="group" aria-label="간이지도 확대·축소">
           <button type="button" data-plot-zoom="out" aria-label="축소">−</button><output data-plot-level>1배</output><button type="button" data-plot-zoom="in" aria-label="확대">+</button><button type="button" data-plot-zoom="reset">전체 보기</button></div></div>
       </clinic-distribution>
-      <div class="nearby"><header><b x-text="'군청에서 가까운 순 · '+num(rows.length,'곳')"></b><small>개설·폐업 연월</small></header>
-        <ul class="gh-directory gh-scroll"><template x-for="r in rows" :key="r.id"><li><button type="button" @click="selected=r.id" :aria-pressed="selected===r.id" :class="{'gh-closed':r.closedOn}">
+      <div class="nearby"><header><b x-text="(order==='opened'?'최근 개설·폐업 순':'군청에서 가까운 순')+' · '+num(rows.length,'곳')"></b><label>정렬 <select x-model="order"><option value="distance">가까운 순</option><option value="opened">최근 개설·폐업 순</option></select></label></header>
+        <ul class="gh-directory gh-scroll"><template x-for="r in rows" :key="r.id"><li><button type="button" @click="chooseProvider(r.id,'office')" :aria-pressed="selected===r.id" :class="{'gh-closed':r.closedOn}">
           <i :class="r.kind"></i><b x-text="r.name"></b><small class="gh-new" x-show="isNew(r)">NEW</small><small x-show="r.closedOn">폐업</small><span x-text="shortDate(r.closedOn||r.openedOn)"></span><em x-text="distance(r.meters)"></em></button></li></template></ul>
         <p class="fine" x-show="!rows.length">이 반경과 표시 조건에 해당하는 기관 기록이 없습니다.</p></div>
     </div>
-    <div x-show="provider" class="gh-provider" aria-live="polite"><b x-text="provider?.name"></b> <span x-text="provider?.openedOn+' 개설'+(provider?.closedOn?' · '+provider.closedOn+' 폐업':'')"></span><p x-text="provider?.address"></p></div>
+    <div x-show="provider && rows.some(r=>r.id===selected)" class="gh-provider" aria-live="polite"><b x-text="provider?.name"></b> <span x-text="provider?.openedOn+' 개설'+(provider?.closedOn?' · '+provider.closedOn+' 폐업':'')"></span><p x-text="provider?.address"></p><a class="gh-map-link" href="#namhae-provider-details">기관 상세 보기 ↑</a> · <a class="gh-map-link" href="#field-map">실제 임장 지도 ↑</a></div>
     <details class="nh-details"><summary x-text="'반경 내 중개사에 전화하기 · 공개 유선번호 '+contacts.callable+'곳'"></summary>
       <p x-text="brokers.source.asOf+' 남해군 명부 '+brokers.registered+'곳 중 좌표를 확인한 '+brokers.officesLocated+'곳 기준입니다. 선택 반경에 '+contacts.count+'곳이 있으며, 유선번호가 확인된 가까운 순으로 최대 세 곳을 표시합니다.'"></p>
       <ul class="nh-offices"><template x-for="o in contacts.offices" :key="o.id"><li><div><b x-text="o.name"></b> <small x-text="distance(o.meters)"></small><p x-text="o.address"></p></div><a :href="'tel:'+o.phone" x-text="o.phone"></a></li></template></ul>
       <p>“부부 한의사가 함께 진료할 호실을 찾고 있습니다. 환자가 차에서 내려 바로 들어올 수 있는 곳 중 층·호, 전용면적, 임대조건과 주차 대수를 미리 받을 수 있을까요?”</p>
     </details>
-    <details class="nh-details" @toggle="fieldOpen=$el.open"><summary>도로 지도에서 기관 위치 보기 · 2D / 3D</summary>
-      <gimhae-field-map anchor-label="군청" x-effect="if(fieldOpen) $el.setSelection(hall,rows,radius,selected,null)" @gimhae-facility="selected=$event.detail"></gimhae-field-map></details>
+    <a class="gh-map-link" href="#field-map" @click="if(fieldMode!=='office')changeField('office')">군청 반경을 실제 도로 지도에서 보기 ↑</a>
   </section>
   <section class="nh-block" id="visit"><div class="nh-heading"><h2>두 사람이 함께 볼 현장 조건</h2></div>
     <ol class="nh-visit"><li><b>서변리 군청 → 북변리 상권 → 아산리 주거지</b><p>군청에서 북변리 의료기관이 모인 화전로를 걸은 뒤 아산리 주거지에서 같은 상권으로 들어오는 길을 돌아보세요. 한 사람은 보도 단차·횡단 대기를, 한 사람은 호실 입구와 간판이 보이는 지점을 기록하세요.</p></li>
     <li><b>차에서 진료실까지 재기</b><p>면 단위 후보에서는 버스 하차점과 주차장에서 함께 출발해 보세요. 어르신이 비 오는 날에도 이동할 수 있는지, 보호자가 내려 드리고 차를 돌릴 수 있는지 확인하세요.</p></li>
     <li><b>호실 두 곳을 같은 조건으로 비교하기</b><p>중개사에게 보증금·월세·관리비·주차 대수·승강기 유무를 같은 양식으로 받아 두세요. 계약 전 해당 층·호의 건축물대장과 평면도를 관할 건축부서 및 보건소에 대조하세요.</p></li></ol>
   </section>
+  <div class="nh-block">
+    <regional-comparison x-effect="$el.setNamhae(townRanks,riRanks,townCode,riCode,kind)" @comparison-select="$event.detail.level==='town'?selectTown($event.detail.id):selectRi($event.detail.id)"></regional-comparison>
+    <regional-visit-book x-effect="$el.setArea('namhae',fieldSite.id,fieldSite.name,kind)"></regional-visit-book>
+  </div>
   <details id="sources" class="nh-block nh-details"><summary>자료 기준·출처와 해석 범위</summary>
     <p x-text="'주민등록 '+populationDate+' · 등록 상가 '+shopDate+' · 심평원 '+clinicDate+' · 인허가 수록 행의 마지막 갱신 '+permitDate"></p>
     <p>등록 세대는 해당 구역 주민등록 세대입니다. 업소 수는 영업장 주소로 집계하며 매물·방문객 수와 다릅니다. 표방과목 신고에는 전문의 여부나 실제 통증 진료 비중이 나타나지 않습니다. 호실별 매출·임대료·보행시간은 현장 확인 항목입니다.</p>

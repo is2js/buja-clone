@@ -18,7 +18,8 @@ function pin(row,selected,scene) {
   const rec=row.recommendation;
   el.setAttribute('class','olmap-use-pin use-'+row.status+(rec?' is-recommended':'')+(selected?' is-current':''));
   if(rec)el.dataset.recommendedRank=rec.rank;
-  el.dataset.clinicPreview=rec?'한의원 답사 '+rec.rank+'순위 · '+(row.name || row.address)+(row.retailLabel?' · '+row.retailLabel:'')+' · '+rec.score+'점':useLabels[row.status]+' · '+row.name;
+  el.dataset.clinicPreview=rec?(rec.label || '한의원 답사')+' '+rec.rank+'순위 · '+(row.name || row.address)+
+    (row.retailLabel?' · '+row.retailLabel:'')+(Number.isFinite(rec.score)?' · '+rec.score+'점':''):useLabels[row.status]+' · '+row.name;
   el.setAttribute('aria-label',el.dataset.clinicPreview);
   el.setAttribute('aria-pressed',String(selected));
   const icon=svg('svg',{x:-13,y:-13,width:26,height:26,viewBox:'-13 -13 26 26','aria-hidden':'true'});
@@ -61,7 +62,7 @@ export class BuildingUseMap {
     this.pending=null;
     if(this.enabled){this.failed=false;this.ensure();}
     else this.clear();
-    this.host.hideMarkerPreview();
+    this.host.hideMarkerPreview?.();
     this.refresh();
   }
   notify(id){
@@ -84,9 +85,9 @@ export class BuildingUseMap {
   }
   select(row,fromDirectory=false){
     const host=this.host;
-    if(host.survey.picking && !fromDirectory){host.survey.pick(row.coordinate);return;}
-    if(host.survey.picking)host.survey.togglePick();
-    host.hideMarkerPreview();
+    if(host.survey?.picking && !fromDirectory){host.survey.pick(row.coordinate);return;}
+    if(host.survey?.picking)host.survey.togglePick();
+    host.hideMarkerPreview?.();
     host.brokers?.dismiss();
     this.pending=null;this.selected=row;
     if(fromDirectory){

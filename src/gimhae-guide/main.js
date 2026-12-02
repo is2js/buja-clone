@@ -7,6 +7,10 @@ import brokers from '../gimhae-brokers.json';
 import {defaultRadius,guideRadii,radiusLabel} from '../opening-guide/radii.js';
 import {distanceMeters} from '../walking.js';
 import {evaluateCatchments,localRanking,visitDirectory,visitNotes} from './evaluation.js';
+import {providerLayers,buildingsFor,visitBuildings} from '../regional-guide/field-context.js';
+import {orderDirectory} from '../regional-guide/context.js';
+import {regionalSources,uniqueSources} from '../regional-guide/sources.js';
+import '../regional-guide/comparison.js';
 import './field-map.js';
 import '../opening-guide/distribution-plot.js';
 import '../opening-guide/style.css';
@@ -25,8 +29,8 @@ const registeredThisYear = day => typeof day==='string' && day.startsWith(report
 const directory = visitDirectory(clinics);
 const localDirectory = new Map(sites.map(site=>[site.id,directory.map(row=>({...row,meters:distanceMeters(row.coordinate,site.coordinate)}))
   .filter(row=>row.meters<=Math.max(...guideRadii)).sort((a,b)=>a.meters-b.meters || a.name.localeCompare(b.name,'ko'))]));
-const sources = [clinics.source,clinics.coverage.nhis,clinics.licensing.source,trade.source,...Object.values(housing.sources),
-  ...transit.sources,brokers.source].map(s=>({title:s.label || s.name,date:s.asOf || s.checkedOn,url:s.url}));
+const sources = uniqueSources([clinics.source,clinics.coverage.nhis,clinics.licensing.source,trade.source,...Object.values(housing.sources),
+  ...transit.sources,brokers.source,...regionalSources('gimhae')]).map(s=>({title:s.label || s.name,date:s.asOf || s.checkedOn,url:s.url}));
 const number = new Intl.NumberFormat('ko-KR');
 const results = new Map();
 for (const radius of guideRadii) for (const practice of ['korean','western']) {
@@ -41,7 +45,7 @@ function defaultSelection() {
 
 Alpine.data('gimhaeGuide',()=>({
   ...defaultSelection(),sites,school:transit.school,sources,guideRadii,routeLayout,
-  preview:null,selected:null,scope:'all',status:'all',note:'',saveMessage:'',permitDate,
+  preview:null,selected:null,scope:'all',status:'all',order:'distance',note:'',saveMessage:'',permitDate,
   clinicDate:clinics.source.asOf,shopDate:trade.source.asOf,brokerDate:brokers.source.asOf,
   housingNote:housing.coverage,rosterDate:clinics.coverage.nhis.checkedOn,licensingUrl:clinics.coverage.licensingUrl,
   init(){this.loadNote();},
@@ -56,8 +60,11 @@ Alpine.data('gimhaeGuide',()=>({
   get offices(){return brokers.sites[this.id][this.radius];},
   get localRows(){return localDirectory.get(this.id).filter(r=>r.meters<=this.radius);},
   get events(){return clinics.events.filter(e=>e.coordinate && distanceMeters(e.coordinate,this.site.coordinate)<=this.radius);},
-  get rows(){return this.localRows.filter(r=>(this.scope==='all' || this.scope===r.kind) &&
-    (this.status==='all' || (this.status==='closed'?Boolean(r.closedOn):this.isNew(r))));},
+  get rows(){return orderDirectory(this.localRows.filter(r=>(this.scope==='all' || this.scope===r.kind) &&
+    (this.status==='all' || (this.status==='closed'?Boolean(r.closedOn):this.isNew(r)))),this.order);},
+  get premises(){return buildingsFor('gimhae',this.site,this.radius);},
+  get mapLayers(){return {...providerLayers('gimhae',this.site,this.provider,this.radius),
+    buildings:visitBuildings('gimhae',this.site,this.radius,this.practice,this.premises),offices:this.offices.offices};},
   get provider(){return this.rows.find(r=>r.id===this.selected);},
   drawDistribution(plot){
     const rows=this.rows;

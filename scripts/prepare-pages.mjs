@@ -13,6 +13,7 @@ import gimhaeHousing from '../src/gimhae-catchment.json' with {type:'json'};
 import gimhaeClinics from '../src/gimhae-clinics.json' with {type:'json'};
 import gimhaeTrade from '../src/gimhae-shops.json' with {type:'json'};
 import gimhaeBrokers from '../src/gimhae-brokers.json' with {type:'json'};
+import {regionalSources,uniqueSources} from '../src/regional-guide/sources.js';
 
 export const PUBLIC_PROFILE = 'github-pages-public-v1';
 export const WITHHELD_TRANSACTIONS = ['data/real/transactions.json','data/real/transactions-other.json'];
@@ -68,6 +69,12 @@ async function copyPublicTree(from,to,relative='') {
   if (relative.startsWith('data/')) {
     if (!/\.(?:json|md)$/i.test(relative)) throw new Error(`공개 데이터 파일 형식을 확인하세요: ${relative}`);
     if (relative.endsWith('.json')) assertNoMetricPayload(JSON.parse(await fs.readFile(from,'utf8')),relative);
+  } else if (relative.startsWith('assets/') && relative.endsWith('.json')) {
+    const region=/^assets\/(gimhae|namhae)-[\w-]+\.json$/.exec(relative)?.[1];
+    if (!region) throw new Error(`공개 도로 자료 목록에 없는 파일입니다: ${relative}`);
+    const source=new URL(`../src/gimhae-guide/road-backdrop/${region}.json`,import.meta.url);
+    const [asset,reviewed]=await Promise.all([fs.readFile(from),fs.readFile(source)]);
+    if (!asset.equals(reviewed)) throw new Error(`공개 도로 원본과 다른 파일입니다: ${relative}`);
   } else if (relative.startsWith('assets/') && !/\.(?:js|css|woff2?|ttf|png|jpe?g|svg|webp|avif|gif|ico)$/i.test(relative)) {
     throw new Error(`허용하지 않은 빌드 자산 형식입니다: ${relative}`);
   }
@@ -137,6 +144,10 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
   await fs.appendFile(path.join(stage,'DATA-LICENSES.md'), '\n## 김해 개원 임장\n\n[가야대역·김해 생활권 가이드](gimhae-guide/#sources)의 공식 자료를 역별로 재집계했습니다.\n\n'+
     gimhaeSources.map(s=>`- [${s.label || s.name}](${s.url}) · ${s.asOf || s.checkedOn}${s.license?' · '+s.license:''}`).join('\n')+'\n');
   await fs.appendFile(path.join(stage,'DATA-LICENSES.md'), '\n## 남해군 개원 임장\n\n국토교통부·브이월드 행정구역도(공공누리 제1유형)를 단순화했고, 행정안전부 행정표준코드와 대조했습니다. 행정안전부 주민등록 인구·세대, 소상공인시장진흥공단 상권, 건강보험심사평가원·국민건강보험공단 및 지자체 인허가를 읍·면·법정리별로 집계했습니다. [표시 자료별 원문과 기준일](namhae-guide/#sources) · [경계 원천](https://www.data.go.kr/data/15059008/openapi.do) · [이용 조건](https://www.kogl.or.kr/info/licenseType1.do)\n');
+  const regional=uniqueSources([...regionalSources('gimhae'),...regionalSources('namhae')]);
+  await fs.appendFile(path.join(stage,'DATA-LICENSES.md'),'\n## 김해·남해 기관 카드와 현장 지도\n\n'+
+    regional.map(s=>'- ['+s.label+']('+s.url+') · '+s.asOf).join('\n')+
+    '\n\n© OpenStreetMap 기여자. [경로 가공 데이터](https://github.com/is2js/buja-clone/blob/main/src/regional-guide/walks.json) · [대체 배경 도로 데이터](https://github.com/is2js/buja-clone/tree/main/src/gimhae-guide/road-backdrop) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) · [재생성 절차](https://github.com/is2js/buja-clone/blob/main/docs/regional-field-guide.md)\n');
   // Preserve an old verified artifact as a reversible sibling before replacing it.
   // Windows may keep a complete directory locked; use the complete unique
   // candidate in that case, never merge it into an old or unreviewed directory.

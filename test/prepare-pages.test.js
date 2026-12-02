@@ -60,6 +60,18 @@ async function fixture(t) {
   return root;
 }
 
+test('hashed road assets must match the reviewed regional source byte for byte',async t=>{
+  const root=await fixture(t);
+  const asset='assets/namhae-abc12345.json';
+  const file=path.join(root,'dist',asset);
+  const source=new URL('../src/gimhae-guide/road-backdrop/namhae.json',import.meta.url);
+  await fs.copyFile(source,file);
+  const {outputDir}=await preparePages({projectRoot:root});
+  assert.deepEqual(await fs.readFile(path.join(outputDir,asset)),await fs.readFile(source));
+  await fs.writeFile(file,'{}');
+  await assert.rejects(preparePages({projectRoot:root}),/공개 도로 원본/);
+});
+
 test('public artifact withholds local transactions and excludes unknown/private files',async t=>{
   const root=await fixture(t),result=await preparePages({projectRoot:root}),out=result.outputDir;
   for(const name of ['transactions.json','transactions-other.json']) {

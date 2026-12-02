@@ -51,3 +51,8 @@
   #area-map {height:270px}.namhae .gh-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){.nh-boundary{transition:none}}
+.nh-field-filters{margin:10px 0 14px}
+.nh-field-modes{display:flex;gap:4px;padding:3px;background:#0a181c;border:1px solid var(--line);border-radius:7px}
+.nh-field-modes button{padding:7px 10px;min-height:42px;border-radius:4px;font-size:14px}
+.nh-field-modes button[aria-pressed=true]{background:#23433e;color:#dcf2e9}
+.nh-selected-marker a{display:block;text-decoration:underline;text-underline-offset:2px}

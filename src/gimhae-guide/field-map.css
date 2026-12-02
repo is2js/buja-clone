@@ -1,4 +1,11 @@
 gimhae-field-map{display:block;min-width:0}
+.gim-area-boundary{fill:#65baa1;fill-opacity:.11;stroke:#317e76;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+.gim-marker-preview{position:absolute;z-index:12;max-width:min(300px,92%);max-height:70%;overflow:hidden;border:1px solid #75857f;border-radius:5px;background:#102426;color:white;padding:5px 8px;pointer-events:none;white-space:pre-line;font:600 12px/1.5 system-ui,sans-serif}
+gimhae-field-map [data-highlight]{pointer-events:none}
+gimhae-field-map [data-local-roads] path{fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.gim-road-lane{stroke:#95aba3;stroke-width:1.1}.gim-road-street{stroke:#879388;stroke-width:1.6}.gim-road-major{stroke:#bd8c4d;stroke-width:2.8}
+.gim-road-source{font-size:12px;color:var(--mint);text-decoration:underline}
+.gim-apt-note{color:#dfcbfc;white-space:pre-line;font-size:14px}
 gimhae-field-map [hidden]{display:none!important}
 gimhae-field-map [data-caption]{font-size:.85rem;font-weight:650}
 gimhae-field-map .olmap-frame{overflow:hidden;border-radius:6px}

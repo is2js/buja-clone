@@ -1,0 +1,21 @@
+regional-provider-context, regional-visit-book, regional-premises, regional-neighborhood {display:block;min-width:0}
+regional-provider-context[hidden], .rg-room[hidden], .rg-details [hidden] {display:none!important}
+.rg-details,.rg-housing {margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:6px;background:#101f23}
+.rg-details summary {cursor:pointer;font-weight:700;color:#eed5a0;padding:3px 0;line-height:1.5}
+.rg-details p,.rg-housing p,.rg-details small,.rg-housing small {font-size:13px;color:var(--muted);margin:7px 0}
+.rg-details a,.rg-housing a {color:var(--mint);text-underline-offset:3px}
+.rg-housing h4 {margin:0;font-size:15px}
+.rg-scroll {max-height:265px;overflow:auto;overscroll-behavior:contain;padding:0;list-style:none}
+.rg-scroll li {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;border-top:1px solid var(--line);padding:8px 0;font-size:13px}
+.rg-scroll li span {color:var(--muted);font-size:12px}.rg-scroll li button {margin-left:auto}
+.rg-use {display:inline-flex;font-weight:700;color:#8ad7ab!important}.rg-use.mixed {color:#e8c477!important}
+.rg-details button,.rg-choose {padding:7px 10px;border:1px solid var(--line-light);border-radius:4px;color:var(--mint);font-size:13px}
+.rg-details button:hover,.rg-choose:hover {background:#1a3333}
+.rg-saved {display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}.rg-room {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.rg-room label {display:grid;gap:3px}.rg-wide {grid-column:1/-1}
+.rg-room :is(input,textarea,select) {width:100%;min-width:0;min-height:42px;color:var(--ink);background:#0c191c;border:1px solid var(--line-light);border-radius:4px;padding:6px;font:inherit}
+.rg-room fieldset {border:1px solid var(--line);margin:7px 0}.rg-room fieldset label {display:inline-flex;align-items:center;gap:5px;margin:4px 10px 4px 0}.rg-room [type=checkbox] {width:auto;min-height:unset}.rg-room legend {color:var(--mint);font-size:13px}
+.rg-intro {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;color:var(--muted);font-size:13px}
+.rg-action-row {display:flex;gap:10px;flex-wrap:wrap}
+.rg-guide {color:var(--mint);font-size:13px;text-decoration:underline}
+@media(max-width:540px){.rg-details,.rg-housing{padding:9px}.rg-room label{font-size:12px}.rg-scroll li button{margin-left:0}}

@@ -22,6 +22,8 @@ python scripts/check-opening-clinic-rosters.py --checked-on $checkedOn --seoul-p
 
 ## 완료 전 확인
 
+김해·남해 자료를 갱신하면 [지역 임장 지도와 보행](docs/regional-field-guide.md), [의료기관별 네 카드](docs/regional-institution-cards.md), [건물 용도·기관별 배후 아파트](docs/regional-property-evidence.md), [첫 답사 상권과 입점 문의 주소](docs/regional-street-review.md)도 함께 갱신한다. 매출은 같은 업종·연도의 사업체 수를 분모로 표시하고 김해 방문인구와 남해 군 전체 체류인구의 기준 기간을 남긴다. 변경한 기관 명부의 좌표로 주변 약국·병원·배후단지·경로·문의 순위를 다시 계산하고, 2D/3D 지도에서 현재 선택한 기관과 카드가 일치하는지 확인한다. OSM 원본을 교체하면 두 지역의 정적 도로도 재생성하고, 기본 타일이 차단된 화면에서 확인한다.
+
 남해군청 전용 가이드를 갱신할 때는 [읍·면·법정리별 산식과 의료기관 대조](docs/namhae-guide.md), [지리 자료](docs/namhae-geography.md), [인구·상권·중개사](docs/namhae-market.md)의 원천과 날짜를 함께 확인한다. 등록주소별 공급과 대표점 기준 반경을 각각 다시 계산하고, 두 기준의 법정리가 다른 의료기관은 중복 집계하지 않는다. 행정안전부 남해군 인허가와 공단·심평원 명부를 다시 대조해 개폐업과 미확인 기간을 표시한다.
 
 김해 전용 페이지를 갱신할 때는 [김해권 자료와 순위](docs/gimhae-guide.md), [김해 역사와 승하차](docs/gimhae-transit.md), [김해 배후단지 대조](docs/gimhae-catchment.md)를 함께 읽는다. 김해시·경남 명부와 현 진영역 주소(김해대로 809)를 기준으로 세 반경을 다시 집계한다. 서울·경기 인허가의 확인 날짜나 폐업 건수를 김해 자료에 적용하면 안 된다.

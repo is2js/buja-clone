@@ -93,6 +93,7 @@ export class OpeningMapScene {
     this.request?.abort();
     this.request = null;
     this.scene = null;
+    this.boundaryPath = null;
     if (scene) {
       if (redraw) this.copyView(scene.getView());
       scene.destroy();
@@ -118,13 +119,22 @@ export class OpeningMapScene {
   syncOverlay() {
     if (!this.scene) return;
     const host = this.host;
+    const boundary = host.site?.boundary;
+    if ((boundary?.path || null) !== (this.boundaryPath || null)) {
+      const geometry = boundary && this.engine.svgPathToGeometry(boundary.path);
+      this.scene.setView({regionFeatures:{type:'FeatureCollection',features:geometry ? [
+        {type:'Feature',properties:{code:host.site.id,fill:'#70c3b1'},geometry}
+      ] : []}});
+      this.boundaryPath = boundary?.path || null;
+    }
     this.scene.setRoute?.(host.fieldWalk || []);
     if (host.survey) {
       this.scene.setSurveyOverlay(host.survey.mapState);
       this.scene.setCommercialHighlight(host.survey.showShops);
     }
-    this.scene.setClinicOverlay({active:true,points:host.rows,transit:host.transit,
-      candidates:[{id:'◆',name:host.site.name,coordinate:host.site.coordinate}],
+    const candidates=boundary ? [] : [{id:'◆',name:host.site.name,coordinate:host.site.coordinate}];
+    if(host.streetStop)candidates.push({id:'상권',name:host.streetStop.name,coordinate:host.streetStop.coordinate});
+    this.scene.setClinicOverlay({active:true,points:host.rows,transit:host.transit,candidates,
       catchment:host.catchment?.state,onCatchmentSelect:group=>host.inspectCatchment(group),
       activeCandidateId:'◆',radius:host.radius,selectedPoint:host.rows[host.selectedIndex]});
   }

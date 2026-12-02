@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {buildAreas,officeRadii,rankAreas} from '../src/namhae-guide/analysis.js';
 import {distanceMeters} from '../src/walking.js';
+import {fitMapBounds,visibleMapTiles} from '../src/map.js';
 
 const read = name=>JSON.parse(readFileSync(new URL('../src/namhae-'+name+'.json',import.meta.url)));
 const [geo,market,medical,brokers] = ['regions','market','clinics','brokers'].map(read);
@@ -55,4 +56,14 @@ test('market rings and office telephone directory use the same county hall locat
     previousOffices=ring.count;
     previousShops=market.office.rings[r].shops;
   }
+});
+
+test('field views retain real street tiles for every town and its offshore islands on mobile',()=>{
+  for(const area of geo.regions){
+    const view=fitMapBounds(area.bbox,.13,{width:375,height:520});
+    const tiles=visibleMapTiles(view,'osm',true);
+    assert.ok(tiles.length>0 && tiles.length<32);
+  }
+  assert.equal(brokers.offices.length,brokers.officesLocated);
+  assert.ok(brokers.offices.every(row=>Array.isArray(row.coordinate) && (!row.phone || row.phone.startsWith('055-'))));
 });

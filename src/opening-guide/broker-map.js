@@ -137,7 +137,7 @@ export class BrokerMapLayer {
   toggle(){
     this.enabled=!this.enabled;
     if(this.enabled)this.ensure();else this.clearSelection();
-    this.host.hideMarkerPreview();
+    this.host.hideMarkerPreview?.();
     this.refresh();
   }
 
@@ -164,9 +164,9 @@ export class BrokerMapLayer {
     if(!rows.length)return;
     this.focusRequest=null;
     const host=this.host;
-    if(host.survey.picking && !focus){host.survey.pick(rows[0].coordinate);return;}
-    if(host.survey.picking) host.survey.togglePick();
-    host.hideMarkerPreview();
+    if(host.survey?.picking && !focus){host.survey.pick(rows[0].coordinate);return;}
+    if(host.survey?.picking) host.survey.togglePick();
+    host.hideMarkerPreview?.();
     this.choices=rows;
     this.selected=rows.length===1 ? rows[0] : null;
     if(this.selected && focus){

@@ -110,6 +110,7 @@ def build():
     sources = {"brokerRegistry": {"label": "남해군 공인중개사사무소 표준데이터", "url": DIRECTORY["STANDARD"],
                                   "asOf": standard_date}, "shops": shops}
     return {"source": official, "coordinateSources": sources, "coordinate": office_data["coordinate"], "rings": rings,
+            "offices": [office for _, office in ordered],
             "registered": len(seen), "officesLocated": len(ordered), "missingCoordinates": len(seen) - len(ordered)}
 
 

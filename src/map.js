@@ -61,11 +61,11 @@ function pathBounds(path) {
   }
   return Number.isFinite(left) && right > left && bottom > top ? [left, top, right - left, bottom - top] : null;
 }
-export function visibleMapTiles(view, provider = 'osm') {
-  if (scaleWidth(view) > 160) return [];
+export function visibleMapTiles(view, provider = 'osm', overview = false) {
+  if (!overview && scaleWidth(view) > 160) return [];
   // EPSG:3857 raster tiles are mapped into the boundary dataset's local projection.
   // Limit requests to tiles visible in the current view; never prefetch or bulk-download.
-  const z = Math.max(7, Math.min(17, Math.ceil(Math.log2(SVG_WORLD_WIDTH * viewPixelWidth(view) / (256 * view.w)) - .25)));
+  const z = Math.max(overview ? 1 : 7, Math.min(17, Math.ceil(Math.log2(SVG_WORLD_WIDTH * viewPixelWidth(view) / (256 * view.w)) - .25)));
   const n = 2 ** z;
   const tx = lon => Math.floor((lon + 180) / 360 * n);
   const ty = lat => Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n);

@@ -1,0 +1,16 @@
+regional-institution-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+regional-institution-cards[hidden] {display:none}
+regional-institution-cards details {min-width:0;align-self:start;border:1px solid var(--line,#294347);border-radius:5px;background:#0b1d20;--card-color:#f1cd7a}
+regional-institution-cards details:nth-child(2) {--card-color:#84d5be}
+regional-institution-cards details:nth-child(3) {--card-color:#9bc8ef}
+regional-institution-cards details:nth-child(4) {--card-color:#dec2ee}
+regional-institution-cards summary {cursor:pointer;position:relative;display:grid;gap:3px;padding:10px 27px 11px 12px;list-style:none}
+regional-institution-cards summary::-webkit-details-marker {display:none}
+regional-institution-cards summary::after {content:'＋';position:absolute;top:10px;right:9px;color:var(--card-color)}
+regional-institution-cards details[open] summary::after {content:'−'}
+regional-institution-cards summary span,regional-institution-cards summary small {font-size:12px;color:var(--muted,#b2c5bf);overflow-wrap:anywhere}
+regional-institution-cards summary strong {font-size:clamp(18px,2vw,24px);line-height:1.2;color:var(--card-color);font-variant-numeric:tabular-nums}
+regional-institution-cards details>div {padding:8px 12px 12px;border-top:1px solid var(--line,#294347)}
+regional-institution-cards p,regional-institution-cards a {margin:.4em 0;color:var(--muted,#b2c5bf);font-size:13px;line-height:1.55}
+regional-institution-cards a {color:var(--mint,#76d9c3);display:block;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:430px){regional-institution-cards {gap:6px}regional-institution-cards summary{padding:9px 18px 9px 8px}regional-institution-cards summary::after{right:4px}}

@@ -4,8 +4,13 @@ import {validCoordinate} from '../clinic-notebook.js';
 import {createMapNavigation, mapProjection, resizeMapView, visibleMapTiles, zoomMapView} from '../map.js';
 import {OpeningMapScene} from '../opening-guide/linked-map-3d.js';
 import {fitOpeningMap, openingMapRadius, revealOpeningPlace} from '../opening-guide/linked-map-view.js';
+import {BrokerMapLayer} from '../opening-guide/broker-map.js';
+import {FieldBuildingLayer} from './field-building-layer.js';
+import {catchmentGroups,catchmentGroupLabel,catchmentSvg} from '../clinic-catchment-overlay.js';
+import {loadRegionalRoads,roadBackdropUrl,visibleRoadPaths} from './road-backdrop.js';
 import '../clinic-map.css';
 import '../opening-guide/linked-map.css';
+import '../opening-guide/field-walk.css';
 import './field-map.css';
 
 function svgNode(tag, attrs = {}) {
@@ -34,6 +39,10 @@ class GimhaeFieldMap extends HTMLElement {
     this.nav = createMapNavigation(zoomMapView, {rightDrag: true});
     this.nav.renderMap = () => this.queueDraw();
     this.rows = [];
+    this.active = true;
+    this.brokers = new BrokerMapLayer(this, async () => this.brokerRows || []);
+    this.uses = new FieldBuildingLayer(this);
+    this.showCatchment = true;
     this.tileFailures = new Set();
     this.selectedIndex = -1;
   }
@@ -47,26 +56,55 @@ class GimhaeFieldMap extends HTMLElement {
         <button type="button" data-near hidden>건물 가까이</button>
         <button type="button" data-zoom=".7" aria-label="지도 확대">＋</button><button type="button" data-zoom="1.43" aria-label="지도 축소">−</button>
         <button type="button" data-fit>반경 맞춤</button>
+        <button type="button" data-broker-switch hidden aria-pressed="true">중개사</button>
+        <button type="button" data-use-switch hidden aria-pressed="true">건물 용도</button>
+        <button type="button" data-apt-switch hidden aria-pressed="true">기관 배후단지</button>
       </div></div>
       <div class="olmap-frame">
         <svg class="olmap-surface" role="group" aria-label="역과 주변 의료기관 지도" tabindex="0">
-          <g data-tiles></g><g data-ring aria-hidden="true"></g><g data-landmarks></g><g data-points></g><g data-highlight></g>
+          <g data-local-roads aria-hidden="true"></g><g data-tiles></g><g data-ring aria-hidden="true"></g><g data-walk aria-hidden="true"></g><g data-landmarks></g><g data-use-pins></g><g data-use-ranked></g><g data-broker-pins></g><g data-catchment-layer></g><g data-points></g><g data-broker-priority></g><g data-use-priority></g><g data-highlight></g>
         </svg>
         <div class="olmap-scene" data-scene hidden></div>
+        <div class="gim-marker-preview" role="tooltip" hidden></div>
+        <section class="olmap-broker-contact" data-use-detail aria-label="선택한 건물 용도" hidden>
+          <header><strong aria-live="polite"></strong><button type="button" data-use-close>닫기</button></header>
+          <p data-use-address></p><p data-use-record></p>
+        </section>
+        <section class="olmap-broker-contact" data-broker-contact aria-label="지도에서 선택한 중개사무소" hidden>
+          <header><strong aria-live="polite" tabindex="-1"></strong><button type="button" data-broker-close>닫기</button></header>
+          <div data-broker-body></div>
+        </section>
         <a class="olmap-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>
       </div>
       <div class="gim-map-key" aria-label="지도 범례"><span data-anchor-key>◆ 역</span><span data-school-key hidden></span><span>한 · 한의원</span><span>의 · 정형·통증 의원</span><span>붉은 테두리 · 연내 개설</span><span>회색 점선 · 폐업</span></div>
       <p class="olmap-gesture-hint"><span class="olmap-mouse-hint">휠 확대·축소 · 드래그 이동<span class="olmap-rotate-hint"> · 오른쪽 드래그 회전</span></span><span class="olmap-touch-hint">한 손가락 이동 · 두 손가락 확대·축소<span class="olmap-rotate-hint">·회전</span></span></p>
-      <p class="olmap-notice" role="status"></p><div class="gim-map-choices" aria-live="polite" hidden></div>`;
+      <span class="gim-map-key" data-broker-status role="status"></span><button type="button" data-broker-retry hidden>중개사 다시 보기</button>
+      <p class="olmap-notice" role="status"></p><a class="gim-road-source" data-road-source hidden>표시 도로 자료 내려받기 · ODbL 1.0</a>
+      <button type="button" data-road-retry hidden>저장 도로 다시 불러오기</button>
+      <div class="gim-map-choices" aria-live="polite" hidden></div><p class="gim-apt-note" role="status" hidden></p>`;
     this.surface = this.querySelector('.olmap-surface');
     const anchorLabel = this.getAttribute('anchor-label') || '역';
     this.surface.setAttribute('aria-label', anchorLabel+'과 주변 의료기관 지도');
     this.querySelector('[data-anchor-key]').textContent = '◆ '+anchorLabel;
     this.frame = this.querySelector('.olmap-frame');
     this.tiles = this.querySelector('[data-tiles]');
+    this.roadLayer = this.querySelector('[data-local-roads]');
+    this.roadRegion = this.closest('.namhae')?'namhae':'gimhae';
+    this.roadsSignature = '';
     this.choices = this.querySelector('.gim-map-choices');
+    this.preview = this.querySelector('.gim-marker-preview');
     this.listeners = new AbortController();
     const listen = (target, type, fn, options = {}) => target.addEventListener(type, fn, {...options, signal: this.listeners.signal});
+    listen(this,'guide-broker',()=>{if(this.brokers.choices.length)this.uses.clear();});
+    for (const type of ['pointerover','focusin']) listen(this.frame,type,event=>{
+      if(event.pointerType==='touch')return;
+      this.showMarkerPreview(event.target.closest('[data-clinic-preview]'));
+    });
+    for (const type of ['pointerout','focusout']) listen(this.frame,type,event=>{
+      if(this.previewMarker && !this.previewMarker.contains(event.relatedTarget))this.hideMarkerPreview();
+    });
+    for (const type of ['pointerdown','wheel']) listen(this.frame,type,()=>this.hideMarkerPreview(),{capture:true,passive:true});
+    listen(this,'keydown',e=>{if(e.key==='Escape'){this.hideMarkerPreview();this.brokers.dismiss();this.uses.clear();}});
     for (const [type, method] of Object.entries({pointerdown: 'onMapPointerDown', pointermove: 'onMapPointerMove',
       pointerup: 'onMapPointerUp', pointercancel: 'onMapPointerCancel', lostpointercapture: 'onMapPointerCancel'})) {
       listen(this.surface, type, event => this.nav[method](event));
@@ -83,12 +121,20 @@ class GimhaeFieldMap extends HTMLElement {
     }, {capture: true});
     listen(window, 'blur', () => { rightDrag = false; });
     listen(this.tiles, 'error', event => {
-      if (event.target.localName === 'image') this.tileFailures.add(event.target.getAttribute('href'));
-      this.updateNotice();
+      if (event.target.localName !== 'image')return;
+      this.tileFailures.add(event.target.getAttribute('href'));
+      event.target.setAttribute('visibility','hidden');
+      if(!this.mode3d.active)this.queueDraw();
+    }, {capture: true});
+    listen(this.tiles, 'load', event => {
+      if(event.target.localName==='image' && this.tileFailures.delete(event.target.getAttribute('href'))){
+        event.target.removeAttribute('visibility');
+        if(!this.mode3d.active)this.queueDraw();
+      }
     }, {capture: true});
     listen(this, 'click', event => this.activate(event));
     listen(this.surface, 'keydown', event => {
-      if (event.target.closest('[data-clinic-group]') && ['Enter', ' '].includes(event.key)) {
+      if (event.target.closest('[data-clinic-group],[data-broker-pin],[data-use-pin],[data-catchment-pin]') && ['Enter', ' '].includes(event.key)) {
         event.preventDefault();
         this.activate(event);
       }
@@ -110,6 +156,7 @@ class GimhaeFieldMap extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.hideMarkerPreview();
     this.listeners.abort();
     this.resize.disconnect();
     this.mode3d.close('', false);
@@ -119,8 +166,8 @@ class GimhaeFieldMap extends HTMLElement {
     this.tileFailures.clear();
   }
 
-  setSelection(site, rows, radius, selectedId, school) {
-    const changed = this.site?.id !== site?.id || this.radius !== radius;
+  setSelection(site, rows, radius, selectedId, school, {offices,buildings,catchment,walk} = {}) {
+    const changed = this.site?.id !== site?.id || this.radius !== radius || this.site?.boundary?.bounds !== site?.boundary?.bounds;
     const previous = this.rows[this.selectedIndex]?.id;
     this.site = site;
     this.rows = Array.from(rows || []);
@@ -130,14 +177,52 @@ class GimhaeFieldMap extends HTMLElement {
     schoolKey.hidden = !school;
     schoolKey.textContent = school ? '⌂ '+school.name+' · 2D' : '';
     this.radius = radius;
+    const selected = this.rows[this.selectedIndex];
+    this.fieldWalk=selected && walk?.length>=2 && walk.every(validCoordinate) ? walk : [];
+    this.housing = selected && catchment ? {center:selected.coordinate,radiusM:catchment.radiusM,result:catchment} : null;
+    this.querySelector('[data-apt-switch]').hidden = !this.housing;
+    this.setCatchmentState();
+    this.querySelector('.gim-apt-note').hidden = true;
+    this.hideMarkerPreview();
+    if(changed || this.buildingRows!==buildings) {
+      if(changed)this.uses.clear();
+      this.buildingRows=buildings;
+      this.uses.setRows(buildings);
+    }
+    const brokerSwitch = this.querySelector('[data-broker-switch]');
+    brokerSwitch.hidden = !offices?.length;
+    this.querySelector('[data-broker-status]').hidden = brokerSwitch.hidden;
+    if (changed || this.brokerRows !== offices) {
+      this.brokers.reset();
+      this.brokerRows = offices;
+      this.brokers.rows = offices || [];
+      this.brokers.ready = true;
+      this.brokers.updateControls();
+    }
     if (this.choices) { this.choices.replaceChildren(); this.choices.hidden = true; }
     if (changed) {
+      this.streetStop=null;
       this.nav.onMapPointerCancel();
-      this.circle = openingMapRadius(site?.coordinate, radius);
+      this.circle = site?.boundary || openingMapRadius(site?.coordinate, radius);
       this.nav.mapView = null;
       this.mode3d.message = '';
     } else if (previous !== selectedId) {
+      this.brokers.dismiss();
       this.nav.mapView = revealOpeningPlace(this.nav.mapView, this.rows[this.selectedIndex]?.coordinate);
+    }
+    this.showMap();
+  }
+
+  showStreet(item) {
+    if (!item || !validCoordinate(item.coordinate)) return;
+    if (item.role==='building') {
+      this.streetStop=null;
+      this.uses.focus(item.id);
+    } else {
+      this.streetStop=item;
+      this.uses.clear();
+      this.nav.mapView=fitOpeningMap(openingMapRadius(item.coordinate,170),this.dimensions());
+      this.frame.scrollIntoView({block:'center'});
     }
     this.showMap();
   }
@@ -155,10 +240,16 @@ class GimhaeFieldMap extends HTMLElement {
     else if (view.pixelWidth !== dims.width || Math.abs(view.ratio - dims.height / dims.width) > .001) {
       this.nav.mapView = resizeMapView(view, dims);
     }
-    this.querySelector('[data-caption]').textContent = `${this.site.name} · 반경 ${this.radius.toLocaleString('ko-KR')}m · ${this.rows.length}곳`;
+    const boundary = this.site.boundary;
+    const scope = boundary ? '등록주소·대표점 기준' : '반경 '+this.radius.toLocaleString('ko-KR')+'m';
+    this.querySelector('[data-caption]').textContent = this.site.name+' · '+scope+' · 의료기관 '+this.rows.length+'곳';
+    this.querySelector('[data-fit]').textContent = boundary ? '구역 맞춤' : '반경 맞춤';
+    this.querySelector('[data-anchor-key]').textContent = boundary ? '선택 구역 경계' : '◆ '+(this.getAttribute('anchor-label') || '역');
     if (this.mode3d.active) {
       this.mode3d.syncCamera();
       this.mode3d.syncOverlay();
+      this.brokers.drawScene?.();
+      this.uses.renderScene?.();
     } else this.draw();
     this.updateNotice();
   }
@@ -177,9 +268,12 @@ class GimhaeFieldMap extends HTMLElement {
   updateNotice() {
     const message = this.mode3d.active ? Object.values(this.mode3d.status).filter(Boolean) : [
       this.mode3d.message,
-      this.tileFailures.size && '일부 배경 타일을 불러오지 못했습니다. 기준점과 기관은 등록 좌표에 표시합니다.',
+      this.tileFailures.size && this.roadMessage,
     ].filter(Boolean);
     this.querySelector('.olmap-notice').textContent = message.join(' ');
+    const local = !this.mode3d.active && this.tileFailures.size>0;
+    this.querySelector('[data-road-source]').hidden = !local || !this.roadPack;
+    this.querySelector('[data-road-retry]').hidden = !local || !this.roadsFailed;
   }
 
   queueDraw() {
@@ -187,18 +281,93 @@ class GimhaeFieldMap extends HTMLElement {
     this.frameId = requestAnimationFrame(() => { this.frameId = null; this.draw(); });
   }
 
+  showMarkerPreview(marker) {
+    if(!marker || marker===this.previewMarker)return;
+    this.previewMarker=marker;
+    this.preview.textContent=marker.dataset.clinicPreview;
+    this.preview.hidden=false;
+    const dot=marker.getBoundingClientRect(), box=this.frame.getBoundingClientRect();
+    const x=dot.left+dot.width/2-box.left-this.preview.offsetWidth/2;
+    this.preview.style.left=Math.max(4,Math.min(box.width-this.preview.offsetWidth-4,x))+'px';
+    const y=dot.top-box.top-this.preview.offsetHeight-6;
+    this.preview.style.top=Math.max(4,Math.min(box.height-this.preview.offsetHeight-4,y<4?dot.bottom-box.top+4:y))+'px';
+  }
+
+  hideMarkerPreview() {
+    this.previewMarker=null;
+    if(this.preview)this.preview.hidden=true;
+  }
+
+  drawLocalRoads(view){
+    if(!this.tileFailures.size){
+      if(this.roadsSignature)this.roadLayer.replaceChildren();
+      this.roadsSignature='';
+      this.roadMessage='';
+      return;
+    }
+    if(!this.roadPack){
+      this.roadMessage=this.roadsFailed ? '도로 타일과 저장 도로를 불러오지 못했습니다. 기관·경계는 등록 좌표에 표시합니다.'
+        : '도로 타일 연결이 지연되어 지역 도로 자료를 불러오는 중입니다.';
+      if(!this.roadsLoading && !this.roadsFailed){
+        this.roadsLoading=true;
+        loadRegionalRoads(this.roadRegion).then(pack=>{this.roadPack=pack;},()=>{this.roadsFailed=true;}).finally(()=>{
+          this.roadsLoading=false;
+          if(this.isConnected)this.queueDraw();
+        });
+      }
+      return;
+    }
+    const key=[view.x,view.y,view.w,view.ratio,view.pixelWidth].join('/');
+    if(this.roadsSignature===key)return;
+    this.roadsSignature=key;
+    const roads=visibleRoadPaths(this.roadPack,view);
+    this.roadLayer.replaceChildren(...roads.map(({kind,d})=>svgNode('path',{d,class:'gim-road-'+kind})));
+    const area=this.roadRegion==='gimhae'?'김해':'남해';
+    const stamp=this.roadPack.asOf;
+    this.roadMessage=roads.length ? '타일이 비어 있는 곳에 '+area+' 일대의 저장 도로를 표시합니다. © OpenStreetMap 기여자 · '+stamp
+      : area+' 일대 저장 자료에서 현재 배율과 화면에 표시할 도로가 없습니다. © OpenStreetMap 기여자 · '+stamp;
+    const source=this.querySelector('[data-road-source]');
+    source.href=roadBackdropUrl(this.roadRegion);
+    source.download=this.roadRegion+'-osm-roads-'+stamp+'.json';
+  }
+
+  setCatchmentState(){
+    this.catchment = {state:this.showCatchment ? this.housing : null};
+    this.querySelector('[data-apt-switch]').setAttribute('aria-pressed',String(this.showCatchment));
+  }
+
+  inspectCatchment(group){
+    if(!group?.length)return;
+    this.hideMarkerPreview();
+    const note=this.querySelector('.gim-apt-note');
+    note.textContent=catchmentGroupLabel(group);
+    note.hidden=false;
+  }
+
   draw() {
     const view = this.nav.mapView;
     if (!this.isConnected || this.mode3d.active || !view) return;
+    this.hideMarkerPreview();
     this.surface.setAttribute('viewBox', [view.x, view.y, view.w, view.w * view.ratio].join(' '));
     const existing = new Map([...this.tiles.children].map(tile => [tile.getAttribute('href'), tile]));
-    for (const {href, x, y, width, height} of visibleMapTiles(view)) {
+    for (const {href, x, y, width, height} of visibleMapTiles(view,'osm',true)) {
       if (existing.delete(href)) continue;
       this.tiles.append(svgNode('image', {href, x, y, width, height, preserveAspectRatio: 'none'}));
     }
     for (const [key, tile] of existing) { tile.remove(); this.tileFailures.delete(key); }
-    this.querySelector('[data-ring]').replaceChildren(svgNode('polygon', {class: 'clinic-radius', points: this.circle.points.map(p => p.join(',')).join(' ')}));
-    const marks = [landmark(this.site.coordinate, this.site.name, view)];
+    this.drawLocalRoads(view);
+    const boundary = this.site.boundary;
+    this.querySelector('[data-ring]').replaceChildren(boundary
+      ? svgNode('path',{d:boundary.path,class:'gim-area-boundary','fill-rule':'evenodd'})
+      : svgNode('polygon',{class:'clinic-radius',points:this.circle.points.map(p=>p.join(',')).join(' ')}));
+    this.querySelector('[data-walk]').replaceChildren(...(this.fieldWalk?.length ? [
+      svgNode('polyline',{class:'field-walk-line',points:this.fieldWalk.map(p=>mapProjection.toXY(...p).join(',')).join(' ')})
+    ] : []));
+    this.brokers.draw(view);
+    this.uses.draw(view);
+    this.querySelector('[data-catchment-layer]').innerHTML=catchmentSvg(this.catchment?.state,view,mapProjection);
+    const marks = boundary ? [] : [landmark(this.site.coordinate, this.site.name, view)];
+    if (this.streetStop) marks.push(landmark(this.streetStop.coordinate,this.streetStop.name,view));
     if (this.school && validCoordinate([this.school.lng, this.school.lat])) {
       marks.push(landmark([this.school.lng, this.school.lat], this.school.name, view, true));
     }
@@ -233,15 +402,33 @@ class GimhaeFieldMap extends HTMLElement {
   }
 
   selectFacility(id) {
+    this.brokers.dismiss();
+    this.uses.clear();
     this.choices.hidden = true;
     this.dispatchEvent(new CustomEvent('gimhae-facility', {bubbles: true, detail: id}));
   }
 
   activate(event) {
-    const hit = event.target.closest('button,[data-clinic-group]');
+    const hit = event.target.closest('button,[data-clinic-group],[data-broker-pin],[data-use-pin],[data-catchment-pin]');
     if (!hit) return;
     if (hit.dataset.mode === '3d') return this.mode3d.open();
     if (hit.dataset.mode === '2d' && this.mode3d.active) return this.mode3d.close();
+    if (hit.hasAttribute('data-broker-switch')) return this.brokers.toggle();
+    if (hit.hasAttribute('data-use-switch')) return this.uses.toggle();
+    if (hit.hasAttribute('data-use-close')) return this.uses.clear();
+    if (hit.hasAttribute('data-road-retry')) {this.roadsFailed=false;return this.draw();}
+    if (hit.hasAttribute('data-apt-switch')) {
+      this.showCatchment=!this.showCatchment;
+      this.setCatchmentState();
+      this.querySelector('.gim-apt-note').hidden=true;
+      return this.showMap();
+    }
+    if (hit.hasAttribute('data-broker-close')) return this.brokers.dismiss(true);
+    if (hit.hasAttribute('data-broker-choice')) {
+      const choice = this.brokers.choices.find(row=>row.id===hit.dataset.brokerChoice);
+      if (choice) this.brokers.choose([choice]);
+      return;
+    }
     if (hit.hasAttribute('data-near')) return this.mode3d.focusBuildings();
     if (hit.hasAttribute('data-fit')) {
       this.nav.mapView = null;
@@ -255,6 +442,19 @@ class GimhaeFieldMap extends HTMLElement {
     }
     if (hit.dataset.facility) return this.selectFacility(hit.dataset.facility);
     if (event.type === 'click' && event.detail !== 0 && this.nav.mapDidDrag) return;
+    if (hit.hasAttribute('data-catchment-pin')) {
+      return this.inspectCatchment(catchmentGroups(this.catchment.state)[Number(hit.dataset.catchmentPin)]);
+    }
+    if (hit.hasAttribute('data-use-pin')) {
+      const row=this.uses.data.items.find(r=>r.id===hit.dataset.usePin);
+      if(row)this.uses.select(row);
+      return;
+    }
+    if (hit.hasAttribute('data-broker-pin')) {
+      const group=this.brokers.groups[Number(hit.dataset.brokerPin)];
+      if (group) this.brokers.choose(group.rows);
+      return;
+    }
     const group = this.groups?.[hit.dataset.clinicGroup];
     if (group) this.inspectSceneRows(group.rows);
   }

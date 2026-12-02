@@ -12,6 +12,7 @@ function exercise(t) {
   const instance = {getView:()=>view,setView:next=>Object.assign(view,next),
     destroy:()=>{destroyed=true;},setClinicOverlay:state=>{overlay=state;}};
   const engine = {
+    svgPathToGeometry:()=>({type:'MultiPolygon',coordinates:[]}),
     svgViewToCamera:mapView=>({center:mapView.center,zoom:mapView.zoom}),
     cameraToSvgView:(center,zoom)=>({center,zoom}),
     createSample3D:settings=>{options=settings;return new Promise(resolve=>{create=()=>resolve(instance);});}
@@ -34,6 +35,19 @@ test('a cancelled guide scene cannot reattach after the user switches to 2D',asy
   assert.equal(s.guide.active,false);
   assert.ok(s.destroyed());
   assert.equal(s.restored.length,1);
+});
+
+test('a selected administrative boundary replaces the anchor ring and clears on returning to county hall',async t=>{
+  const s=exercise(t);
+  const center=s.host.site.coordinate;
+  s.host.site={id:'village',name:'읍면리',coordinate:center,boundary:{path:'M0,0L1,0L1,1Z'}};
+  const start=s.guide.open();await Promise.resolve();s.resolve();await start;
+  assert.equal(s.guide.scene.getView().regionFeatures.features[0].properties.code,'village');
+  assert.deepEqual(s.overlay().candidates,[]);
+  s.host.site={id:'hall',name:'군청',coordinate:center};
+  s.guide.syncOverlay();
+  assert.deepEqual(s.guide.scene.getView().regionFeatures.features,[]);
+  assert.equal(s.overlay().candidates[0].name,'군청');
 });
 
 test('the map uses the current site, selected institution and radius after an asynchronous mount',async t=>{
