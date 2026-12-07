@@ -8,18 +8,22 @@ import {distanceMeters} from '../src/walking.js';
 
 const root = new URL('../', import.meta.url);
 const read = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
-const [guide, apartments, ridership, rosters, licences] = await Promise.all([
+const [guide, apartments, ridership, rosters, gyeonggiLicences, seoulLicences] = await Promise.all([
   read('src/opening-guide-data.json'), read('public/data/real/apartments/catchment.json'),
   read('src/opening-guide/station-traffic.json'), read('src/opening-guide/clinic-roster-checks.json'),
-  read('src/opening-guide/clinic-license-events.json'),
+  read('src/opening-guide/clinic-license-events.json'), read('src/opening-guide/seoul-clinic-events.json'),
 ]);
 const source = id => guide.sources.find(s => s.id === id);
 const snapshotAsOf = source('hira').asOf;
 const anchorRadiusM = 1500, housingRadiusM = 500, competitionRadiusM = 500, shopRadiusM = 250;
-const sites = [...guide.sites, ...guide.comparisonSites]
-  .filter(s => s.lines.includes('수인분당선') || s.id === 'daejang')
-  .sort((a,b) => Number(a.anchorType === 'bus')-Number(b.anchorType === 'bus') || b.coordinate[1]-a.coordinate[1]);
-if (!sites.some(s => s.id === 'daejang') || sites.length < 2) throw Error('조사 기준점을 확인하세요.');
+const allSites = [...guide.sites, ...guide.comparisonSites];
+// The guide keeps Shinbundang stations in operating order, from Gwanggyo to Sinsa.
+const sites = [
+  ...allSites.filter(s => s.lines.includes('신분당선')),
+  ...allSites.filter(s => s.lines.includes('수인분당선') && !s.lines.includes('신분당선')).sort((a,b)=>b.coordinate[1]-a.coordinate[1]),
+  ...allSites.filter(s => s.id==='daejang'),
+];
+if (!sites.some(s=>s.id==='daejang') || new Set(sites.map(s=>s.id)).size!==sites.length) throw Error('조사 기준점을 확인하세요.');
 const memberRows = new Map();
 for (const site of sites) {
   for (const row of siteClinicDirectory(site, snapshotAsOf, anchorRadiusM).listedFacilities) {
@@ -49,6 +53,7 @@ for (const site of sites) {
   }
 }
 const usedHousing = new Set();
+const outsideClinics = new Map();
 const clinics = [];
 for (const row of memberRows.values()) {
   if (!active.some(r=>r.id===row.id)) throw Error('후보지와 인접기관 명부 간 운영상태 불일치: '+row.name);
@@ -69,6 +74,11 @@ for (const row of memberRows.values()) {
   const housing = getApartmentCatchment(apartments,row.coordinate,housingRadiusM);
   for (const apt of housing.complexes) usedHousing.add(apt.sourceKey);
   const neighbors = active.filter(r=>r.id !== row.id && distanceMeters(r.coordinate,row.coordinate)<=competitionRadiusM);
+  for (const {kind,id,name,coordinate,openedOn} of neighbors) {
+    if (kind==='koreanClinic' && !memberRows.has(id) && !outsideClinics.has(id)) {
+      outsideClinics.set(id,{id,name,coordinate,openedOn:openedOn ?? null});
+    }
+  }
   const western = neighbors.filter(r=>r.kind==='clinic');
   const retail = raw.shops[row.id];
   const staffing = providerStaffing(row);
@@ -101,8 +111,8 @@ const demDays = [...new Set(Object.values(walks).map(r=>r.demChecked))].sort();
 const sources = [
   ...['hira','shops','metro','bus'].map(id=>compactSource(source(id))), ...housingSources,
   {id:'nhis',label:'국민건강보험공단 병(의)원 찾기',asOf:rosters.checkedOn,url:'https://www.nhis.or.kr/nhis/healthin/retrieveMdcAdminSknsClinic.do'},
-  ...Object.entries(rosters.boards).filter(([id])=>id==='seongnam'||id.startsWith('yongin-')).map(([id,s])=>({id, ...s, asOf:rosters.checkedOn})),
-  ...licences.coverage.map((s,i)=>({id:'licence-'+i,label:s.sourceLabel,asOf:s.through,url:s.sourceUrl})),
+  ...Object.entries(rosters.boards).map(([id,s])=>({id, ...s, asOf:rosters.checkedOn})),
+  ...[...gyeonggiLicences.coverage,...seoulLicences.coverage].map((s,i)=>({id:'licence-'+i,label:s.sourceLabel,asOf:s.through,url:s.sourceUrl})),
   {id:'walk',label:'OpenStreetMap 기여자 · Geofabrik 대한민국 도보망 (ODbL)',asOf:routeDays.join(' / '),url:'https://download.geofabrik.de/asia/south-korea.html'},
   {id:'elevation',label:'Terrain Tiles · Mapzen/USGS 고도 조회',asOf:demDays.join(' / '),url:'https://registry.opendata.aws/terrain-tiles/'},
   ...ridership.sources.map(s=>({id:s.id,label:s.label,asOf:ridership.period,url:s.url})),
@@ -118,7 +128,8 @@ const coverage = {snapshotAsOf, rosterCheckedOn:rosters.checkedOn, housingRadius
   ]};
 const output = new URL('src/clinic-location-study/study.json',root);
 const pending = fileURLToPath(output)+'.tmp-'+process.pid;
-await writeFile(pending, JSON.stringify({anchors,clinics,sources,coverage})+'\n');
+const nearbyClinics = [...outsideClinics.values()].sort((a,b)=>a.id.localeCompare(b.id));
+await writeFile(pending, JSON.stringify({anchors,clinics,nearbyClinics,sources,coverage})+'\n');
 await rename(pending, fileURLToPath(output));
 const membershipCount=clinics.reduce((n,c)=>n+c.anchors.length,0);
 console.log(`${anchors.length}개 기준점 · ${clinics.length}개 고유 한의원 · ${membershipCount}개 반경 연결`);

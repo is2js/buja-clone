@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#061014">
-  <meta name="description" content="수인분당선 분당·죽전 구간과 판교대장동의 한의원을 기관별로 비교합니다. 주거 배후, 주변 상권, 경쟁, 월세와 매출의 판단 근거를 확인하세요.">
-  <title>수인분당선·판교대장 한의원 입지 비교 · 돌범 부동산 지도</title>
+  <meta name="description" content="신분당선 광교~신사, 수인분당선 분당·죽전, 판교대장동의 한의원을 비교합니다. 역과 한의원을 3D 지도로 보고 주거 배후, 주변 상권, 경쟁, 월세와 매출의 근거를 확인하세요.">
+  <title>신분당선 한의원 입지 비교 · 수인분당선·판교대장동</title>
   <link rel="icon" type="image/svg+xml" href="../src/shinbundang-line.svg?no-inline">
 </head>
 <body class="location-study" x-data="locationStudy" @study-select-clinic.window="openExternal($event.detail.id)" @storage.window="refreshSaved($event)">
@@ -17,7 +17,7 @@
   </div></header>
   <main class="shell">
     <header class="cover study-cover">
-      <div class="cover-intro"><p class="eyebrow"><i></i> 수인분당선 · 판교대장동</p>
+      <div class="cover-intro"><p class="eyebrow"><i></i> 신분당선 · 수인분당선 · 판교대장동</p>
         <h1>한의원 입지<br><em>비교 보고서</em></h1>
         <p class="intro-copy">한의원 출입구 주변의 주거·상권·경쟁을 읽고, 확인한 월세와 매출을 대조해 두 사람이 답사할 곳을 고르세요.</p>
         <div class="cover-facts" x-cloak><span>조사 기점 <b x-text="anchors.length+'곳'"></b></span><span>1.5km 내 한의원 <b x-text="allClinics.length+'곳'"></b></span></div>
@@ -25,24 +25,27 @@
       </div>
       <section class="route-card study-route" aria-labelledby="route-title">
         <header><h2 id="route-title">조사 생활권</h2><span>기점 선택 → 기관 목록</span></header>
-        <div class="study-diagram" x-cloak>
-          <div class="study-rail"><template x-for="a in anchors.filter(a=>a.id!=='daejang')" :key="a.id">
-            <button type="button" class="study-stop" :aria-pressed="anchorId===a.id" :aria-label="a.name+' 주변 한의원'" @click="chooseAnchor(a.id,true)">
+        <div class="track-switch" role="group" aria-label="조사 노선"><template x-for="t in tracks" :key="t.id">
+          <button type="button" :data-track="t.id" :aria-pressed="trackId===t.id" @click="chooseTrack(t.id)"><i aria-hidden="true"></i><b x-text="t.label"></b></button>
+        </template></div>
+        <div class="study-diagram" x-cloak><template x-for="t in shownTracks" :key="t.id"><div>
+          <div class="study-rail" :data-track="t.id" :aria-label="t.label">
+            <template x-for="a in stopsFor(t.id)" :key="a.id"><button type="button" class="study-stop" :aria-pressed="anchorId===a.id" :aria-label="a.name+' 주변 한의원'" @click="chooseAnchor(a.id,true,t.id)">
               <i aria-hidden="true"></i><b x-text="a.name"></b><small x-text="countAt(a.id)+'곳'"></small>
-            </button>
-          </template></div>
-          <div class="study-bus"><button type="button" :aria-pressed="anchorId==='daejang'" @click="chooseAnchor('daejang',true)"><i aria-hidden="true"></i><b>판교대장동</b><span>버스 생활권</span><small x-text="countAt('daejang')+'곳'"></small></button></div>
-        </div>
-        <footer><div class="line-keys"><span><i class="suin"></i> 수인분당선</span></div><small x-cloak x-text="'기점 '+radiusLabel(radius)+' 등록 기관 · 역간 거리 도식화'"></small></footer>
+            </button></template>
+          </div>
+        </div></template></div>
+        <footer><span x-text="trackId==='shin'?'광교 → 신사':trackId==='suin'?'이매 → 죽전':trackId==='daejang'?'판교대장초·중학교 정류장':'전체 조사 기점'"></span><small x-cloak x-text="'기점 '+radiusLabel(radius)+' 안의 한의원'"></small></footer>
       </section>
     </header>
 
     <section id="clinics" class="analysis study-analysis" aria-label="한의원별 입지 분석" x-cloak>
-      <aside class="catalog study-catalog">
+      <aside class="catalog study-catalog" :data-track="trackId">
         <header><div class="section-kicker">생활권 탐색</div><h2>한의원 목록</h2>
           <div class="catalog-controls">
+            <label>노선<select :value="trackId" @change="chooseTrack($event.target.value)"><template x-for="t in tracks" :key="t.id"><option :value="t.id" :selected="trackId===t.id" x-text="t.label"></option></template><option value="all" :selected="trackId==='all'">전체 생활권</option></select></label>
             <label>기점<select :value="anchorId" @change="chooseAnchor($event.target.value)">
-              <option value="all">전체 기점</option><template x-for="a in anchors" :key="a.id"><option :value="a.id" :selected="anchorId===a.id" x-text="a.name"></option></template>
+              <option value="all">전체 기점</option><template x-for="a in trackAnchors" :key="a.id"><option :value="a.id" :selected="anchorId===a.id" x-text="a.name"></option></template>
             </select></label>
             <label>반경<select :value="radius" @change="radius=Number($event.target.value);onFilter()">
               <template x-for="r in radii" :key="r"><option :value="r" :selected="r===radius" x-text="radiusLabel(r)"></option></template>
@@ -53,20 +56,21 @@
             <label><span class="visually-hidden">목록 정렬</span><select x-model="order"><option value="distance">기점 가까운 순</option><option value="opened">최근 개설 순</option><option value="housing">배후세대 순</option><option value="name">이름순</option></select></label>
           </div>
         </header>
-        <div class="study-list" role="group" aria-label="한의원 선택"><template x-for="c in results" :key="c.id">
+        <div class="study-list" role="group" aria-label="한의원 선택"><template x-for="c in listRows" :key="c.id">
           <button class="station-row" type="button" :aria-pressed="c.id===activeId" @click="select(c.id,true)"><i aria-hidden="true"></i>
             <span><b x-text="c.name"></b><small x-text="listingMeta(c)"></small></span>
           </button>
-        </template></div>
+        </template><button class="study-more" type="button" x-show="listLimit<results.length" @click="more()">한의원 더 보기</button></div>
         <p class="study-edge" x-show="results.length">겹치는 반경의 동일 기관은 전체 목록에서 한 번 집계합니다.</p>
       </aside>
 
       <template x-if="active"><article class="reader" aria-labelledby="clinic-name">
-        <header class="reader-heading"><p class="site-meta"><span x-text="anchorName(match.id)+' 생활권'"></span><span x-text="active.openedOn ? active.dateKind+' '+active.openedOn : '개설일 자료 없음'"></span></p>
+        <header class="reader-heading clinic-map-heading"><div class="clinic-heading-copy"><p class="site-meta"><span x-text="anchorName(match.id)+' 생활권'"></span><span x-text="active.openedOn ? active.dateKind+' '+active.openedOn : '개설일 자료 없음'"></span></p>
           <div class="title-row"><h2 id="clinic-name" tabindex="-1" x-text="active.name"></h2></div>
           <p class="clinic-address" x-text="active.address || '주소 자료 없음'"></p>
           <div class="study-actions"><a :href="guideUrl">임장 지도에서 보기 <span aria-hidden="true">↗</span></a><a :href="mapUrl" target="_blank" rel="noopener">카카오맵 위치 ↗</a>
             <button type="button" :aria-pressed="isPinned" :disabled="!isPinned && compareIds.length>=3" @click="pin(activeId)" x-text="isPinned?'비교에서 빼기':compareIds.length>=3?'비교 3곳 선택됨':'+ 비교에 담기'"></button></div>
+          </div><study-clinic-map x-effect="$el.setSelection(active,activeAnchor,mapClinics)"></study-clinic-map>
         </header>
         <div class="reader-body">
           <section class="reader-section"><div class="section-head"><h3>이 한의원 주변</h3><span>기관 대표좌표 기준</span></div>
@@ -121,7 +125,7 @@
             </details>
             <p class="study-note" role="status" x-text="status"></p>
             <details class="inline-details" open><summary>공식 지역 통계와 비교</summary><div class="benchmarks">
-              <div><h4>경기도 한의원 평균 월매출</h4><p>서비스업조사의 해당 연도 업종 총매출을 사업체 수와 12개월로 나눈 값입니다.</p>
+              <div><h4 x-text="finance.regionLabel+' 한의원 평균 월매출'"></h4><p>서비스업조사의 해당 연도 업종 총매출을 사업체 수와 12개월로 나눈 값입니다.</p>
                 <template x-for="year in finance.industry" :key="year.year"><p><b x-text="year.year+'년 · '+money(year.monthlyWon)"></b><span x-text="' / '+display(year.businesses,'개 사업체')"></span> <a :href="year.sourceUrl" target="_blank" rel="noopener">원표 ↗</a></p></template></div>
               <div x-show="finance.rent"><h4>조사 권역 상가 임대료</h4><p x-text="finance.rent?.label+' · '+finance.rent?.period"></p>
                 <label>비교할 임대 면적 (전용+공용 ㎡)<input type="number" inputmode="decimal" min="0" step="any" x-model="rentArea" placeholder="면적 입력"></label>
@@ -129,8 +133,8 @@
                   <span x-show="estimateMonthlyRent(r.wonPerM2,Number(rentArea)) != null" x-text="' · 입력 면적 환산 '+money(estimateMonthlyRent(r.wonPerM2,Number(rentArea)))+'/월'"></span></p></template>
                 <p x-text="finance.rent?.note"></p>
                 <a :href="finance.rent?.sourceUrl" target="_blank" rel="noopener">임대료 원표 ↗</a></div>
-              <template x-if="finance.market"><div><h4>상권의 한의원 업종</h4><p x-text="finance.market.name+' · '+finance.market.period"></p><p x-text="'분기 추정 매출건수 '+display(finance.market.transactions,'건')"></p><a :href="finance.market.sourceUrl" target="_blank" rel="noopener">상권 자료 ↗</a></div></template>
-              <p x-show="!finance.market">이 위치에 연결한 경기 상권의 한의원 업종 매출건수 자료가 없습니다.</p>
+              <template x-if="finance.market"><div><h4>상권의 한의원 업종</h4><p x-text="finance.market.name+' · '+finance.market.period"></p><p x-text="finance.market.won!=null ? '분기 업종 추정매출 '+money(finance.market.won) : '분기 추정 매출건수 '+display(finance.market.transactions,'건')"></p><a :href="finance.market.sourceUrl" target="_blank" rel="noopener">상권 자료 ↗</a></div></template>
+              <p x-show="!finance.market">이 위치에 연결한 상권의 한의원 업종 매출 자료가 없습니다.</p>
             </div></details>
           </section>
         </div>
@@ -149,7 +153,7 @@
         <template x-for="c in peers" :key="c.id"><td x-text="compValue(c,field.id)"></td></template></tr></template></tbody></table></div>
       <p x-show="!peers.length" class="study-note">위 목록에서 비교할 한의원을 하나 이상 담으세요.</p>
     </section>
-    <section id="patterns" class="wide-panel" x-cloak aria-label="매출과 입지 특성"><clinic-pattern-report x-effect="$el.setData(allClinics,records)"></clinic-pattern-report></section>
+    <section id="patterns" class="wide-panel" x-cloak aria-label="매출과 입지 특성"><clinic-pattern-report x-effect="$el.setData(allClinics,records,trackLabel)"></clinic-pattern-report></section>
     <details class="wide-panel guide-disclosure study-sources" id="sources" x-cloak><summary><h2>자료 기준과 출처</h2></summary>
       <ul><template x-for="s in sources" :key="s.id"><li><a :href="s.url" target="_blank" rel="noopener" x-text="s.label+' ↗'"></a> <small x-text="s.asOf"></small></li></template></ul>
       <ul><template x-for="note in coverage.notes" :key="note"><li x-text="note"></li></template></ul>

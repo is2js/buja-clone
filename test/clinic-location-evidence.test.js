@@ -8,8 +8,10 @@ import {siteClinicDirectory} from '../src/clinic-lifecycle.js';
 import {distanceMeters} from '../src/walking.js';
 
 test('all supported catchments use the reconciled active list once per institution and radius',()=>{
-  const sites = [...guide.sites,...guide.comparisonSites].filter(s=>s.lines.includes('수인분당선') || s.id==='daejang');
+  const sites = [...guide.sites,...guide.comparisonSites].filter(s=>s.lines.includes('신분당선') || s.lines.includes('수인분당선') || s.id==='daejang');
   assert.deepEqual(new Set(study.anchors.map(a=>a.id)),new Set(sites.map(s=>s.id)));
+  const main = sites.filter(s=>s.lines.includes('신분당선')).map(s=>s.id);
+  assert.deepEqual(study.anchors.slice(0,main.length).map(s=>s.id),main);
   const asOf = guide.sources.find(s=>s.id==='hira').asOf;
   const ids = new Set();
   for (const site of sites) {
@@ -27,14 +29,20 @@ test('all supported catchments use the reconciled active list once per instituti
 
 test('surroundings belong to the clinic, walking estimates to the matched origin and date',()=>{
   const counts = value => Number.isSafeInteger(value) && value>=0;
+  const mapClinics = [...study.clinics,...study.nearbyClinics];
+  assert.equal(new Set(mapClinics.map(c=>c.id)).size,mapClinics.length);
+  assert.ok(study.nearbyClinics.length>0);
+  for (const id of ['gangnam','gwanggyo','sunae']) {
+    assert.ok(clinicsFor(id).some(c=>c.shops.daily>0));
+  }
   for (const c of study.clinics) {
     assert.ok(c.sourceUrl.startsWith('https://'));
     const q = getApartmentCatchment(housing,c.coordinate,study.coverage.housingRadiusM);
     assert.equal(c.housing.households,q.households);
     assert.equal(c.housing.complexes,q.complexes.length);
     // Competitors beyond the study boundary can also be counted.
-    const knownOthers = study.clinics.filter(o=>o.id!==c.id && distanceMeters(c.coordinate,o.coordinate)<=study.coverage.competitionRadiusM);
-    assert.ok(c.competition.korean>=knownOthers.length);
+    const knownOthers = mapClinics.filter(o=>o.id!==c.id && distanceMeters(c.coordinate,o.coordinate)<=study.coverage.competitionRadiusM);
+    assert.equal(c.competition.korean,knownOthers.length);
     assert.ok(counts(c.competition.korean) && counts(c.competition.western));
     assert.equal(c.shops.daily,c.shops.education+c.shops.services+c.shops.retail);
     assert.ok(c.shops.total>=c.shops.daily);

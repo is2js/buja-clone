@@ -16,7 +16,7 @@ spec.loader.exec_module(guide)
 
 
 def nearby_shops(folder, clinics, radius):
-    # Index the targets, then stream the official province file once. Small envelope
+    # Index the targets, then stream both official province files once. Small envelope
     # rectangles only accelerate screening; unrounded great-circle distance decides.
     targets = defaultdict(list)
     counts = {r["id"]: dict(total=0, retail=0, education=0, services=0) for r in clinics}
@@ -28,30 +28,33 @@ def nearby_shops(folder, clinics, radius):
     seen = set()
     categories = {"소매":"retail", "교육":"education", "수리·개인":"services"}
     with ZipFile(folder / "shops.bin") as archive:
-        member, = [n for n in archive.namelist() if "_경기_" in n and n.endswith(".csv")]
-        with guide.core.csv_member(archive, member, "utf-8-sig") as file:
-            for row in csv.DictReader(file):
-                p = guide.core.numbers(row["경도"], row["위도"])
-                if not p:
-                    continue
-                near = targets.get((math.floor(p[0]*100), math.floor(p[1]*100)))
-                if not near:
-                    continue
-                key = row["상가업소번호"].strip()
-                if not key:
-                    raise ValueError("상가업소번호 누락")
-                if key in seen:
-                    continue
-                seen.add(key)
-                category = categories.get(row["상권업종대분류명"].strip())
-                for clinic in near:
-                    if guide.haversine(p, clinic["coordinate"]) <= radius:
-                        count = counts[clinic["id"]]
-                        count["total"] += 1
-                        if category:
-                            count[category] += 1
-    if not seen:
-        raise ValueError("상가 자료가 비어 있습니다.")
+        for province in ("서울", "경기"):
+            member, = [n for n in archive.namelist() if f"_{province}_" in n and n.endswith(".csv")]
+            covered = False
+            with guide.core.csv_member(archive, member, "utf-8-sig") as file:
+                for row in csv.DictReader(file):
+                    p = guide.core.numbers(row["경도"], row["위도"])
+                    if not p:
+                        continue
+                    near = targets.get((math.floor(p[0]*100), math.floor(p[1]*100)))
+                    if not near:
+                        continue
+                    key = row["상가업소번호"].strip()
+                    if not key:
+                        raise ValueError("상가업소번호 누락")
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    category = categories.get(row["상권업종대분류명"].strip())
+                    for clinic in near:
+                        if guide.haversine(p, clinic["coordinate"]) <= radius:
+                            covered = True
+                            count = counts[clinic["id"]]
+                            count["total"] += 1
+                            if category:
+                                count[category] += 1
+            if not covered:
+                raise ValueError(f"{province} 기관 주변에 확인된 상가 자료가 없습니다.")
     return counts
 
 

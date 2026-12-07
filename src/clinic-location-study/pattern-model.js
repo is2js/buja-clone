@@ -1,8 +1,8 @@
 import {compareLedger} from './finance.js';
 
 // A clinic in overlapping catchments belongs to its nearest study anchor in this table.
-export function nearestAnchor(clinic) {
-  return clinic.anchors.reduce((closest, item) => !closest || item.meters < closest.meters ? item : closest, null);
+export function nearestAnchor(clinic, allowed) {
+  return clinic.anchors.reduce((closest, item) => (!allowed || allowed.has(item.id)) && (!closest || item.meters < closest.meters) ? item : closest, null);
 }
 
 export function median(values) {
@@ -13,7 +13,7 @@ export function median(values) {
 }
 
 const observations = [
-  {label:'기준점 직선거리', unit:'m', read:c=>nearestAnchor(c)?.meters},
+  {label:'기준점 직선거리', unit:'m', read:(c,anchor)=>anchor?.meters ?? nearestAnchor(c)?.meters},
   {label:'아파트 세대 · 500m', unit:'세대', read:c=>c.housing.households},
   {label:'다른 한의원 · 500m', unit:'곳', read:c=>c.competition.korean},
   {label:'등록 업소 · 250m', unit:'곳', read:c=>c.shops.total},
@@ -22,13 +22,13 @@ const observations = [
 export function compareAnchors(clinics, anchors) {
   const groups = new Map(anchors.map(a=>[a.id,[]]));
   for (const clinic of clinics) {
-    const nearest = nearestAnchor(clinic);
-    if (nearest && nearest.meters<=1000) groups.get(nearest.id)?.push(clinic);
+    const nearest = nearestAnchor(clinic,groups);
+    if (nearest && nearest.meters<=1000) groups.get(nearest.id).push({clinic,nearest});
   }
   return anchors.map(anchor=>{
     const members=groups.get(anchor.id);
     return {name:anchor.name,count:members.length,metrics:observations.map(({read,unit,label})=>{
-      const known=members.map(read).filter(Number.isFinite);
+      const known=members.map(({clinic,nearest})=>read(clinic,nearest)).filter(Number.isFinite);
       return {label,unit,value:median(known),known:known.length};
     })};
   });

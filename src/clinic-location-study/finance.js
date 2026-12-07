@@ -1,29 +1,38 @@
 import benchmarks from './finance-data.json' with {type:'json'};
-import {gyeonggiClinicMarket} from '../gg-clinic-sales.js';
 
 const industryUrl = 'https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_3KB9001';
-const marketUrl = 'https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=B7BIA8NM4VIXSPPQQV0132089283&infSeq=1';
+const regions = {'서울':'서울특별시', '경기':'경기도'};
+const marketSources = {
+  '서울':'https://data.seoul.go.kr/dataList/OA-15572/S/1/datasetView.do',
+  '경기':'https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=B7BIA8NM4VIXSPPQQV0132089283&infSeq=1',
+};
 const methodUrl = 'https://www.reb.or.kr/reb/cm/cntnts/cntntsView.do?cntntsId=1049&mi=10335';
 const koreaMonth = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit'});
-const industry = benchmarks.industry.map(row => ({
-  ...row, monthlyWon:Math.round(row.salesMillionWon * 1_000_000 / row.businesses / 12), sourceUrl:industryUrl,
-}));
+const industry = Object.fromEntries(Object.entries(benchmarks.industry).map(([region,years]) => [
+  region, years.map(row => ({...row,
+    monthlyWon:Math.round(row.salesMillionWon * 1_000_000 / row.businesses / 12), sourceUrl:industryUrl})),
+]));
 
 export function publicFinance(clinic) {
-  const estimate = gyeonggiClinicMarket({id:clinic?.id, kind:'koreanClinic'});
   const rent = benchmarks.rent;
-  const match = rent.byClinic[clinic?.id];
-  const matched = Boolean(match && clinic?.coordinate?.[0] === match[0] && clinic.coordinate[1] === match[1]);
-  const area = matched ? match[2] : '계';
+  const addressRegion = clinic?.address?.trim().split(/\s+/,1)[0];
+  const region = Object.keys(regions).find(key => addressRegion===key || addressRegion===regions[key]);
+  const point = benchmarks.byPoint[clinic?.id];
+  const samePoint = point && region===point[2] && clinic?.coordinate?.[0]===point[0] && clinic.coordinate[1]===point[1];
+  const area = samePoint ? point[3] : null;
+  const series = rent.byProvince[region]?.[area ?? '계'];
+  const market = samePoint && point[4]!=null ? benchmarks.markets[point[4]] : null;
+  const matched = Boolean(area);
   return {
-    industry,
-    market:estimate ? {name:estimate.name, type:estimate.type, period:estimate.period,
-      transactions:estimate.transactions, sourceUrl:marketUrl} : null,
+    regionLabel:regions[region] ?? '지역 미확인',
+    industry:industry[region] ?? [],
+    market:market ? {...market, sourceUrl:marketSources[region]} : null,
     rent:{
-      label:(matched ? area+' 조사상권' : '경기 전체')+' · 집합상가', period:rent.period, unit:'원/㎡·월',
-      series:Object.entries(rent.byArea[area]).map(([label,wonPerM2]) => ({label,wonPerM2})),
+      label:(matched ? area+' 조사상권' : region ? region+' 전체' : '지역 미확인')+' · 집합상가', period:rent.period, unit:'원/㎡·월',
+      series:Object.entries(series ?? {}).map(([label,wonPerM2]) => ({label,wonPerM2})),
       matched, sourceUrl:rent.sourceUrl, boundariesUrl:rent.boundariesUrl, methodUrl,
-      note:(matched ? '기관 대표좌표가 속한 조사상권의 층별 표본값입니다.' : '일치하는 집합상가 조사상권을 확인하지 못해 경기도 층별 표본값을 표시합니다.')+
+      note:(matched ? '기관 대표좌표가 속한 조사상권의 층별 표본값입니다.' :
+        region ? '조사상권과 일치하는 자료가 없어 '+regions[region]+' 전체의 층별 표본값을 표시합니다.' : '주소에서 시도를 확인할 수 없습니다.')+
         ' 임대가능면적은 전용과 공용을 합산합니다. 환산임대료에는 보증금 월환산분이 포함되며 관리비·부가세는 별도입니다.',
     },
   };
