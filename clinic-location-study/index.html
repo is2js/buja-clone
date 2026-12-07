@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061014">
+  <meta name="description" content="수인분당선 분당·죽전 구간과 판교대장동의 한의원을 기관별로 비교합니다. 주거 배후, 주변 상권, 경쟁, 월세와 매출의 판단 근거를 확인하세요.">
+  <title>수인분당선·판교대장 한의원 입지 비교 · 돌범 부동산 지도</title>
+  <link rel="icon" type="image/svg+xml" href="../src/shinbundang-line.svg?no-inline">
+</head>
+<body class="location-study" x-data="locationStudy" @study-select-clinic.window="openExternal($event.detail.id)" @storage.window="refreshSaved($event)">
+  <a class="skip" href="#clinics">한의원 분석으로 이동</a>
+  <header class="topbar"><div class="top-inner">
+    <a class="brand" href="../#clinic"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>돌범 부동산 지도</b></a>
+    <nav class="topnav" aria-label="입지 보고서"><a href="#clinics">기관별 분석</a><a href="#comparison">나란히 비교</a><a href="#patterns">입지 특성</a></nav>
+    <a class="map-return" href="../opening-guide/"><span aria-hidden="true">←</span> 개원 임장 가이드</a>
+  </div></header>
+  <main class="shell">
+    <header class="cover study-cover">
+      <div class="cover-intro"><p class="eyebrow"><i></i> 수인분당선 · 판교대장동</p>
+        <h1>한의원 입지<br><em>비교 보고서</em></h1>
+        <p class="intro-copy">한의원 출입구 주변의 주거·상권·경쟁을 읽고, 확인한 월세와 매출을 대조해 두 사람이 답사할 곳을 고르세요.</p>
+        <div class="cover-facts" x-cloak><span>조사 기점 <b x-text="anchors.length+'곳'"></b></span><span>1.5km 내 한의원 <b x-text="allClinics.length+'곳'"></b></span></div>
+        <a class="study-pattern-link" href="#patterns">매출과 입지에서 확인된 점 ↓</a>
+      </div>
+      <section class="route-card study-route" aria-labelledby="route-title">
+        <header><h2 id="route-title">조사 생활권</h2><span>기점 선택 → 기관 목록</span></header>
+        <div class="study-diagram" x-cloak>
+          <div class="study-rail"><template x-for="a in anchors.filter(a=>a.id!=='daejang')" :key="a.id">
+            <button type="button" class="study-stop" :aria-pressed="anchorId===a.id" :aria-label="a.name+' 주변 한의원'" @click="chooseAnchor(a.id,true)">
+              <i aria-hidden="true"></i><b x-text="a.name"></b><small x-text="countAt(a.id)+'곳'"></small>
+            </button>
+          </template></div>
+          <div class="study-bus"><button type="button" :aria-pressed="anchorId==='daejang'" @click="chooseAnchor('daejang',true)"><i aria-hidden="true"></i><b>판교대장동</b><span>버스 생활권</span><small x-text="countAt('daejang')+'곳'"></small></button></div>
+        </div>
+        <footer><div class="line-keys"><span><i class="suin"></i> 수인분당선</span></div><small x-cloak x-text="'기점 '+radiusLabel(radius)+' 등록 기관 · 역간 거리 도식화'"></small></footer>
+      </section>
+    </header>
+
+    <section id="clinics" class="analysis study-analysis" aria-label="한의원별 입지 분석" x-cloak>
+      <aside class="catalog study-catalog">
+        <header><div class="section-kicker">생활권 탐색</div><h2>한의원 목록</h2>
+          <div class="catalog-controls">
+            <label>기점<select :value="anchorId" @change="chooseAnchor($event.target.value)">
+              <option value="all">전체 기점</option><template x-for="a in anchors" :key="a.id"><option :value="a.id" :selected="anchorId===a.id" x-text="a.name"></option></template>
+            </select></label>
+            <label>반경<select :value="radius" @change="radius=Number($event.target.value);onFilter()">
+              <template x-for="r in radii" :key="r"><option :value="r" :selected="r===radius" x-text="radiusLabel(r)"></option></template>
+            </select></label>
+          </div>
+          <label class="study-search"><span>기관 검색</span><input type="search" placeholder="한의원명 또는 주소" :value="search" @input="search=$event.target.value;onFilter()" autocomplete="off"></label>
+          <div class="catalog-meta"><span aria-live="polite" x-text="'검색 결과 '+results.length+'곳'"></span>
+            <label><span class="visually-hidden">목록 정렬</span><select x-model="order"><option value="distance">기점 가까운 순</option><option value="opened">최근 개설 순</option><option value="housing">배후세대 순</option><option value="name">이름순</option></select></label>
+          </div>
+        </header>
+        <div class="study-list" role="group" aria-label="한의원 선택"><template x-for="c in results" :key="c.id">
+          <button class="station-row" type="button" :aria-pressed="c.id===activeId" @click="select(c.id,true)"><i aria-hidden="true"></i>
+            <span><b x-text="c.name"></b><small x-text="listingMeta(c)"></small></span>
+          </button>
+        </template></div>
+        <p class="study-edge" x-show="results.length">겹치는 반경의 동일 기관은 전체 목록에서 한 번 집계합니다.</p>
+      </aside>
+
+      <template x-if="active"><article class="reader" aria-labelledby="clinic-name">
+        <header class="reader-heading"><p class="site-meta"><span x-text="anchorName(match.id)+' 생활권'"></span><span x-text="active.openedOn ? active.dateKind+' '+active.openedOn : '개설일 자료 없음'"></span></p>
+          <div class="title-row"><h2 id="clinic-name" tabindex="-1" x-text="active.name"></h2></div>
+          <p class="clinic-address" x-text="active.address || '주소 자료 없음'"></p>
+          <div class="study-actions"><a :href="guideUrl">임장 지도에서 보기 <span aria-hidden="true">↗</span></a><a :href="mapUrl" target="_blank" rel="noopener">카카오맵 위치 ↗</a>
+            <button type="button" :aria-pressed="isPinned" :disabled="!isPinned && compareIds.length>=3" @click="pin(activeId)" x-text="isPinned?'비교에서 빼기':compareIds.length>=3?'비교 3곳 선택됨':'+ 비교에 담기'"></button></div>
+        </header>
+        <div class="reader-body">
+          <section class="reader-section"><div class="section-head"><h3>이 한의원 주변</h3><span>기관 대표좌표 기준</span></div>
+            <div class="study-metrics"><div><span>500m 아파트 배후</span><strong x-text="display(active.housing.households,'세대')"></strong><small x-text="display(active.housing.complexes,'개 확인 단지')"></small></div>
+              <div><span>500m 다른 한의원</span><strong x-text="display(active.competition.korean,'곳')"></strong><small x-text="'정형·통증 의원 '+display(active.competition.western,'곳')"></small></div>
+              <div><span>250m 생활업소</span><strong x-text="display(active.shops.daily,'곳')"></strong><small x-text="'전체 등록 업소 '+display(active.shops.total,'곳')"></small></div>
+              <div><span>신고 한의사</span><strong x-text="display(active.doctorCount,'명')"></strong><small>심평원 분기 신고 기준</small></div>
+            </div>
+            <p class="study-note">아파트 수치는 좌표와 세대를 확인한 단지의 합계입니다. 생활업소는 소매·교육·수리 및 개인서비스를 셉니다.</p>
+            <details class="inline-details"><summary>기점에서 오는 길 · 자료 범위</summary>
+              <ul><template x-for="a in active.anchors" :key="a.id"><li><b x-text="anchorName(a.id)"></b>
+                <span x-text="' 직선 '+distance(a.meters)"></span>
+                <span x-text="a.walk?' · '+a.walk.from+' 출발, 경로 '+distance(a.walk.meters)+' / 도보 약 '+display(a.walk.minutes,'분')+(a.walk.uphill!=null?' / 추정 최대 오르막 '+display(a.walk.uphill,'%'):''):' · 보행경로 미확인'"></span></li></template></ul>
+              <p>경로는 공개 보행망·고도 자료와 시속 4km 기준입니다. 같은 건물에서도 출입구와 층·호에 따라 실제 이동 시간이 달라집니다.</p>
+              <p x-text="'심평원 명부 '+coverage.snapshotAsOf+' · 명부 대조 '+coverage.rosterCheckedOn"></p>
+              <a x-show="active.sourceUrl" :href="active.sourceUrl" target="_blank" rel="noopener" x-text="(active.sourceLabel || '기관 원자료')+' ↗'"></a>
+              <a x-show="active.openingSourceUrl" :href="active.openingSourceUrl" target="_blank" rel="noopener" x-text="(active.dateKind||'개설일')+' 출처 ↗'"></a>
+            </details>
+          </section>
+
+          <section class="reader-section"><div class="section-head"><h3>왜 이곳을 택했을까</h3><span>입지 가설</span></div>
+            <p class="study-intro">현재 관측한 수치로 세운 답사 가설입니다. 실제 원장의 개원 동기와 개원 당시 상권은 인터뷰로 확인해야 합니다.</p>
+            <p class="cohort-scope" x-text="anchorName(match.id)+' '+radiusLabel(radius)+' 안 '+localCohort.length+'개 한의원을 같은 기준으로 비교했습니다.'"></p>
+            <dl class="study-findings"><template x-for="row in observations" :key="row.label"><div><dt x-text="row.label"></dt>
+              <dd><strong x-text="row.fact"></strong><p x-text="row.view"></p></dd></div></template></dl>
+          </section>
+
+          <section class="reader-section" id="clinic-finance"><div class="section-head"><h3>월세와 매출</h3><span>선택 기관 기준</span></div>
+            <div class="ledger-summary">
+              <div><span>월세</span><strong x-text="saved?display(Number(saved.rentManwon),'만원'):'개별 자료 없음'"></strong></div>
+              <div><span>월 총매출</span><strong x-text="saved?display(Number(saved.salesManwon),'만원'):'개별 자료 없음'"></strong></div>
+              <div><span>매출 대비 월세</span><strong x-text="savedRatio?.rentShare!=null?display(savedRatio.rentShare,'%'):'미산정'"></strong></div>
+            </div>
+            <p class="study-note" x-text="saved?saved.salesMonth+' · '+(saved.basis==='records'?'증빙을 확인하고 직접 입력':'중개 견적·가정 입력')+(savedRatio?.occupancyShare!=null?' · 관리비 포함 '+display(savedRatio.occupancyShare,'%'):''):'공개자료에서 이 한의원의 실제 계약 월세와 개별 총매출을 확인할 수 없습니다.'"></p>
+            <details class="inline-details ledger-editor" :open="editingLedger" @toggle="if($el.open) editingLedger=true">
+              <summary>직접 확인한 금액 또는 견적으로 비교</summary>
+              <form @submit.prevent="save()">
+                <label>입력 근거<select x-model="form.basis"><option value="scenario">중개사 견적·내 가정</option><option value="records">임대차·매출 증빙 모두 확인</option></select></label>
+                <div class="ledger-inputs">
+                  <label>월세 기준월<input type="month" required x-model="form.rentMonth"></label>
+                  <label>매출 기준월<input type="month" required x-model="form.salesMonth"></label>
+                  <label>월세 (만원)<input type="number" min="0" step="any" required x-model="form.rentManwon" inputmode="decimal"></label>
+                  <label>월 총매출 (만원)<input type="number" min="0" step="any" required x-model="form.salesManwon" inputmode="decimal"></label>
+                  <label>월 관리비 (만원, 선택)<input type="number" min="0" step="any" x-model="form.feesManwon" inputmode="decimal"></label>
+                </div>
+                <p class="study-note">같은 달 임대차계약의 월세·관리비는 부가세 제외로, 매출은 해당 월 총매출(보험·비급여 포함)로 맞추세요. 매출 증빙은 신고·정산 자료와 대조하세요. 월세 부담률은 수익률과 구분됩니다.</p>
+                <p class="live-ratio" aria-live="polite" x-text="liveRatio.rentShare!=null?'입력 기준 월세 부담률 '+display(liveRatio.rentShare,'%'):(form.rentMonth || form.salesMonth ? liveRatio.reason : '같은 달의 두 금액을 입력하면 부담률이 표시됩니다.')"></p>
+                <div class="study-actions"><button class="save" type="submit">이 기기에 저장</button>
+                  <button x-show="saved" type="button" @click="erase()">저장값 지우기</button></div>
+                <small>저장을 누르면 이 브라우저에 보관하며 공유 링크에는 금액이 포함되지 않습니다.</small>
+              </form>
+            </details>
+            <p class="study-note" role="status" x-text="status"></p>
+            <details class="inline-details" open><summary>공식 지역 통계와 비교</summary><div class="benchmarks">
+              <div><h4>경기도 한의원 평균 월매출</h4><p>서비스업조사의 해당 연도 업종 총매출을 사업체 수와 12개월로 나눈 값입니다.</p>
+                <template x-for="year in finance.industry" :key="year.year"><p><b x-text="year.year+'년 · '+money(year.monthlyWon)"></b><span x-text="' / '+display(year.businesses,'개 사업체')"></span> <a :href="year.sourceUrl" target="_blank" rel="noopener">원표 ↗</a></p></template></div>
+              <div x-show="finance.rent"><h4>조사 권역 상가 임대료</h4><p x-text="finance.rent?.label+' · '+finance.rent?.period"></p>
+                <label>비교할 임대 면적 (전용+공용 ㎡)<input type="number" inputmode="decimal" min="0" step="any" x-model="rentArea" placeholder="면적 입력"></label>
+                <template x-for="r in (finance.rent?.series || [])" :key="r.label"><p><b x-text="r.label"></b> <span x-text="display(r.wonPerM2,'원/㎡·월')"></span>
+                  <span x-show="estimateMonthlyRent(r.wonPerM2,Number(rentArea)) != null" x-text="' · 입력 면적 환산 '+money(estimateMonthlyRent(r.wonPerM2,Number(rentArea)))+'/월'"></span></p></template>
+                <p x-text="finance.rent?.note"></p>
+                <a :href="finance.rent?.sourceUrl" target="_blank" rel="noopener">임대료 원표 ↗</a></div>
+              <template x-if="finance.market"><div><h4>상권의 한의원 업종</h4><p x-text="finance.market.name+' · '+finance.market.period"></p><p x-text="'분기 추정 매출건수 '+display(finance.market.transactions,'건')"></p><a :href="finance.market.sourceUrl" target="_blank" rel="noopener">상권 자료 ↗</a></div></template>
+              <p x-show="!finance.market">이 위치에 연결한 경기 상권의 한의원 업종 매출건수 자료가 없습니다.</p>
+            </div></details>
+          </section>
+        </div>
+      </article></template>
+      <template x-if="!active"><div class="reader study-empty"><h2>조건에 맞는 한의원이 없습니다</h2><p>기점·반경을 바꾸거나 검색어를 지워 보세요.</p><button class="map-return" @click="radius=1500;chooseAnchor('all')">전체 1.5km 보기</button></div></template>
+    </section>
+
+    <section class="wide-panel study-comparison" id="comparison" x-cloak aria-labelledby="comparison-title">
+      <div class="section-head"><div><p class="section-kicker">후보 비교</p><h2 id="comparison-title">한의원 나란히 보기</h2></div>
+        <label>비교에 추가 <select :value="comparePick" :disabled="compareIds.length>=3" @change="pin($event.target.value);$el.value=''"><option value="">최대 3곳 선택</option>
+          <template x-for="c in allClinics.filter(c=>!compareIds.includes(c.id))" :key="c.id"><option :value="c.id" x-text="c.name+' · '+anchorName(c.anchors[0].id)"></option></template></select></label></div>
+      <p class="study-note">같은 기관 반경으로 비교합니다. 월세·매출은 같은 달, 같은 근거로 입력한 값끼리 비교하세요.</p>
+      <div class="study-table" tabindex="0" role="region" aria-label="선택한 한의원 비교표" x-show="peers.length"><table><thead><tr><th scope="col">입지와 비용</th>
+        <template x-for="c in peers" :key="c.id"><th scope="col"><button class="name-link" @click="openExternal(c.id)" x-text="c.name"></button><button class="remove" @click="pin(c.id)" :aria-label="c.name+' 비교에서 빼기'">빼기</button></th></template>
+      </tr></thead><tbody><template x-for="field in comparisonFields" :key="field.id"><tr><th scope="row" x-text="field.label"></th>
+        <template x-for="c in peers" :key="c.id"><td x-text="compValue(c,field.id)"></td></template></tr></template></tbody></table></div>
+      <p x-show="!peers.length" class="study-note">위 목록에서 비교할 한의원을 하나 이상 담으세요.</p>
+    </section>
+    <section id="patterns" class="wide-panel" x-cloak aria-label="매출과 입지 특성"><clinic-pattern-report x-effect="$el.setData(allClinics,records)"></clinic-pattern-report></section>
+    <details class="wide-panel guide-disclosure study-sources" id="sources" x-cloak><summary><h2>자료 기준과 출처</h2></summary>
+      <ul><template x-for="s in sources" :key="s.id"><li><a :href="s.url" target="_blank" rel="noopener" x-text="s.label+' ↗'"></a> <small x-text="s.asOf"></small></li></template></ul>
+      <ul><template x-for="note in coverage.notes" :key="note"><li x-text="note"></li></template></ul>
+      <p><a href="https://github.com/is2js/buja-clone/blob/main/docs/clinic-location-study.md" target="_blank" rel="noopener">입지 비교와 표본 집계 방법 ↗</a> · <a href="https://github.com/is2js/buja-clone/blob/main/docs/clinic-location-finance.md" target="_blank" rel="noopener">임대료·매출 원자료와 비교 기준 ↗</a></p>
+    </details>
+  </main>
+  <script type="module" src="../src/clinic-location-study/main.js"></script>
+</body>
+</html>

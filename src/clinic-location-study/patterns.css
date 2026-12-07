@@ -1,0 +1,14 @@
+clinic-pattern-report {display:block;min-width:0}
+clinic-pattern-report h3 {margin:1.5rem 0 .5rem;font-size:1.12rem}
+clinic-pattern-report p {line-height:1.65;color:var(--muted,#bacbc3);font-size:.87rem;margin:.5rem 0 .9rem}
+.pattern-table {max-width:100%;overflow-x:auto;margin:.8rem 0}
+.pattern-table table {min-width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
+.pattern-table caption {text-align:left;font-weight:700;padding:.4rem 0;color:var(--gold,#e2bf75)}
+.pattern-table td,.pattern-table th {text-align:right;padding:.55rem .75rem;border-bottom:1px solid var(--line,#2a4247);white-space:nowrap}
+.pattern-table th:first-child {text-align:left;position:sticky;left:0;background:var(--panel,#102024)}
+.pattern-status {padding:.7rem 1rem;border-left:2px solid var(--gold,#e2bf75);background:#132528}
+.pattern-cases {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:.8rem}
+.pattern-cases article {padding:1rem;border:1px solid var(--line,#2a4247);border-radius:6px}
+.pattern-cases h4 {color:var(--gold,#e2bf75);margin:0 0 .5rem;font-size:.8rem}
+.pattern-cases article>b {font-size:1rem}
+.pattern-cases a,.pattern-cases button {display:inline-block;color:var(--mint,#95dbbc);font-size:.8rem;padding:.4rem .15rem;margin-right:.5rem;text-decoration:underline;text-underline-offset:3px}

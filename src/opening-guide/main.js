@@ -104,7 +104,15 @@ Alpine.data('openingGuide',()=>{
     allSources:sourceRows.filter((s,i)=>s?.label && /^https?:\/\//.test(s.url || '') && sourceRows.findIndex(p=>p.url===s.url && p.label===s.label)===i),
     city:'', siteId:initialSite.id, practice:initialPractice, basis:initialBasis, scoreId:initialSite.id, rankExpanded:false, rankingOpen:false,
     radius:initialRadius, pointIndex:-1, section:'ranking', directoryScope:'pain', statusFilter:'all', pointOrder:'distance', listLimit:listBatch,
-    init(){this.updateSection(); this.$nextTick(()=>this.draw());},
+    init(){
+      this.updateSection();
+      const facility=params.get('facility');
+      if(facility){
+        this.pointIndex=this.nearbyRows.findIndex(row=>row.id===facility);
+        this.listLimit=Math.max(listBatch,this.pointIndex+1);
+      }
+      this.$nextTick(()=>this.draw());
+    },
     reopenSectionLink(event){
       const href=event.target.closest?.('a[href^="#"]')?.getAttribute('href');
       if(!event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && href===location.hash)this.updateSection();
@@ -294,6 +302,10 @@ Alpine.data('openingGuide',()=>{
     persist(){
       const u=new URL(location.href);
       u.searchParams.set('site',this.siteId);u.searchParams.set('practice',this.practice);u.searchParams.set('radius',String(this.radius));
+      if (u.searchParams.has('facility')){
+        if (this.activePoint) u.searchParams.set('facility',this.activePoint.id);
+        else u.searchParams.delete('facility');
+      }
       if(this.basis==='station')u.searchParams.set('basis','station');else u.searchParams.delete('basis');
       if(this.directoryScope==='korean')u.searchParams.set('scope','korean');else u.searchParams.delete('scope');
       history.replaceState(history.state,'',u);
@@ -347,7 +359,7 @@ Alpine.data('openingGuide',()=>{
     setStatusFilter(value){this.statusFilter=value;this.changed();},
     moreInstitutions(){this.listLimit+=listBatch;},
     applyCity(){if(!this.visibleSites.some(s=>s.id===this.siteId) && this.visibleSites.length)this.pick(this.visibleSites[0].id);},
-    selectPoint(i){if(!Number.isInteger(i) || i<0 || i>=this.nearbyRows.length)return;this.pointIndex=this.pointIndex===i?-1:i;if(this.pointIndex>=this.listLimit)this.listLimit=this.pointIndex+1;this.draw();},
+    selectPoint(i){if(!Number.isInteger(i) || i<0 || i>=this.nearbyRows.length)return;this.pointIndex=this.pointIndex===i?-1:i;if(this.pointIndex>=this.listLimit)this.listLimit=this.pointIndex+1;if(params.has('facility'))this.persist();this.draw();},
   };
 });
 Alpine.start();

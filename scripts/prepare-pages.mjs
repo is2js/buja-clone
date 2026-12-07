@@ -17,7 +17,7 @@ import {regionalSources,uniqueSources} from '../src/regional-guide/sources.js';
 
 export const PUBLIC_PROFILE = 'github-pages-public-v1';
 export const WITHHELD_TRANSACTIONS = ['data/real/transactions.json','data/real/transactions-other.json'];
-const FILES = ['index.html','opening-guide/index.html','opening-guide/help/index.html','gimhae-guide/index.html','namhae-guide/index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
+const FILES = ['index.html','opening-guide/index.html','opening-guide/help/index.html','gimhae-guide/index.html','namhae-guide/index.html','clinic-location-study/index.html','data/geo.json','data/legal.json','data/gtx-public.json','data/gtx-coordinates.json','data/clinic-metro.json','data/sample-3d.json','data/SOURCES.md','data/real/businesses.json'];
 const DIRECTORIES = ['assets','data/buildings','data/walking','data/real/apartments'];
 const METRIC_FIELDS = new Set(['price','score','transactions','jeonse','change1','change3','change6','monthlyCounts','commercialByRegion','deals','series','history','rentMedian','monthlyRentMedian']);
 
@@ -145,6 +145,7 @@ export async function preparePages({projectRoot=path.resolve(path.dirname(fileUR
     gimhaeSources.map(s=>`- [${s.label || s.name}](${s.url}) · ${s.asOf || s.checkedOn}${s.license?' · '+s.license:''}`).join('\n')+'\n');
   await fs.appendFile(path.join(stage,'DATA-LICENSES.md'), '\n## 남해군 개원 임장\n\n국토교통부·브이월드 행정구역도(공공누리 제1유형)를 단순화했고, 행정안전부 행정표준코드와 대조했습니다. 행정안전부 주민등록 인구·세대, 소상공인시장진흥공단 상권, 건강보험심사평가원·국민건강보험공단 및 지자체 인허가를 읍·면·법정리별로 집계했습니다. [표시 자료별 원문과 기준일](namhae-guide/#sources) · [경계 원천](https://www.data.go.kr/data/15059008/openapi.do) · [이용 조건](https://www.kogl.or.kr/info/licenseType1.do)\n');
   const regional=uniqueSources([...regionalSources('gimhae'),...regionalSources('namhae')]);
+  await fs.appendFile(path.join(stage,'DATA-LICENSES.md'), '\n## 수인분당선·판교대장 한의원 입지 비교\n\n[기관별 원천과 기준일](clinic-location-study/#sources) · [조사 범위와 방법](https://github.com/is2js/buja-clone/blob/main/docs/clinic-location-study.md). 기관 주변 지표와 공개 상권·업종 통계를 사용하며, 사용자가 입력한 임차료·매출은 브라우저에 저장합니다.\n');
   await fs.appendFile(path.join(stage,'DATA-LICENSES.md'),'\n## 김해·남해 기관 카드와 현장 지도\n\n'+
     regional.map(s=>'- ['+s.label+']('+s.url+') · '+s.asOf).join('\n')+
     '\n\n© OpenStreetMap 기여자. [경로 가공 데이터](https://github.com/is2js/buja-clone/blob/main/src/regional-guide/walks.json) · [대체 배경 도로 데이터](https://github.com/is2js/buja-clone/tree/main/src/gimhae-guide/road-backdrop) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) · [재생성 절차](https://github.com/is2js/buja-clone/blob/main/docs/regional-field-guide.md)\n');
