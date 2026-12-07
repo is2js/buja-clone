@@ -49,7 +49,8 @@ export class OpeningMapScene {
           });
           const removeBrokers=host.brokers?.attachScene(map,Marker,clearHover);
           const removeUses=host.uses?.attachScene(map,Marker,clearHover);
-          return {update:survey.update,destroy(){removeBrokers?.();removeUses?.();survey.destroy();}};
+          const removeRentals=host.rentalPins?.attachScene(map,Marker,clearHover);
+          return {update:survey.update,destroy(){removeRentals?.();removeBrokers?.();removeUses?.();survey.destroy();}};
         },
         onError:error=>fail(error?.message || '3D 화면을 유지할 수 없습니다.'),
         onBuildingsStatus:status=>{

@@ -2,6 +2,8 @@ import Alpine from 'alpinejs';
 import {priorityData,profiles,rankCandidates} from './model.js';
 import {comparableRent,quoteScenario} from './decision.js';
 import {visitAdvice} from './editorial.js';
+import {compareOffers,amount} from './rental-comparison.js';
+import './rental.css';
 import drives from './drives.json' with {type:'json'};
 import './field-map.js';
 import './budget.js';
@@ -16,6 +18,8 @@ const options=Object.entries(profiles).map(([id,p])=>({id,label:p.label}));
 const rentText=s=>Number.isFinite(s.rent.monthlyManwon)?fmt(s.rent.monthlyManwon,'만원'):'현장 견적 필요';
 const publicPoint=(name,point)=>encodeURIComponent(name)+','+point[1]+','+point[0];
 const missing=s=>s.parts.filter(part=>part.points===null).map(part=>part.label).join(' · ');
+const files=Object.values(import.meta.glob('./listings/*.json',{eager:true,import:'default'}));
+const currentRentals=compareOffers(priorityData.sites,files);
 
 Alpine.data('openingPriority',()=>({
   data:priorityData, options, driveData:drives, profile:'capital', from:'', selectedId:'', quotes:{}, heldOpen:false,
@@ -36,6 +40,21 @@ Alpine.data('openingPriority',()=>({
   get complete(){return this.ranking.filter(c=>c.complete);},
   get incomplete(){return this.ranking.filter(c=>!c.complete);},
   get selected(){return this.ranking.find(c=>c.id===this.selectedId) || this.complete[0];},
+  depositLimit:'',
+  get rentalChoices(){
+    return this.depositLimit ? compareOffers(priorityData.sites,files,undefined,Number(this.depositLimit)) : currentRentals;
+  },
+  get rentalGroup(){return this.rentalChoices.find(c=>c.id===this.selectedId);},
+  get eligibleCalls(){return this.rentalChoices.filter(c=>c.callRank!==null).length;},
+  get rentalAreas(){
+    return this.rentalChoices.map(c=>({...c,baseline:this.ranking.find(s=>s.id===c.id)?.rank}))
+      .sort((a,b)=>(a.callRank??99)-(b.callRank??99) || (a.priceRank??99)-(b.priceRank??99));
+  },
+  openOffers(id){
+    this.select(id,false);
+    this.$nextTick(()=>document.getElementById('listings').scrollIntoView({block:'start'}));
+  },
+  amount,
   get drive(){
     const route=drives.sites[this.selected.id];
     return route && route.coordinate.every((n,i)=>n===this.selected.coordinate[i]) && Number.isFinite(route.outM)?route:null;
@@ -43,7 +62,7 @@ Alpine.data('openingPriority',()=>({
   get verdict(){
     const s=this.selected;
     if(!s.complete)return s.rent.kind==='unknown'
-      ? s.name+'은 공표된 조사상권과 연결되는 임차료가 없습니다. 아래 금액 비교에서 실제로 받아 볼 호실의 조건을 먼저 좁히세요.'
+      ? s.name+'은 기점에 대응하는 공공 조사 임차료가 없습니다. 공개 매물이 있는 지역은 개별 광고 금액과 통근·배후 자료를 함께 살펴보세요.'
       : s.name+'은 신고 진료과목 등 비교 자료가 일부 빠져 있어 순위를 보류했습니다. 운영 중인 경쟁 기관을 현장에서 대조하세요.';
     if(s.id==='suji-gu-office')return '먼저 풍덕천동의 주거지 연결 상가에 전화할 만합니다. 확인된 주거 배후와 2층 임차비가 함께 유리합니다. 정형·통증 의원이 많아 같은 시간대 통증 환자가 어느 건물로 들어가는지가 관건입니다.';
     if(s.id==='ori')return '분당 남쪽에서는 구미동의 기존 주거 상가를 먼저 검토할 만합니다. 미금역과 같은 임대료 조사상권에 속하면서 주변 한의원 수가 적습니다. 큰 도로를 건너야 하는 단지는 실제 내원권에서 빠질 수 있습니다.';

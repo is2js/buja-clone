@@ -10,7 +10,7 @@
   <a class="skip" href="#candidate">선택 지역으로 이동</a>
   <header class="topbar"><div class="top-inner">
     <a class="brand" href="../#clinic"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>돌범 부동산 지도</b></a>
-    <nav class="topnav" aria-label="개원 우선순위"><a href="#shortlist">지역 순위</a><a href="#field-map">임장 지도</a><a href="#budget">개원자금</a></nav>
+    <nav class="topnav" aria-label="개원 우선순위"><a href="#shortlist">지역 순위</a><a href="#rental-compare">실제 매물</a><a href="#field-map">임장 지도</a><a href="#budget">개원자금</a></nav>
     <a class="map-return" href="../clinic-location-study/">한의원별 입지 비교 ↗</a>
   </div></header>
 
@@ -21,7 +21,7 @@
       <p class="intro-copy">첫 통증 한의원을 준비하는 두 원장을 위한 답사 순서입니다. 임차비와 통근, 반복 내원할 주거 배후를 함께 봅니다.</p>
     </div>
     <section class="route-card pick-panel" aria-labelledby="top-picks">
-      <header><h2 id="top-picks">먼저 전화할 세 지역</h2><span x-text="options.find(o=>o.id===profile).label"></span></header>
+      <header><h2 id="top-picks">공공자료 기준 상위 세 지역</h2><span x-text="options.find(o=>o.id===profile).label"></span></header>
       <div class="top-picks" x-cloak><template x-for="c in complete.slice(0,3)" :key="c.id">
         <button type="button" class="pick" @click="select(c.id);document.getElementById('candidate').scrollIntoView({block:'start'})">
           <span class="pick-place"><b x-text="c.rank+'위'"></b><strong x-text="c.name"></strong></span><small x-text="rentText(c)+' / 월'"></small><span x-text="c.rent.kind==='street'?'인근 조사거리':'기점 조사상권'"></span>
@@ -34,8 +34,23 @@
     </section>
     <div class="nearby-calls" x-cloak><strong x-text="from?'임대료 견적부터 받을 곳':'입주지와 가까워 견적부터 받을 곳'"></strong>
       <template x-for="c in incomplete.filter(c=>c.id==='dongcheon'||c.id==='daejang')" :key="c.id"><button type="button" @click="select(c.id);document.getElementById('candidate').scrollIntoView({block:'start'})" x-text="c.name+' · 직선 '+fmt(c.commuteKm,'km')+' →'"></button></template>
-      <small>현지 임대료 미확인</small>
+      <small>공공 조사상권 임차료 미수록</small>
     </div>
+    <section class="rental-compare" id="rental-compare" aria-labelledby="rental-heading" x-cloak>
+      <h2 id="rental-heading">실제 임대 매물로 보면 어디부터 전화할까</h2>
+      <label class="rental-cap">비교할 보증금 상한 <select x-model="depositLimit"><option value="">전체</option><option value="3000">3,000만원 이하</option><option value="5000">5,000만원 이하</option><option value="10000">1억원 이하</option></select></label>
+      <p>기점 1km 안의 지상 전용 70~165㎡를 비교했습니다. 지역을 누르면 해당 광고와 임장 지도가 열립니다.</p>
+      <div class="rental-grid"><template x-for="g in rentalAreas" :key="g.id"><button type="button" @click="openOffers(g.id)" :aria-pressed="selectedId===g.id">
+        <small x-text="g.callRank?(eligibleCalls===1?'전화 기준 단독 충족':'전화 '+g.callRank+'순위 · '+eligibleCalls+'곳 비교'):'전화 순위 보류'"></small><strong x-text="g.name"></strong>
+        <span x-text="g.firstCall?'월 '+amount(g.firstCall.monthly)+' · 보증금 '+amount(g.firstCall.deposit):'용도·비용·연락처 추가 확인'"></span>
+        <span x-text="g.priceRank?'비용만 보면 '+g.priceRank+'위 · 월 '+amount(g.cheapestPrice.monthly):'같은 조건의 비용 비교 보류'"></span>
+        <span x-show="g.cheapestPrice" x-text="g.cheapestPrice?.headline"></span>
+        <span x-show="g.directClinic" x-text="'병의원 검토 직거래 · 월 '+amount(g.directClinic?.monthly)+' · 원문 채팅'"></span>
+        <em x-text="'지역 종합 '+(g.baseline?g.baseline+'위':'보류')+' · 수록 광고 '+g.items.length+'건 →'"></em>
+      </button></template></div>
+      <details><summary>대표 매물과 순위를 고른 기준</summary><p>월 부담은 광고 월세와 명시된 월 관리비의 합입니다. 범위 안에서 보증금과 월 부담을 모두 확인한 호실 중 지역별 최저 월 부담을 비교하고, 동액이면 낮은 보증금을 우선합니다. ‘전화 순위’는 광고가 제1종 근린생활시설 또는 병의원 입점을 명시하고 담당 중개사 번호도 있는 호실로 좁힙니다. 각 순위의 대표 호실은 다를 수 있습니다.</p>
+        <p>70~165㎡는 두 원장의 공간을 비교하기 위한 가정입니다. 실제 지불액이므로 면적·층 차이가 남으며 권리금·세금·사용량 요금·공사비는 호실별로 확인해야 합니다. 거래 종료와 원문 확인 후 30일이 지난 광고는 순위에서 빠집니다. 지역 종합순위는 선택한 통근·주거 조건과 공공 조사 임차료를 적용한 별도 비교입니다.</p></details>
+    </section>
     <div class="analysis priority-layout" x-cloak>
       <aside class="catalog priority-catalog" aria-label="후보지 목록">
         <header><p class="section-kicker">지역 비교</p><h2>답사 우선순위</h2><p x-text="data.sites.length+'곳 검토 · 근거가 갖춰진 '+complete.length+'곳 순위'"></p></header>
@@ -54,7 +69,7 @@
         </header>
         <div class="reader-body">
           <section class="reader-section"><div class="evidence-grid">
-            <div><span>월 환산임대료</span><strong x-text="rentText(selected)"></strong><small x-text="selected.rent.label ? selected.rent.label+' 조사상권' : '현지 호실 견적 미확보'"></small></div>
+            <div><span>월 환산임대료</span><strong x-text="rentText(selected)"></strong><small x-text="selected.rent.label ? selected.rent.label+' 조사상권' : '대응하는 공공 조사상권 미확인'"></small></div>
             <div><span>기준점에서 직선</span><strong x-text="fmt(selected.commuteKm,'km')"></strong><small x-text="originLabel"></small></div>
             <div><span>1km 확인 아파트</span><strong x-text="fmt(selected.households,'세대')"></strong><small x-text="fmt(selected.complexes,'개 단지')+' · 위치 확인분'"></small></div>
             <div><span>1km 한의원</span><strong x-text="fmt(selected.korean,'곳')"></strong><small x-text="'정형·통증 신고 의원 '+fmt(selected.western,'곳')"></small></div>
@@ -68,8 +83,29 @@
             <p class="priority-note">유동과 개폐업은 현장 해석에 씁니다. 배점은 답사 순서를 정하기 위한 가정이며 미확인 항목이 있는 지역은 순위를 보류합니다.</p>
           </details></section>
 
+          <section class="reader-section" id="listings" x-show="rentalGroup">
+            <div class="section-head"><h3 x-text="selected.name+' 임대 매물'"></h3><span x-text="'원문 확인 '+(rentalGroup?.checkedOn || '')"></span></div>
+            <p>전화로 공실과 부가세 포함 견적을 확인하고 해당 층·호의 건축물대장과 평면도를 요청하세요. 두 원장의 진료실·치료실 배치, 승강기와 환자 주차도 함께 확인하세요.</p>
+            <template x-for="o in rentalGroup?.items || []" :key="o.id"><article class="offer" :id="'offer-'+o.id">
+              <header><small x-text="o.id===rentalGroup?.firstCall?.id?'이 지역 첫 통화 후보':o.availability"></small><small x-text="o.advertisedOn?'광고 게시·갱신 '+o.advertisedOn:'광고 게시·갱신일 미확인'"></small></header>
+              <h4 x-text="o.headline"></h4><p x-text="[o.floor,o.netM2!=null?'전용 '+o.netM2+'㎡':null,o.buildingUse].filter(Boolean).join(' · ')"></p>
+              <dl class="offer-cost"><div><dt>보증금</dt><dd x-text="amount(o.deposit)"></dd></div><div><dt>월세</dt><dd x-text="amount(o.rent)"></dd></div><div><dt>월 관리비</dt><dd x-text="amount(o.fee)"></dd></div><div><dt>월세 + 관리비</dt><dd x-text="amount(o.monthly)"></dd></div></dl>
+              <p x-text="[o.address || '주소 미공개',o.distance!==null?'기점 직선 '+fmt(o.distance,'m'):null,o.geoKind==='approx'?'광고상 대략 위치':null].filter(Boolean).join(' · ')"></p>
+              <p class="offer-judgment" x-text="o.suitability"></p>
+              <nav><a x-show="o.phone" :href="o.phone?'tel:'+o.phone.replace(/[^0-9+]/g,''):null" x-text="[o.broker,o.phone].filter(Boolean).join(' ')"></a><span x-show="!o.phone && !o.direct">담당 중개사 전화 미확인</span>
+                <a :href="o.url" target="_blank" rel="noopener" x-text="o.direct?'직거래 원문·채팅 ↗':'매물 원문 ↗'"></a><button type="button" x-show="o.current && o.distance!==null && o.distance<=1500" @click="$refs.field.focusRental(o)">지도에서 위치 보기</button></nav>
+              <details><summary>권리금·관리비 내역과 전화 확인 사항</summary>
+                <p x-text="'권리금 '+amount(o.premium)+' · '+(o.feeNote || '관리비 포함 항목 확인 필요')"></p>
+                <p x-text="o.terms"></p><p x-text="o.addressNote"></p>
+                <p x-text="o.reasons.length?'전화 순위 보류 사유 · '+o.reasons.join(' · '):'공실과 한의원 입점 가능 여부는 중개사·임대인 및 관할 보건소 확인 전입니다.'"></p>
+                <p x-text="o.source+' · 원문 확인 '+o.checkedOn+' · '+o.availability"></p>
+                <a x-show="o.geoSource" :href="o.geoSource" target="_blank" rel="noopener">위치 근거 ↗</a> <a x-show="o.phoneUrl" :href="o.phoneUrl" target="_blank" rel="noopener">중개사 연락처 근거 ↗</a>
+                <a x-show="o.addressSource" :href="o.addressSource" target="_blank" rel="noopener">주소 대조 원문 ↗</a>
+                <template x-for="s in o.otherSources || []" :key="s.url"><a :href="s.url" target="_blank" rel="noopener" x-text="s.label+' ↗'"></a></template>
+              </details></article></template>
+          </section>
           <section class="reader-section" id="field-map"><div class="section-head"><h3>후보지 임장 지도</h3><span x-text="selected.name"></span></div>
-            <priority-field-map x-effect="$el.setSite(selected)"></priority-field-map>
+            <priority-field-map x-ref="field" x-effect="$el.setSite(selected,rentalGroup?.items || [])"></priority-field-map>
             <a class="inline-link" x-show="clinicUrl" :href="clinicUrl" x-text="selected.name+' 한의원별 입지·월세 비교 →'"></a>
           </section>
 

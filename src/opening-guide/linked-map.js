@@ -73,6 +73,7 @@ class OpeningLinkedMap extends HTMLElement {
           <g data-tiles aria-hidden="true"></g><g data-ring aria-hidden="true"></g>
           <g data-commercial-outlines></g><g data-shops></g><g data-use-pins></g><g data-catchment-layer></g><g data-transit></g><g data-anchor aria-hidden="true"></g>
           <g data-field-line aria-hidden="true" pointer-events="none"></g><g data-broker-pins></g><g data-facilities></g><g data-highlight aria-hidden="true"></g><g data-rooms></g><g data-use-ranked></g><g data-broker-priority></g><g data-use-priority></g>
+          <g data-rental-pins></g>
         </svg>
         <div class="olmap-scene" data-scene hidden></div>
         <div class="olmap-marker-preview" role="tooltip" hidden></div>
@@ -168,7 +169,7 @@ class OpeningLinkedMap extends HTMLElement {
     });
     listen(this,'click',e => this.activate(e.target, e.detail !== 0));
     listen(this.surface,'keydown',e => {
-      const hit = e.target.closest('[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint],[data-catchment-pin],[data-broker-pin],[data-use-pin]');
+      const hit = e.target.closest('[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint],[data-catchment-pin],[data-broker-pin],[data-use-pin],[data-rental-pin]');
       if (this.survey.picking && hit && (e.key==='Enter' || e.key===' ')) {e.preventDefault();return;}
       if (hit && (e.key==='Enter' || e.key===' ')) {e.preventDefault(); this.activate(hit,false);return;}
       if (e.target!==this.surface || !this.nav.mapView) return;
@@ -506,6 +507,7 @@ class OpeningLinkedMap extends HTMLElement {
     this.drawSurvey();
     this.brokers.draw(v);
     this.uses.draw(v);
+    this.rentalPins?.draw(this.querySelector('[data-rental-pins]'),v);
     this.drawCatchment();
     const ring = svgElement('polygon',{class:'clinic-radius',points:this.circle.points.map(p=>p.join(',')).join(' ')});
     this.querySelector('[data-ring]').replaceChildren(ring);
@@ -640,7 +642,7 @@ class OpeningLinkedMap extends HTMLElement {
   }
 
   activate(target, mouseClick) {
-    const hit=target.closest('button,[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint],[data-catchment-pin],[data-broker-pin],[data-use-pin]');
+    const hit=target.closest('button,[data-clinic-group],[data-clinic-metro],[data-shop-pin],[data-room-pin],[data-commercial-footprint],[data-catchment-pin],[data-broker-pin],[data-use-pin],[data-rental-pin]');
     if (!hit || !this.contains(hit) || !this.nav.mapView) return;
     this.hideMarkerPreview();
     if(hit.hasAttribute('data-broker-switch')){this.brokers.toggle();return;}
@@ -683,6 +685,11 @@ class OpeningLinkedMap extends HTMLElement {
       this.nav.mapView=fitOpeningMap(this.focusCircle(),this.dimensions());this.showMap();return;
     }
     if(mouseClick && this.surface.contains(hit) && this.nav.mapDidDrag)return;
+    if(hit.hasAttribute('data-rental-pin')) {
+      const group=this.rentalPins?.groups[Number(hit.dataset.rentalPin)];
+      if(group)this.rentalPins.onPick(group);
+      return;
+    }
     if(hit.hasAttribute('data-use-pin')){
       const row=this.uses.data?.items.find(r=>r.id===hit.dataset.usePin);
       if(row)this.uses.select(row);

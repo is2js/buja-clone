@@ -1,0 +1,32 @@
+.rental-compare {margin:18px 0 22px;padding:18px;border:1px solid var(--line);border-top:2px solid #fb9e91;background:#112125}
+.rental-compare h2 {font-size:clamp(18px,2.4vw,25px);line-height:1.35}
+.rental-cap {display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:13px}
+.rental-compare p,.offer p {font-size:13px;line-height:1.65;color:var(--muted);margin:6px 0}
+.rental-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 8px}
+.rental-grid button {background:#11292a;text-align:left;border:1px solid var(--line);border-radius:5px;padding:10px;min-width:0}
+.rental-grid button:hover,.rental-grid [aria-pressed=true] {border-color:#d29a85}
+.rental-grid button>* {display:block}.rental-grid small,.offer header small:first-child {color:#ffb3a3;font-size:12px;font-weight:700}
+.rental-grid strong {font-size:19px;margin:4px 0;color:var(--ink)}
+.rental-grid span,.rental-grid em {color:var(--muted);font:normal 12px/1.6 system-ui,sans-serif}
+.rental-grid em {margin-top:6px;color:var(--mint)}
+.rental-compare summary,.offer summary {font-size:13px;cursor:pointer;color:var(--muted);padding:9px 0}
+.offer {scroll-margin-top:70px;background:#10252a;border:1px solid var(--line);border-left:3px solid #da8678;border-radius:5px;margin:11px 0;padding:12px 14px;overflow-wrap:anywhere}
+.offer:target {outline:2px solid #ffb39a}
+.offer header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;color:var(--muted);font-size:12px}
+.offer h4 {font-size:18px;line-height:1.45;margin:5px 0;color:var(--ink)}
+.offer-cost {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);margin:10px 0}
+.offer-cost>div {padding:6px;background:#172d2d}.offer-cost dt {color:var(--muted);font-size:11px}.offer-cost dd {font-size:16px;color:#f3e8ce;font-weight:700;margin:0}.offer-cost>div:last-child dd {color:#ffb4a4}
+.offer .offer-judgment {color:#dce5df}
+.offer nav,.rental-popup nav {display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px}
+.offer nav :is(a,button),.offer details a,.rental-popup nav a {display:inline-flex;align-items:center;min-height:40px;color:var(--mint);font-weight:650;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.offer nav a[href^="tel:"],.rental-popup nav a[href^="tel:"] {color:#ffe2aa}
+.offer nav span {font-size:13px;color:var(--muted)}.offer summary {border-top:1px solid var(--line)}
+.rental-svg-pin {cursor:pointer}.rental-svg-pin path {fill:#ac3e35;stroke:white;stroke-width:1.6px}
+.rental-svg-pin text {fill:#fff;font:700 12px system-ui,sans-serif;pointer-events:none}
+.rental-svg-pin:is(:hover,:focus) path,button.rental-scene-pin:hover {fill:#75281f;background:#75281f}
+button.rental-scene-pin {z-index:10;min-width:44px;height:30px;padding:0 6px;color:#fff;background:#ac3e35;border:1.6px solid #fff;border-radius:5px;box-shadow:0 2px 4px #0005;font:700 12px system-ui,sans-serif}
+.rental-popup {position:absolute;z-index:13;bottom:18px;left:8px;width:360px;max-width:calc(100% - 16px);max-height:56%;overflow:auto;background:#102527;border:1px solid #edaa9b;box-shadow:0 2px 15px #122c2966;border-radius:6px;padding:8px 12px;line-height:1.45}
+.rental-popup>button {float:right;min-height:32px;padding:0 6px;color:#faac9f;font-size:12px}
+.rental-popup strong {display:block;color:white;font-size:15px}.rental-popup p {margin:4px 0;color:#eddbbb;font-size:13px}.rental-popup nav {border-bottom:1px solid var(--line);margin-bottom:5px}
+@media(max-width:800px){.rental-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.rental-compare {padding:12px}.rental-grid {gap:5px}.rental-grid button {padding:8px}.offer-cost {grid-template-columns:repeat(2,minmax(0,1fr))}.offer {padding:9px 10px}.offer nav :is(a,button),.rental-popup nav a,.rental-compare summary,.offer summary {min-height:44px}}

@@ -1,0 +1,73 @@
+{
+  "siteId": "daejang",
+  "checkedOn": "2026-12-07",
+  "items": [
+    {
+      "id": "daangn-5191282",
+      "headline": "판교대장로4길 11 주거단지 입구 2층",
+      "url": "https://realty.daangn.com/articles/5191282",
+      "source": "당근부동산",
+      "advertisedOn": "2026-12-02",
+      "checkedOn": "2026-12-07",
+      "status": "advertised",
+      "address": "경기도 성남시 분당구 판교대장로4길 11",
+      "addressNote": "당근 광고 좌표와 자리톡 244954의 공개 주소·층·임대 조건을 대조한 건물 위치입니다.",
+      "coordinate": [
+        127.0680955,
+        37.3645623
+      ],
+      "geoKind": "building",
+      "geoSource": "https://realty.daangn.com/articles/5191282",
+      "floor": "2층 / 4층",
+      "netM2": 85.95,
+      "grossM2": null,
+      "deposit": 5000,
+      "rent": 280,
+      "fee": 10,
+      "premium": 0,
+      "feeNote": "광고 등록액. 사용량별 공과금은 별도입니다.",
+      "terms": "무권리. 월세 부가세 별도. 광고상 승강기·내부 화장실과 건물 주차 6대가 있습니다.",
+      "broker": "하우스토리공인중개사사무소",
+      "phone": "031-717-8833",
+      "phoneUrl": "https://realty.daangn.com/articles/5191282",
+      "suitability": "전용 26평에서 두 진료실 배치와 승강기 동선을 볼 만합니다. 방문 예약 전에 2층 해당 호실의 의원 용도와 환자 주차 배정을 문의하세요.",
+      "buildingUse": "제2종 근린생활시설",
+      "clinicEvidence": "other",
+      "aboveGround": true,
+      "addressSource": "https://vacancy.zaritalk.com/vacancy/대장동-상가-월세-244954"
+    },
+    {
+      "id": "daangn-4388325",
+      "headline": "디마크 1층 · 대장동 600",
+      "url": "https://realty.daangn.com/articles/4388325",
+      "source": "당근부동산",
+      "advertisedOn": "2026-11-17",
+      "checkedOn": "2026-12-07",
+      "status": "advertised",
+      "address": "경기도 성남시 분당구 대장동 600",
+      "addressNote": "광고에 공개된 건물 위치입니다. 호실과 출입구는 중개사에게 확인하세요.",
+      "coordinate": [
+        127.0677623,
+        37.3706514
+      ],
+      "geoKind": "building",
+      "geoSource": "https://realty.daangn.com/articles/4388325",
+      "floor": "1층 / 4층",
+      "netM2": 99.17,
+      "grossM2": null,
+      "deposit": 3000,
+      "rent": 270,
+      "fee": 7,
+      "premium": 0,
+      "feeNote": "광고 등록액. 세부 항목과 별도 공과금은 문의가 필요합니다.",
+      "terms": "광고상 무권리·공실·주차 1대. 주차 가능 시간과 부가세는 중개사에게 확인하세요.",
+      "broker": "수배연부동산공인중개사사무소",
+      "phone": "010-2471-3598",
+      "phoneUrl": "https://www.nemoapp.kr/share/store/966530",
+      "suitability": "30평 규모에 1층 접근이 가능한 후보입니다. 당근은 건물 용도를 단독주택, 같은 중개사의 유사 조건 네모 광고는 제2종으로 표기합니다. 해당 호실 건축물대장과 용도부터 요청하세요.",
+      "buildingUse": "단독주택",
+      "clinicEvidence": "other",
+      "aboveGround": true
+    }
+  ]
+}

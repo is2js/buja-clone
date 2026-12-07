@@ -1,6 +1,9 @@
 import {distanceMeters} from '../walking.js';
 import {validCoordinate} from '../clinic-notebook.js';
 import {defaultRadius,guideRadii,radiusLabel} from '../opening-guide/radii.js';
+import {fitOpeningMap,openingMapRadius} from '../opening-guide/linked-map-view.js';
+import {RentalPins} from './rental-pins.js';
+import {amount} from './rental-comparison.js';
 import './field-map.css';
 
 let directory;
@@ -68,10 +71,11 @@ class PriorityFieldMap extends HTMLElement {
   disconnectedCallback() {
     this.abort?.abort();this.observer?.disconnect();this.ticket=null;this.visible=false;this.map=null;this.covered=null;
   }
-  setSite(candidate) {
+  setSite(candidate,offers=[]) {
     if(!candidate || this.candidate===candidate)return;
     if(this.candidate && (this.candidate.id || this.candidate)===(candidate.id || candidate))return;
-    this.candidate=candidate;this.radius=defaultRadius;this.index=-1;
+    this.candidate=candidate;this.offers=offers;this.radius=defaultRadius;this.index=-1;
+    this.pendingRental=null;this.rentalPopup?.remove();this.rentalPopup=null;
     if(this.visible)this.load();
   }
   async load() {
@@ -93,7 +97,7 @@ class PriorityFieldMap extends HTMLElement {
       }))};
       this.dataset.coverage=this.full?'guide':'medical';
       this.querySelector('[data-hint]').textContent=this.full
-        ?'번호가 붙은 건물은 답사할 주소입니다. 호실 공실·월세·관리비는 중개사 표식에서 연락처를 열어 확인하세요.'
+        ?(this.offers.length?'붉은 임대 표식을 누르면 광고 금액과 담당 중개사가 나옵니다. 같은 위치의 광고는 묶어서 표시합니다. ':'')+'번호만 붙은 건물은 현장 답사 후보입니다.'
         :'이 지역은 철도역과 조사 반경 안의 의료기관 위치를 수록했습니다. 상가·중개사·폐업 자료는 현장 확인이 필요합니다.';
       const radii=this.full?guideRadii:guideRadii.filter(r=>r<=1000);
       const picker=this.querySelector('[data-radius]');
@@ -102,6 +106,7 @@ class PriorityFieldMap extends HTMLElement {
       // The same map instance preserves the user's choice of 2D/3D when a candidate changes.
       if(!this.map) {
         this.map=document.createElement('opening-linked-map');this.map.id='survey-map';
+        this.map.rentalPins=new RentalPins(rows=>this.showRentalPopup(rows));
         slot.replaceChildren(this.map);
       }
       if(this.covered!==this.full) {
@@ -110,6 +115,7 @@ class PriorityFieldMap extends HTMLElement {
       }
       this.map.stationCandidates=guide?.sites || [choice];
       slot.hidden=false;this.renderRows();status.textContent='';
+      if(this.pendingRental)this.focusRental(this.pendingRental);
     } catch {
       if(ticket!==this.ticket)return;
       status.textContent='이 지역의 임장 지도 자료를 불러올 수 없습니다.';
@@ -124,9 +130,50 @@ class PriorityFieldMap extends HTMLElement {
     const korean=this.rows.filter(row=>row.kind==='koreanClinic' && !row.closedOn).length;
     const pain=this.rows.filter(row=>row.kind==='clinic').length;
     const closed=this.rows.filter(row=>row.closedOn).length;
+    this.map.rentalPins.set(this.offers.filter(row=>row.distance!==null && row.distance<=this.radius));
+    this.rentalPopup?.remove();this.rentalPopup=null;
     this.querySelector('[data-count]').textContent=site.name+' · 한의원 '+korean+'곳 · 정형·통증 신고 의원 '+pain+'곳'+(this.full?' · 한의원 폐업 기록 '+closed+'곳':'');
     this.map.setSelection(site,this.rows,this.radius,this.index);
     this.refreshLinks();
+  }
+  focusRental(row) {
+    if(!row.current || row.distance===null || row.siteId!==this.candidate?.id)return;
+    this.pendingRental=row;
+    if(!this.context || !this.map) {
+      this.scrollIntoView({block:'start'});
+      if(!this.visible){this.visible=true;this.observer?.disconnect();this.load();}
+      return;
+    }
+    this.pendingRental=null;
+    const radius=guideRadii.find(r=>r>=row.distance);
+    if(radius && row.distance>this.radius) {
+      this.radius=radius;this.querySelector('[data-radius]').value=String(radius);this.renderRows();
+    }
+    this.map.frame.scrollIntoView({block:'center'});
+    const view=fitOpeningMap(openingMapRadius(row.coordinate,240),this.map.dimensions());
+    if(view) {
+      this.map.nav.mapView=view;
+      if(this.map.mode3d.active)this.map.mode3d.syncCamera();else this.map.draw();
+    }
+    this.showRentalPopup([row]);
+  }
+  showRentalPopup(rows) {
+    this.rentalPopup?.remove();
+    const panel=document.createElement('section');panel.className='rental-popup';
+    panel.setAttribute('aria-label','선택한 임대 광고');
+    const close=document.createElement('button');close.type='button';close.textContent='닫기';
+    close.onclick=()=>panel.remove();panel.append(close);
+    for(const row of rows) {
+      const title=document.createElement('strong');title.textContent=row.headline;
+      const cost=document.createElement('p');cost.textContent='보증금 '+amount(row.deposit)+' · 월세 '+amount(row.rent)+' · 관리비 '+amount(row.fee);
+      const nav=document.createElement('nav');
+      if(row.phone)nav.append(link((row.broker || '담당 중개사')+' '+row.phone,'tel:'+row.phone.replace(/[^\d+]/g,'')));
+      const source=link('매물 원문 ↗',row.url);source.target='_blank';source.rel='noopener';nav.append(source);
+      const card=link('조건 전체','#offer-'+row.id);card.onclick=()=>panel.remove();nav.append(card);
+      panel.append(title,cost,nav);
+    }
+    this.map.frame.append(panel);this.rentalPopup=panel;close.focus({preventScroll:true});
+    panel.onkeydown=event=>{if(event.key==='Escape'){event.stopPropagation();panel.remove();this.map.surface.focus({preventScroll:true});}};
   }
   guideLink(hash) {
     const query=new URLSearchParams({site:this.context.site.id,radius:this.radius,practice:'korean'});
