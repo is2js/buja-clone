@@ -1,0 +1,16 @@
+priority-field-map {display:block;min-width:0}
+.priority-map-controls,.priority-map-links {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.priority-map-controls label {display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted,#abc4ba)}
+.priority-map-controls select {min-height:42px;padding:4px 8px;background:#14282a;color:#eff6f1;border:1px solid var(--line,#46615c);border-radius:4px}
+.priority-map-controls [data-count] {font-weight:650;font-size:14px;color:var(--ink,#eaf3e9)}
+.priority-map-hint,priority-field-map [data-map-status] {font-size:13px;line-height:1.6;color:var(--muted,#b5cbc3);margin:6px 0}
+.priority-map-links a {display:inline-flex;align-items:center;min-height:44px;color:var(--mint,#91dac1);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+priority-field-map [data-retry] {min-height:42px;padding:4px 10px;border:1px solid var(--line,#46615c)}
+priority-field-map .olmap-bar {justify-content:flex-end}
+priority-field-map .olmap-bar [data-caption],
+priority-field-map .olmap-survey-tools [data-room-pick],
+priority-field-map .olmap-survey-key span:has(.room-unverified),
+priority-field-map .olmap-survey-key span:has(.room-ledger),
+priority-field-map .olmap-survey-key span:has(.room-review),
+priority-field-map[data-coverage="medical"] :is(.olmap-survey-tools,.olmap-broker-status,.olmap-use-status,.olmap-survey-key,[data-recommended-buildings],[data-survey-source]) {display:none}
+@media(max-width:600px){.priority-map-controls {align-items:flex-start;gap:5px 10px}.priority-map-controls [data-count] {align-self:center;font-size:12px}.priority-map-controls select {min-height:44px}}

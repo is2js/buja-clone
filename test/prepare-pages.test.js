@@ -37,6 +37,7 @@ async function fixture(t) {
     'gimhae-guide/index.html':'<main>김해 개원 후보지</main>',
     'namhae-guide/index.html':'<main>남해군청 개원 후보지</main>',
     'clinic-location-study/index.html':'<main>한의원 입지 비교</main>',
+    'opening-priority/index.html':'<main>우선 개원 지역 분석</main>',
     'opening-guide/help/index.html':'<main>처음 사용하는 분을 위한 임장 가이드</main>',
     'data/SOURCES.md':'Independent source notices','data/real/businesses.json':'{"businessesByRegion":{}}',
     'data/buildings/manifest.json':'{"source":{"license":"ODbL-1.0"}}',
@@ -84,6 +85,7 @@ test('public artifact withholds local transactions and excludes unknown/private 
   assert.match(await fs.readFile(path.join(out,'gimhae-guide/index.html'),'utf8'),/김해 개원 후보지/);
   assert.match(await fs.readFile(path.join(out,'namhae-guide/index.html'),'utf8'),/남해군청 개원 후보지/);
   assert.match(await fs.readFile(path.join(out,'clinic-location-study/index.html'),'utf8'),/한의원 입지 비교/);
+  assert.match(await fs.readFile(path.join(out,'opening-priority/index.html'),'utf8'),/우선 개원 지역 분석/);
   assert.match(await fs.readFile(path.join(out,'opening-guide/help/index.html'),'utf8'),/임장 가이드/);
   await assert.rejects(fs.access(path.join(out,'.env.local')));
   await assert.rejects(fs.access(path.join(out,'data/demo.json')));

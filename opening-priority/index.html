@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061014"><meta name="description" content="성남·분당·수지와 신분당선·수인분당선 생활권의 임차비, 통근, 주거 수요와 경쟁을 비교하는 한의원 개원 임장 지도">
+  <title>한의원 우선 개원 지역 분석 · 돌범 부동산 지도</title>
+  <link rel="icon" type="image/svg+xml" href="../src/shinbundang-line.svg?no-inline">
+</head>
+<body class="priority-page" x-data="openingPriority">
+  <a class="skip" href="#candidate">선택 지역으로 이동</a>
+  <header class="topbar"><div class="top-inner">
+    <a class="brand" href="../#clinic"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><b>돌범 부동산 지도</b></a>
+    <nav class="topnav" aria-label="개원 우선순위"><a href="#shortlist">지역 순위</a><a href="#field-map">임장 지도</a><a href="#budget">개원자금</a></nav>
+    <a class="map-return" href="../clinic-location-study/">한의원별 입지 비교 ↗</a>
+  </div></header>
+
+  <main class="shell">
+    <header class="cover priority-cover"><div>
+      <p class="eyebrow"><i></i> 성남·분당 · 신분당선 · 수인분당선 · 판교대장</p>
+      <h1>한의원 개원<br><em>어디부터 볼까</em></h1>
+      <p class="intro-copy">첫 통증 한의원을 준비하는 두 원장을 위한 답사 순서입니다. 임차비와 통근, 반복 내원할 주거 배후를 함께 봅니다.</p>
+    </div>
+    <section class="route-card pick-panel" aria-labelledby="top-picks">
+      <header><h2 id="top-picks">먼저 전화할 세 지역</h2><span x-text="options.find(o=>o.id===profile).label"></span></header>
+      <div class="top-picks" x-cloak><template x-for="c in complete.slice(0,3)" :key="c.id">
+        <button type="button" class="pick" @click="select(c.id);document.getElementById('candidate').scrollIntoView({block:'start'})">
+          <span class="pick-place"><b x-text="c.rank+'위'"></b><strong x-text="c.name"></strong></span><small x-text="rentText(c)+' / 월'"></small><span x-text="c.rent.kind==='street'?'인근 조사거리':'기점 조사상권'"></span>
+        </button></template></div><footer>2층 집합상가 · 임대가능면적 100㎡ 기준 환산임대료</footer>
+    </section></header>
+
+    <section id="shortlist" class="priority-settings" aria-label="지역 비교 조건">
+      <div><span class="section-kicker">비교 기준</span><div class="profile-switch" role="group" aria-label="우선순위 기준"><template x-for="p in options" :key="p.id"><button :data-profile="p.id" type="button" :aria-pressed="profile===p.id" @click="profile=p.id;changeBasis()" x-text="p.label"></button></template></div></div>
+      <label class="origin-select">통근 출발 기준<select x-model="from" @change="changeBasis()"><option value="">입주 후 · 성남낙생 A-1 현장</option><template x-for="o in originOptions" :key="o.id"><option :value="o.id" x-text="'입주 전 · '+o.name+' 인근'"></option></template></select></label>
+    </section>
+    <div class="nearby-calls" x-cloak><strong x-text="from?'임대료 견적부터 받을 곳':'입주지와 가까워 견적부터 받을 곳'"></strong>
+      <template x-for="c in incomplete.filter(c=>c.id==='dongcheon'||c.id==='daejang')" :key="c.id"><button type="button" @click="select(c.id);document.getElementById('candidate').scrollIntoView({block:'start'})" x-text="c.name+' · 직선 '+fmt(c.commuteKm,'km')+' →'"></button></template>
+      <small>현지 임대료 미확인</small>
+    </div>
+    <div class="analysis priority-layout" x-cloak>
+      <aside class="catalog priority-catalog" aria-label="후보지 목록">
+        <header><p class="section-kicker">지역 비교</p><h2>답사 우선순위</h2><p x-text="data.sites.length+'곳 검토 · 근거가 갖춰진 '+complete.length+'곳 순위'"></p></header>
+        <div class="rank-list"><template x-for="c in complete" :key="c.id"><button type="button" class="candidate-choice" :aria-pressed="selectedId===c.id" @click="select(c.id)">
+          <b x-text="c.rank+'위'"></b><span><strong x-text="c.name"></strong><small x-text="c.area"></small></span><em x-text="fmt(c.score)"></em></button></template></div>
+        <details class="unranked" :open="heldOpen" @toggle="heldOpen=$el.open"><summary x-text="'자료 확인이 먼저인 '+incomplete.length+'곳'"></summary>
+          <div class="rank-list"><template x-for="c in incomplete" :key="c.id"><button type="button" class="candidate-choice" :aria-pressed="selectedId===c.id" @click="select(c.id)"><span><strong x-text="c.name"></strong><small x-text="missing(c)+' 확인 필요'"></small></span></button></template></div>
+        </details>
+      </aside>
+
+      <article class="reader" id="candidate" aria-labelledby="priority-title">
+        <header class="reader-heading">
+          <p class="site-meta"><span x-text="selected.rank ? '답사 '+selected.rank+'순위' : '순위 보류'"></span><span x-text="selected.area"></span><span x-text="selected.lines.join(' · ') || '버스 생활권'"></span></p>
+          <div class="candidate-heading"><h2 id="priority-title" x-text="selected.name"></h2><strong x-text="selected.complete?fmt(selected.score,' / 100'):'현장 확인'"></strong></div>
+          <p class="verdict" x-text="verdict"></p>
+        </header>
+        <div class="reader-body">
+          <section class="reader-section"><div class="evidence-grid">
+            <div><span>월 환산임대료</span><strong x-text="rentText(selected)"></strong><small x-text="selected.rent.label ? selected.rent.label+' 조사상권' : '현지 호실 견적 미확보'"></small></div>
+            <div><span>기준점에서 직선</span><strong x-text="fmt(selected.commuteKm,'km')"></strong><small x-text="originLabel"></small></div>
+            <div><span>1km 확인 아파트</span><strong x-text="fmt(selected.households,'세대')"></strong><small x-text="fmt(selected.complexes,'개 단지')+' · 위치 확인분'"></small></div>
+            <div><span>1km 한의원</span><strong x-text="fmt(selected.korean,'곳')"></strong><small x-text="'정형·통증 신고 의원 '+fmt(selected.western,'곳')"></small></div>
+          </div>
+          <p class="priority-note" x-show="selected.rent.kind==='street'" x-text="selected.rent.reference ? '임대료 적용 범위는 '+selected.rent.reference.address+' 일대입니다. 기점에서 '+fmt(selected.rent.reference.meters,'m')+' 떨어진 조사상권입니다.' : ''"></p>
+          <p class="priority-note">월 환산임대료에는 보증금의 월환산분이 들어갑니다. 관리비·부가세와 개별 호실의 실제 계약 조건은 중개사 견적으로 확인하세요.</p>
+          <details class="details-box"><summary>점수표와 상권 근거</summary>
+            <dl class="score-list"><template x-for="p in selected.parts" :key="p.id"><div><dt x-text="p.label"></dt><dd><b x-text="p.points===null ? '미확인' : fmt(p.points)+' / '+p.max+'점'"></b><p x-text="p.rule"></p></dd></div></template></dl>
+            <p class="priority-note" x-text="'주변 생활업소 '+fmt(selected.dailyShops,'곳')+' · 1km 등록 업소 '+fmt(selected.shops,'곳')+' · 기점 일평균 승하차 '+fmt(selected.dailyTraffic,'건')"></p>
+            <p class="priority-note" x-text="selected.rosterReviewed ? '현재 운영 명부 중 '+data.hiraAsOf.slice(0,4)+'년 개설 '+fmt(selected.openedYear,'곳')+' · 해당 연도에 확인한 폐업 '+fmt(selected.closureCount,'곳')+' (명부 대조 '+data.rosterCheckedOn+').' : '이 기점의 분기 후 개폐업은 보완 확인이 필요합니다.'"></p>
+            <p class="priority-note">유동과 개폐업은 현장 해석에 씁니다. 배점은 답사 순서를 정하기 위한 가정이며 미확인 항목이 있는 지역은 순위를 보류합니다.</p>
+          </details></section>
+
+          <section class="reader-section" id="field-map"><div class="section-head"><h3>후보지 임장 지도</h3><span x-text="selected.name"></span></div>
+            <priority-field-map x-effect="$el.setSite(selected)"></priority-field-map>
+            <a class="inline-link" x-show="clinicUrl" :href="clinicUrl" x-text="selected.name+' 한의원별 입지·월세 비교 →'"></a>
+          </section>
+
+          <section class="reader-section"><p class="section-kicker">두 사람이 걸어 볼 곳</p><h3 x-text="advice.place"></h3><blockquote x-text="advice.task"></blockquote>
+            <details class="details-box" open><summary>입주 전후의 출퇴근</summary>
+              <p>공급 현장은 <strong>성남시 분당구 동원동 성남낙생 A-1</strong>입니다. 동천동 855-2는 주택전시관입니다. 공고상 2029년 2월 입주 예정이므로 2026년 12월부터 2년 안에 개원하면 먼저 현재 거처에서 출퇴근하게 됩니다.</p>
+              <p x-show="from" x-text="'현재 비교는 '+originLabel+'에서 출발하는 조건입니다. 입주 후 도로 참고값은 아래에 별도로 표시합니다.'"></p>
+              <template x-if="drive"><div class="drive-stats"><div><small>입주 후 인근 도로 → 기점</small><b x-text="fmt(drive.outM/1000,'km')+' · 약 '+Math.ceil(drive.outSeconds/60)+'분'"></b></div><div><small>기점 → 입주지 인근 도로</small><b x-text="fmt(drive.backM/1000,'km')+' · 약 '+Math.ceil(drive.backSeconds/60)+'분'"></b></div></div></template>
+              <p class="priority-note" x-show="drive" x-text="'차량망 모형의 비혼잡 참고값입니다. 사업지 안내점에서 차량망까지 직선 '+fmt(driveData.originSnapM,'m')+'와 기점의 마지막 '+fmt(drive?.snapM,'m')+', 신호 대기·정체·주차·건물 출입은 별도입니다. 평일 첫 진료 전과 야간 마감 후에 왕복을 재 보세요.'"></p>
+              <a class="inline-link" :href="directions" target="_blank" rel="noopener" x-text="originLabel+' 출발 길찾기 ↗'"></a>
+            </details>
+          </section>
+
+          <section class="reader-section" id="budget"><div class="section-head"><h3>이 조건으로 계약할 수 있을까</h3></div>
+            <p>입주 잔금과 이사비로 남겨야 할 금액을 먼저 빼세요. 견적을 받으면 보증금·권리금·공사비를 낸 뒤에도 두 사람의 생활비와 초기 운영비가 남는지 확인할 수 있습니다.</p>
+            <opening-budget :candidate="selected.name"></opening-budget>
+            <details class="details-box" :open="selected.rent.kind==='unknown'"><summary>임대료가 달라지면 답사 순위는?</summary>
+              <p x-show="quoteLimit!==null" x-text="'다른 조건이 같다면 100㎡·2층 월 환산임대료 '+fmt(quoteLimit,'만원')+' 이하에서 현재 1위의 점수에 도달합니다. 실제 지불 가능한 월세 상한은 위 자금 계산에서 별도로 정하세요.'"></p>
+              <label class="quote-input">동일 기준 월 환산임대료 (만원)<input type="number" inputmode="decimal" min="0.01" step="any" placeholder="예상 금액 입력" :value="quotes[selectedId] ?? ''" @input="quotes[selectedId]=$event.target.value"></label>
+              <p class="scenario" aria-live="polite" x-text="scenario?'입력 조건에서 '+fmt(scenario.score,'점')+' · 비교 가능 '+scenario.total+'곳 중 '+scenario.rank+'위':missing(selected).includes('진료 공급')?'경쟁 자료가 부족해 가정 순위도 보류합니다.':'같은 면적·층과 보증금 환산 조건으로 맞춘 값만 비교하세요.'"></p>
+            </details>
+          </section>
+        </div>
+      </article>
+    </div>
+
+    <section class="wide-panel timeline"><h2>2년 안에 결정하는 순서</h2><ol>
+      <li><b>지금 · 전화와 답사</b><p>수지구청·오리는 같은 면적의 상층 호실 두 곳씩, 동천·판교대장은 임대료 확인부터 시작합니다. 보증금·월세·관리비·권리금·전용면적·주차·엘리베이터를 한 장에 받아두세요.</p></li>
+      <li><b>후보 압축 · 운영비 비교</b><p>두 사람이 함께 개원할 때와 한 사람이 기존 소득을 유지하며 합류할 때를 계산해 보세요. 인건비와 생계비를 나누고, 개원 지연 및 초기 저매출에도 주택 잔금을 충당할 수 있는 호실만 남기세요.</p></li>
+      <li><b>계약 직전 · 서류와 자금</b><p>층·호별 건축물대장과 평면도를 관할 보건소에 제시하고 개설 가능 여부를 확인하세요. 자금 실행일, 공사 동의와 원상복구 조건까지 확인한 뒤 계약금을 결정하세요.</p></li>
+    </ol></section>
+    <details id="sources" class="wide-panel guide-disclosure"><summary><h2>자료 기준과 분석 범위</h2></summary>
+      <p>신분당선과 기존 수인분당선 후보, 판교대장, 성남역에 야탑·모란·태평·단대오거리를 더한 27개 생활권을 비교합니다. 역·정류장 1km 안의 확인 단지와 의료기관을 사용합니다. 미래 입주세대는 현재 환자 수에 더하지 않습니다.</p>
+      <ul><template x-for="s in data.sources" :key="s.url"><li><a :href="s.url" target="_blank" rel="noopener" x-text="s.label+' ↗'"></a> <small x-text="s.asOf"></small></li></template>
+        <li><a href="https://www.elife.co.kr/MPopo_list01.action?commonMap.CD_BIZ_LND=210114" target="_blank" rel="noopener">사업지와 주택전시관 위치 ↗</a> · <a href="https://m.myhome.go.kr/hws/portal/sch/selectLttotHouseDetailView.do?pblancId=1416" target="_blank" rel="noopener">마이홈 공급 공고·입주 예정월 ↗</a></li>
+        <li><a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">FOSSGIS 차량 경로 · OpenStreetMap 기여자 ↗</a> <small x-text="'조회 '+driveData.checked"></small></li></ul>
+      <a class="inline-link" href="https://github.com/is2js/buja-clone/blob/main/docs/opening-priority.md" target="_blank" rel="noopener">순위·자료 갱신 방법 ↗</a>
+    </details>
+  </main><script type="module" src="../src/opening-priority/main.js"></script>
+</body></html>
